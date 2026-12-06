@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "website",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  // The agents SDK requires Node.js compatibility.
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+
+  // Static site. Matching files in ./public are served without invoking the
+  // Worker, except for agent and API routes, which always reach the Worker.
+  "assets": {
+    "directory": "./public/",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/agents/*", "/api/*"]
+  },
+
+  // The workflow-to-method agent. Each agent instance is a SQLite-backed
+  // Durable Object, reachable at /agents/method-agent/<instance-name>.
+  "durable_objects": {
+    "bindings": [{ "name": "MethodAgent", "class_name": "MethodAgent" }]
+  },
+  "exports": {
+    "MethodAgent": { "type": "durable-object", "storage": "sqlite" }
+  }
+
+  // Later: add Workers AI (or an LLM API key as a secret) for translation.
+  // "ai": { "binding": "AI" }
+}
