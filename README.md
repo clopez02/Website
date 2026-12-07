@@ -48,7 +48,7 @@ The Worker calls `${LLM_BASE_URL}/chat/completions` (OpenAI-compatible), set in 
 | --- | --- | --- |
 | `LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | llama.cpp `llama-server`. Ollama is `http://127.0.0.1:11434/v1`, LM Studio `http://127.0.0.1:1234/v1` |
 | `LLM_MODEL` | `qwen` | llama-server ignores it; Ollama and LM Studio need the real model name |
-| `LLM_TIMEOUT_MS` | `240000` | Per model call |
+| `LLM_TIMEOUT_MS` | `900000` | Per model call. Planning allows up to 8000 output tokens, which is about 13 minutes at 10 tokens/s |
 | `LLM_API_KEY` (secret) | none | Sent as a bearer token, e.g. for `llama-server --api-key` |
 | `LLM_CF_ACCESS_CLIENT_ID` / `_SECRET` (secrets) | none | Cloudflare Access service token, for a tunnelled model |
 
