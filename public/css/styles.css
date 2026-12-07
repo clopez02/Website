@@ -70,3 +70,26 @@ a { color: var(--accent); }
 .agent-output { max-width: 640px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; white-space: pre-wrap; overflow-x: auto; }
 
 .site-footer { border-top: 1px solid var(--border); padding: 2rem 0; color: var(--muted); font-size: 0.9rem; }
+
+.agent-form textarea, .agent-panel input[type="text"] { width: 100%; }
+.agent-status { color: var(--muted); }
+.agent-status.error { color: #c62828; }
+.muted { color: var(--muted); }
+.button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.agent-panel { margin-top: 1.5rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.agent-panel h3 { margin-top: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.question { margin: 1rem 0; }
+.question label { font-weight: 600; display: block; }
+.question .why { font-size: 0.9rem; color: var(--muted); margin: 0.15rem 0 0.4rem; }
+.question input[type="text"] {
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.chip { font: inherit; font-size: 0.85rem; cursor: pointer; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.75rem; }
+.chip:hover { border-color: var(--accent); }
+.diagram { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; overflow-x: auto; text-align: center; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.agent-panel details { margin-top: 1rem; }
+.agent-panel .agent-output { max-width: none; }

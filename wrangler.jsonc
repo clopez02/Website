@@ -24,8 +24,15 @@
   },
   "exports": {
     "MethodAgent": { "type": "durable-object", "storage": "sqlite" }
-  }
+  },
 
-  // Later: add Workers AI (or an LLM API key as a secret) for translation.
-  // "ai": { "binding": "AI" }
+  // The workflow planner calls an OpenAI-compatible chat endpoint. Locally that
+  // is llama-server running Qwen on this PC. A deployed Worker cannot reach
+  // 127.0.0.1, so for production point LLM_BASE_URL at a Cloudflare Tunnel
+  // (see README) and set LLM_API_KEY / LLM_CF_ACCESS_* as secrets.
+  "vars": {
+    "LLM_BASE_URL": "http://127.0.0.1:8080/v1",
+    "LLM_MODEL": "qwen",
+    "LLM_TIMEOUT_MS": "240000"
+  }
 }
