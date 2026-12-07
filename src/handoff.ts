@@ -1,0 +1,47 @@
+import type { Platform } from "./platforms";
+import type { WorkflowSpec } from "./workflow";
+
+/**
+ * What the method generator should produce for each platform. Method
+ * generation itself is not built yet; this text is the brief Claude Code will
+ * get together with the spec JSON.
+ */
+const TARGET_OUTPUT: Record<Platform, string> = {
+  "tecan-evo": "an EVOware Standard method script (.esc) with a matching worktable, and a list of the liquid classes it uses",
+  "hamilton-venus6": "a VENUS 6 method (.med with its HSL), deck layout (.lay) and the liquid classes it uses",
+  "dd-method-manager": "a Method Manager method for the Lynx, with its deck layout and liquid handling parameters",
+};
+
+/** Markdown brief for Claude Code. The spec JSON is the source of truth; this frames it. */
+export function buildHandoffPrompt(spec: WorkflowSpec): string {
+  const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "- None");
+  return `# Generate a ${spec.platform.name} method
+
+Write ${TARGET_OUTPUT[spec.platform.id]} for the workflow below.
+
+The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of truth. It was drafted by a local model (${spec.generated_by.model}) and reviewed by the requester through clarifying questions.
+
+## Workflow
+**${spec.title}**: ${spec.summary}
+
+## Before you write anything
+These points are unresolved. Ask the requester about each one, or state the value you will use:
+${list(spec.open_questions)}
+
+The drafting model assumed the following. Check each against the platform before relying on it:
+${list(spec.assumptions)}
+
+## Rules
+- Use only the labware, liquids and steps in the spec. Do not add steps; flag gaps instead.
+- Keep the step order and the loop structure (loop_start / loop_end) in the spec.
+- Meet every constraint:
+${list(spec.constraints)}
+- Pick liquid classes and tip types that suit each liquid, and say which ones you picked.
+- Note any step that needs a simulation run or a wet test before production use.
+
+## Flow
+\`\`\`mermaid
+${spec.diagram.source}
+\`\`\`
+`;
+}

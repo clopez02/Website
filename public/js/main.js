@@ -8,31 +8,168 @@ const AGENT_URL = (() => {
   return `/agents/method-agent/${id}`;
 })();
 
+const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
 document.getElementById("year").textContent = new Date().getFullYear();
 
-const form = document.getElementById("agent-form");
-const output = document.getElementById("agent-output");
+const $ = (id) => document.getElementById(id);
+const form = $("agent-form");
+const statusEl = $("agent-status");
+const questionsForm = $("questions-form");
+const result = $("result");
 
-form.addEventListener("submit", async (event) => {
+/** The request being worked on: the original prompt plus every answer so far. */
+let current = null;
+let lastSpec = null;
+let lastHandoff = "";
+
+form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const button = form.querySelector("button");
   const data = Object.fromEntries(new FormData(form));
+  current = { prompt: data.prompt, platform: data.platform, clarifications: [] };
+  run({});
+});
 
-  button.disabled = true;
-  output.hidden = false;
-  output.textContent = "Working…";
+questionsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  for (const field of questionsForm.querySelectorAll("input[data-question]")) {
+    const answer = field.value.trim();
+    if (answer) current.clarifications.push({ question: field.dataset.question, answer });
+  }
+  run({});
+});
+
+$("skip-questions").addEventListener("click", () => run({ skipQuestions: true }));
+
+$("start-over").addEventListener("click", () => {
+  current = null;
+  result.hidden = true;
+  questionsForm.hidden = true;
+  statusEl.hidden = true;
+  $("prompt").focus();
+});
+
+$("download-spec").addEventListener("click", () => {
+  if (!lastSpec) return;
+  const blob = new Blob([JSON.stringify(lastSpec, null, 2)], { type: "application/json" });
+  const link = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(blob),
+    download: "workflow-spec.json",
+  });
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+$("copy-handoff").addEventListener("click", async (event) => {
+  await navigator.clipboard.writeText(lastHandoff);
+  event.target.textContent = "Copied";
+  setTimeout(() => (event.target.textContent = "Copy Claude Code brief"), 1500);
+});
+
+async function run({ skipQuestions = false }) {
+  setBusy(true);
+  questionsForm.hidden = true;
+  result.hidden = true;
+  showStatus(
+    skipQuestions || current.clarifications.length
+      ? "Drafting the workflow. The local model can take a minute or two…"
+      : "Checking the request…",
+  );
 
   try {
     const res = await fetch(AGENT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: data.prompt, platform: data.platform }),
+      body: JSON.stringify({ ...current, skipQuestions }),
     });
     const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-    output.textContent = JSON.stringify(body, null, 2);
+    if (!res.ok || body.error) throw new Error(body.error || `HTTP ${res.status}`);
+
+    if (body.status === "questions") showQuestions(body);
+    else if (body.status === "spec") await showSpec(body);
+    else if (body.status === "out_of_scope") {
+      showStatus(`This doesn't look like a liquid-handling workflow. ${body.understood}`, true);
+    } else throw new Error("Unexpected response from the assistant.");
   } catch (err) {
-    output.textContent = `Could not reach the assistant: ${err.message}`;
+    showStatus(`Could not generate the workflow: ${err.message}`, true);
   } finally {
-    button.disabled = false;
+    setBusy(false);
   }
-});
+}
+
+function showQuestions({ understood, questions }) {
+  statusEl.hidden = true;
+  $("understood").textContent = understood ? `Here's what I understood: ${understood}` : "";
+  const list = $("questions");
+  list.replaceChildren();
+
+  questions.forEach((q, i) => {
+    const wrap = el("div", "question");
+    const inputId = `q-${i}`;
+    const label = el("label", "", q.question);
+    label.htmlFor = inputId;
+    const input = Object.assign(document.createElement("input"), { type: "text", id: inputId });
+    input.dataset.question = q.question;
+    wrap.append(label, el("p", "why", q.why), input);
+
+    if (q.suggestions?.length) {
+      const chips = el("div", "chips");
+      for (const s of q.suggestions) {
+        const chip = el("button", "chip", s);
+        chip.type = "button";
+        chip.addEventListener("click", () => (input.value = s));
+        chips.append(chip);
+      }
+      wrap.append(chips);
+    }
+    list.append(wrap);
+  });
+
+  questionsForm.hidden = false;
+  questionsForm.querySelector("input")?.focus();
+}
+
+async function showSpec({ spec, handoffPrompt }) {
+  lastSpec = spec;
+  lastHandoff = handoffPrompt;
+  statusEl.hidden = true;
+
+  $("result-title").textContent = spec.title;
+  $("result-summary").textContent = spec.summary;
+  fillList($("result-assumptions"), spec.assumptions);
+  fillList($("result-open"), spec.open_questions);
+  $("result-json").textContent = JSON.stringify(spec, null, 2);
+  result.hidden = false;
+
+  const diagram = $("diagram");
+  try {
+    const { default: mermaid } = await import(MERMAID_URL);
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+    const { svg } = await mermaid.render(`wf-${spec.id}`, spec.diagram.source);
+    diagram.innerHTML = svg;
+  } catch {
+    // Fall back to the Mermaid source so the diagram is never lost.
+    diagram.replaceChildren(el("pre", "agent-output", spec.diagram.source));
+  }
+}
+
+function fillList(ul, items) {
+  ul.replaceChildren(...(items.length ? items : ["None"]).map((t) => el("li", "", t)));
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function showStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", isError);
+  statusEl.hidden = false;
+}
+
+function setBusy(busy) {
+  for (const b of document.querySelectorAll("#agent button")) b.disabled = busy;
+}
