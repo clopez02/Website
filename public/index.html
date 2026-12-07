@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab Automation Methods</title>
+  <meta name="description" content="Lab automation consulting and an AI assistant that turns workflow descriptions into liquid-handler methods.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/main.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="/">Lab Automation Methods</a>
+      <nav aria-label="Main">
+        <a href="#services">Services</a>
+        <a href="#platforms">Platforms</a>
+        <a href="#agent">Method assistant</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>From workflow description to working method.</h1>
+        <p class="lead">Liquid-handling method development and automation consulting, with an assistant that drafts methods for the platforms your lab already runs.</p>
+        <a class="button" href="#agent">Try the method assistant</a>
+      </div>
+    </section>
+
+    <section id="services" class="container section">
+      <h2>Services</h2>
+      <div class="cards">
+        <article class="card"><h3>Method development</h3><p>New methods built, tested and documented for your assays.</p></article>
+        <article class="card"><h3>Method migration</h3><p>Move existing workflows between liquid-handling platforms.</p></article>
+        <article class="card"><h3>Integration</h3><p>Connect instruments, schedulers and data systems into one workflow.</p></article>
+      </div>
+    </section>
+
+    <section id="platforms" class="container section">
+      <h2>Platforms</h2>
+      <ul class="platforms">
+        <li>Tecan Freedom EVO</li>
+        <li>Hamilton VENUS 6</li>
+        <li>Dynamic Devices Method Manager</li>
+      </ul>
+    </section>
+
+    <section id="agent" class="container section">
+      <h2>Method assistant <span class="badge">Preview</span></h2>
+      <p>Describe a workflow in plain language and pick a target platform. The assistant checks the request, asks about anything a method would need, then draws the workflow and writes a structured spec that method generation will build from.</p>
+      <form id="agent-form" class="agent-form">
+        <label for="platform">Platform</label>
+        <select id="platform" name="platform" required>
+          <option value="tecan-evo">Tecan Freedom EVO</option>
+          <option value="hamilton-venus6">Hamilton VENUS 6</option>
+          <option value="dd-method-manager">Dynamic Devices Method Manager</option>
+        </select>
+        <label for="prompt">Workflow</label>
+        <textarea id="prompt" name="prompt" rows="5" required placeholder="e.g. Transfer 50 µL from each well of a 96-well source plate to a 384-well destination, quadrant layout, fresh tips per column."></textarea>
+        <button class="button" type="submit">Generate workflow</button>
+      </form>
+
+      <p id="agent-status" class="agent-status" aria-live="polite" hidden></p>
+
+      <form id="questions-form" class="agent-panel" hidden>
+        <h3>A few questions first</h3>
+        <p id="understood" class="muted"></p>
+        <div id="questions"></div>
+        <div class="actions">
+          <button class="button" type="submit">Submit answers</button>
+          <button class="button secondary" type="button" id="skip-questions">Skip and use assumptions</button>
+        </div>
+      </form>
+
+      <div id="result" class="agent-panel" hidden>
+        <h3 id="result-title"></h3>
+        <p id="result-summary"></p>
+        <div id="diagram" class="diagram"></div>
+        <div class="columns">
+          <div><h4>Assumptions</h4><ul id="result-assumptions"></ul></div>
+          <div><h4>To confirm before running</h4><ul id="result-open"></ul></div>
+        </div>
+        <div class="actions">
+          <button class="button" type="button" id="download-spec">Download spec (JSON)</button>
+          <button class="button secondary" type="button" id="copy-handoff">Copy Claude Code brief</button>
+          <button class="button secondary" type="button" id="start-over">Start over</button>
+        </div>
+        <details>
+          <summary>Spec JSON</summary>
+          <pre id="result-json" class="agent-output"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section id="contact" class="container section">
+      <h2>Contact</h2>
+      <p>Contact details coming soon.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">&copy; <span id="year"></span> Lab Automation Methods</div>
+  </footer>
+</body>
+</html>

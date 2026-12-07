@@ -1,0 +1,75 @@
+# Website
+
+Professional website on Cloudflare Workers. It will host an agent that turns plain-language workflow prompts into liquid-handler methods for Tecan Freedom EVO, Hamilton VENUS 6, and Dynamic Devices Method Manager.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `wrangler.jsonc` | Worker config: static assets, agent Durable Object binding |
+| `src/index.ts` | Worker entry: `/api/health`, agent routing, static fallback |
+| `src/agent.ts` | `MethodAgent` (Cloudflare Agents SDK): HTTP API for the workflow planner |
+| `src/workflow.ts` | Planner prompts, JSON schemas, and the `WorkflowSpec` handoff type |
+| `src/llm.ts` | Client for any OpenAI-compatible chat endpoint (local Qwen by default) |
+| `src/mermaid.ts` | Builds the Mermaid flowchart from the planned steps |
+| `src/handoff.ts` | Builds the Markdown brief for Claude Code from a spec |
+| `src/platforms.ts` | Supported platforms and short notes the model gets for each |
+| `public/` | Static site (HTML, CSS, JS) |
+
+## Workflow planner
+
+"Generate workflow" on the site runs two model calls against a local Qwen:
+
+1. **Assess.** Checks the request is a liquid-handling workflow, restates it, and asks up to 5 clarifying questions (with suggested answers) about labware, volumes, liquids, tips, mixing, timing and devices. The user answers, or skips and lets the model assume.
+2. **Plan.** Writes a structured plan: labware, liquids, ordered steps (with loops), constraints, assumptions and open questions. The Worker builds a Mermaid flowchart from the steps, so the diagram always parses.
+
+Both calls use llama-server's JSON-schema mode, so the output always has the right shape. With the current local model, assessment takes about a minute and planning about two to three minutes.
+
+API, at `/agents/method-agent/<instance>`:
+
+| Request | Response |
+| --- | --- |
+| `POST {prompt, platform, clarifications?: [{question, answer}], skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
+| `GET` | Platforms and the instance's recent specs |
+| `GET ?spec=<id>` | The spec JSON |
+| `GET ?spec=<id>&format=prompt` | The Claude Code brief, as Markdown |
+
+`platform` is `tecan-evo`, `hamilton-venus6` or `dd-method-manager`.
+
+### Handoff to method generation
+
+The spec (`schema: "lab-automation/workflow-spec@1"`, type `WorkflowSpec` in `src/workflow.ts`) is the contract for the next stage. Claude Code will read the spec JSON plus the brief from `src/handoff.ts`, and write the platform method. The brief tells it to settle the open questions first and to verify the drafting model's assumptions. Method generation is not built yet. For now the site offers "Download spec (JSON)" and "Copy Claude Code brief", so a spec can be handed over by hand.
+
+### Model endpoint
+
+The Worker calls `${LLM_BASE_URL}/chat/completions` (OpenAI-compatible), set in `wrangler.jsonc`:
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | llama.cpp `llama-server`. Ollama is `http://127.0.0.1:11434/v1`, LM Studio `http://127.0.0.1:1234/v1` |
+| `LLM_MODEL` | `qwen` | llama-server ignores it; Ollama and LM Studio need the real model name |
+| `LLM_TIMEOUT_MS` | `240000` | Per model call |
+| `LLM_API_KEY` (secret) | none | Sent as a bearer token, e.g. for `llama-server --api-key` |
+| `LLM_CF_ACCESS_CLIENT_ID` / `_SECRET` (secrets) | none | Cloudflare Access service token, for a tunnelled model |
+
+For local overrides, put values in `.dev.vars` (git-ignored), e.g. `LLM_BASE_URL=http://127.0.0.1:11434/v1`.
+
+**Deployed Worker.** A Worker on Cloudflare cannot reach `127.0.0.1` on this PC, so `npm run deploy` alone gives a site whose planner reports "model is unreachable". To use the local Qwen from the deployed site, expose llama-server through a Cloudflare Tunnel (`cloudflared tunnel`) on a hostname such as `llm.<your-domain>`, protect it with Cloudflare Access (service token) and `llama-server --api-key`, then set `LLM_BASE_URL` to `https://llm.<your-domain>/v1` and the secrets with `wrangler secret put`. The PC must be on for the planner to work. The other route is to switch `LLM_BASE_URL` to a hosted model.
+
+## Develop
+
+Requires Node.js 22.19 or later.
+
+```sh
+npm install
+npm run cf-typegen   # generates worker-configuration.d.ts (Env types)
+npm run dev          # http://localhost:8787 (start llama-server on :8080 first)
+npm run check        # type check + deploy dry run
+```
+
+## Deploy
+
+```sh
+npx wrangler login
+npm run deploy
+```

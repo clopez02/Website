@@ -1,0 +1,255 @@
+import { chatJson, modelName } from "./llm";
+import { workflowToMermaid } from "./mermaid";
+import { PLATFORMS, PLATFORM_NOTES, type Platform } from "./platforms";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export type Clarification = { question: string; answer: string };
+
+export type Question = { id: string; question: string; why: string; suggestions: string[] };
+
+/** Step 1 output: is the request in scope, and is it complete enough to plan? */
+export type Assessment = {
+  in_scope: boolean;
+  understood: string;
+  ready: boolean;
+  questions: Question[];
+};
+
+export const STEP_ACTIONS = [
+  "tip_pickup",
+  "aspirate",
+  "dispense",
+  "transfer",
+  "mix",
+  "serial_dilution",
+  "tip_eject",
+  "wash_tips",
+  "move_labware",
+  "incubate",
+  "shake",
+  "read",
+  "wait",
+  "user_prompt",
+  "loop_start",
+  "loop_end",
+  "other",
+] as const;
+export type StepAction = (typeof STEP_ACTIONS)[number];
+
+export type Labware = {
+  id: string;
+  name: string;
+  type: string;
+  deck_position: string | null;
+  contents: string | null;
+};
+
+export type Liquid = {
+  name: string;
+  labware_id: string;
+  volume_ul: number | null;
+  liquid_class: string | null;
+};
+
+export type Step = {
+  id: string;
+  action: StepAction;
+  description: string;
+  source: string | null;
+  destination: string | null;
+  volume_ul: number | null;
+  tips: string | null;
+  repeat: string | null;
+  notes: string | null;
+};
+
+/** What the model writes in step 2. The handoff spec wraps this with metadata. */
+export type WorkflowPlan = {
+  title: string;
+  summary: string;
+  assumptions: string[];
+  labware: Labware[];
+  liquids: Liquid[];
+  steps: Step[];
+  constraints: string[];
+  open_questions: string[];
+};
+
+/**
+ * The handoff contract. This is the document a later Claude Code step reads to
+ * generate the actual platform method. Bump SPEC_SCHEMA on breaking changes.
+ */
+export const SPEC_SCHEMA = "lab-automation/workflow-spec@1";
+
+export type WorkflowSpec = {
+  schema: typeof SPEC_SCHEMA;
+  id: string;
+  created_at: string;
+  platform: { id: Platform; name: string };
+  request: { prompt: string; clarifications: Clarification[] };
+  generated_by: { model: string };
+  diagram: { format: "mermaid"; source: string };
+} & WorkflowPlan;
+
+// ---------------------------------------------------------------------------
+// JSON schemas (llama-server enforces these as a grammar)
+// ---------------------------------------------------------------------------
+
+const str = { type: "string" };
+const strArr = { type: "array", items: str };
+const nullableStr = { type: ["string", "null"] };
+const nullableNum = { type: ["number", "null"] };
+
+const ASSESSMENT_SCHEMA = {
+  type: "object",
+  properties: {
+    in_scope: { type: "boolean" },
+    understood: str,
+    ready: { type: "boolean" },
+    questions: {
+      type: "array",
+      maxItems: 5,
+      items: {
+        type: "object",
+        properties: {
+          id: str,
+          question: str,
+          why: str,
+          suggestions: { type: "array", items: str, maxItems: 4 },
+        },
+        required: ["id", "question", "why", "suggestions"],
+      },
+    },
+  },
+  required: ["in_scope", "understood", "ready", "questions"],
+};
+
+const PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    title: str,
+    summary: str,
+    assumptions: strArr,
+    labware: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: str, name: str, type: str, deck_position: nullableStr, contents: nullableStr },
+        required: ["id", "name", "type", "deck_position", "contents"],
+      },
+    },
+    liquids: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { name: str, labware_id: str, volume_ul: nullableNum, liquid_class: nullableStr },
+        required: ["name", "labware_id", "volume_ul", "liquid_class"],
+      },
+    },
+    steps: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        properties: {
+          id: str,
+          action: { type: "string", enum: STEP_ACTIONS },
+          description: str,
+          source: nullableStr,
+          destination: nullableStr,
+          volume_ul: nullableNum,
+          tips: nullableStr,
+          repeat: nullableStr,
+          notes: nullableStr,
+        },
+        required: ["id", "action", "description", "source", "destination", "volume_ul", "tips", "repeat", "notes"],
+      },
+    },
+    constraints: strArr,
+    open_questions: strArr,
+  },
+  required: ["title", "summary", "assumptions", "labware", "liquids", "steps", "constraints", "open_questions"],
+};
+
+// ---------------------------------------------------------------------------
+// Prompts
+// ---------------------------------------------------------------------------
+
+function requestBlock(platform: Platform, prompt: string, clarifications: Clarification[]): string {
+  const qa = clarifications.length
+    ? "\n\nAnswers to earlier questions:\n" +
+      clarifications.map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join("\n")
+    : "";
+  return `Target platform: ${PLATFORMS[platform]}\n\nWorkflow request:\n${prompt}${qa}`;
+}
+
+const ASSESS_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer reviewing a workflow request before anyone writes a liquid-handler method.
+Platform notes: ${PLATFORM_NOTES[platform]}
+
+Tasks:
+1. in_scope: false if the request is not a lab liquid-handling or plate-handling workflow. Then leave questions empty.
+2. understood: restate the workflow in 1-3 plain sentences.
+3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
+4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions.
+5. ready: true when no questions remain.`;
+
+const PLAN_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer. Turn the workflow request into a structured method plan for ${PLATFORMS[platform]}. A separate tool will later write the actual method from your plan, so be precise and complete.
+Platform notes: ${PLATFORM_NOTES[platform]}
+
+Rules:
+- Use the answers given. Where information is still missing, choose a conservative, common default and record it in assumptions.
+- labware: every plate, tube rack, trough and tip box, with short ids (e.g. src_plate, dst_plate, tips_200). deck_position only if known.
+- liquids: what is in each labware and roughly how much (µL), with a liquid class name when known.
+- steps: in execution order, ids s1, s2, ... Use source/destination labware ids and well ranges (e.g. "src_plate A1:H12"). Put volumes in volume_ul. Use loop_start and loop_end to bracket blocks that repeat, with repeat describing the loop (e.g. "for each of 12 columns").
+- Use tip_pickup / tip_eject for tips, transfer for an aspirate-then-dispense move, and read only for a plate reader or barcode read. Put worklist or calculation logic in notes, with the formula written out and checked.
+- constraints: hard requirements (sterility, timing limits, temperature, order).
+- open_questions: anything that must be confirmed before the method can run.
+- Keep descriptions short (under 15 words).`;
+
+// ---------------------------------------------------------------------------
+// Pipeline
+// ---------------------------------------------------------------------------
+
+export function assessWorkflow(env: Env, platform: Platform, prompt: string, clarifications: Clarification[]) {
+  return chatJson<Assessment>(
+    env,
+    [
+      { role: "system", content: ASSESS_SYSTEM(platform) },
+      { role: "user", content: requestBlock(platform, prompt, clarifications) },
+    ],
+    ASSESSMENT_SCHEMA,
+    { maxTokens: 1000 },
+  );
+}
+
+export async function planWorkflow(
+  env: Env,
+  platform: Platform,
+  prompt: string,
+  clarifications: Clarification[],
+): Promise<WorkflowSpec> {
+  const plan = await chatJson<WorkflowPlan>(
+    env,
+    [
+      { role: "system", content: PLAN_SYSTEM(platform) },
+      { role: "user", content: requestBlock(platform, prompt, clarifications) },
+    ],
+    PLAN_SCHEMA,
+    { maxTokens: 4000 },
+  );
+
+  return {
+    schema: SPEC_SCHEMA,
+    id: crypto.randomUUID(),
+    created_at: new Date().toISOString(),
+    platform: { id: platform, name: PLATFORMS[platform] },
+    request: { prompt, clarifications },
+    generated_by: { model: modelName(env) },
+    ...plan,
+    // Built from the steps rather than written by the model, so it always parses.
+    diagram: { format: "mermaid", source: workflowToMermaid(plan.steps) },
+  };
+}
