@@ -6,6 +6,7 @@
   <title>Lab Automation Methods</title>
   <meta name="description" content="Lab automation consulting and an AI assistant that turns workflow descriptions into liquid-handler methods.">
   <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/runs.js" defer></script>
   <script src="/js/main.js" defer></script>
 </head>
 <body>
@@ -16,6 +17,7 @@
         <a href="#services">Services</a>
         <a href="#platforms">Platforms</a>
         <a href="#agent">Method assistant</a>
+        <a href="#runs">Method runs</a>
         <a href="#contact">Contact</a>
       </nav>
     </div>
@@ -84,6 +86,7 @@
           <div><h4>To confirm before running</h4><ul id="result-open"></ul></div>
         </div>
         <div class="actions">
+          <button class="button" type="button" id="run-live" hidden>Create method and simulate on this PC</button>
           <button class="button" type="button" id="download-spec">Download spec (JSON)</button>
           <button class="button secondary" type="button" id="copy-handoff">Copy Claude Code brief</button>
           <button class="button secondary" type="button" id="start-over">Start over</button>
@@ -92,6 +95,49 @@
           <summary>Spec JSON</summary>
           <pre id="result-json" class="agent-output"></pre>
         </details>
+      </div>
+    </section>
+
+    <section id="runs" class="container section">
+      <h2>Method runs <span class="badge">Preview</span></h2>
+      <p>A spec becomes a real method on the PC that runs the instrument software. A small local helper is the only part allowed to touch it, and it accepts a short, fixed list of actions: write a method, run it in simulation, read a run back. On the public site there is no connection to any PC, so these screens replay runs that already happened.</p>
+      <p id="run-mode" class="agent-status" aria-live="polite" hidden></p>
+      <p id="run-status" class="agent-status" aria-live="polite" hidden></p>
+
+      <h3>Recorded runs</h3>
+      <div id="replay-list" class="cards"></div>
+
+      <div id="run-detail" class="agent-panel" hidden>
+        <h3 id="run-title"></h3>
+        <dl id="run-facts" class="facts"></dl>
+
+        <h4>Steps</h4>
+        <table class="data-table">
+          <thead><tr><th>Step</th><th>Action</th><th>What it does</th><th>Where it ran</th></tr></thead>
+          <tbody id="run-steps"></tbody>
+        </table>
+
+        <div class="columns">
+          <div><h4>Left out of the method</h4><ul id="run-gaps"></ul></div>
+          <div><h4>Notes from the build</h4><ul id="run-notes"></ul></div>
+        </div>
+
+        <h4>Movement checks</h4>
+        <p class="muted">Each instrument step is compared with what the run actually reported.</p>
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Operation</th><th>Expected</th><th>Result</th></tr></thead>
+          <tbody id="run-checks"></tbody>
+        </table>
+
+        <h4>Trace</h4>
+        <label for="trace-filter" class="muted">Show</label>
+        <select id="trace-filter">
+          <option value="all">Everything</option>
+          <option value="instrument">Instrument steps</option>
+          <option value="user">Method markers</option>
+          <option value="errors">Errors only</option>
+        </select>
+        <div id="run-trace" class="trace"></div>
       </div>
     </section>
 

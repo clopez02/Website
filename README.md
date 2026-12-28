@@ -15,6 +15,8 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `src/handoff.ts` | Builds the Markdown brief for Claude Code from a spec |
 | `src/platforms.ts` | Supported platforms and short notes the model gets for each |
 | `public/` | Static site (HTML, CSS, JS) |
+| `public/runs/` | Recordings of real VENUS simulation runs, for the public replay |
+| `local/` | The local helper: the only part that touches vendor software ([local/README.md](local/README.md)) |
 
 ## Workflow planner
 
@@ -48,13 +50,35 @@ The Worker calls `${LLM_BASE_URL}/chat/completions` (OpenAI-compatible), set in 
 | --- | --- | --- |
 | `LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | llama.cpp `llama-server`. Ollama is `http://127.0.0.1:11434/v1`, LM Studio `http://127.0.0.1:1234/v1` |
 | `LLM_MODEL` | `qwen` | llama-server ignores it; Ollama and LM Studio need the real model name |
-| `LLM_TIMEOUT_MS` | `240000` | Per model call |
+| `LLM_TIMEOUT_MS` | `900000` | Per model call. Planning allows up to 8000 output tokens, which is about 13 minutes at 10 tokens/s |
 | `LLM_API_KEY` (secret) | none | Sent as a bearer token, e.g. for `llama-server --api-key` |
 | `LLM_CF_ACCESS_CLIENT_ID` / `_SECRET` (secrets) | none | Cloudflare Access service token, for a tunnelled model |
 
 For local overrides, put values in `.dev.vars` (git-ignored), e.g. `LLM_BASE_URL=http://127.0.0.1:11434/v1`.
 
 **Deployed Worker.** A Worker on Cloudflare cannot reach `127.0.0.1` on this PC, so `npm run deploy` alone gives a site whose planner reports "model is unreachable". To use the local Qwen from the deployed site, expose llama-server through a Cloudflare Tunnel (`cloudflared tunnel`) on a hostname such as `llm.<your-domain>`, protect it with Cloudflare Access (service token) and `llama-server --api-key`, then set `LLM_BASE_URL` to `https://llm.<your-domain>/v1` and the secrets with `wrangler secret put`. The PC must be on for the planner to work. The other route is to switch `LLM_BASE_URL` to a hosted model.
+
+## Two ways to run the same site
+
+| | Locally, on the instrument PC | Public site |
+| --- | --- | --- |
+| Workflow planner | local model | local model through a tunnel, or a hosted one |
+| Method creation and simulation | the local helper on `127.0.0.1:8765` drives VENUS 6 | not connected to any PC |
+| Method runs section | live: builds the method and simulates it | replays runs from `public/runs/` |
+
+The helper accepts a short, fixed list of actions (`health`, `create_method`,
+`run_simulation`, `list_runs`, `get_run`), binds to the loopback interface, runs
+only methods it created itself, and refuses to start a run unless VENUS is in
+simulation. What VENUS 6.4 does and does not allow from outside its GUI is
+written up in [local/README.md](local/README.md).
+
+```powershell
+cd local
+python -m venus_helper.server      # then open http://localhost:8787
+```
+
+Hamilton VENUS 6 is wired up first. Tecan EVO and Dynamic Devices Method Manager
+are planned; the helper does not talk to them yet.
 
 ## Develop
 
@@ -65,6 +89,7 @@ npm install
 npm run cf-typegen   # generates worker-configuration.d.ts (Env types)
 npm run dev          # http://localhost:8787 (start llama-server on :8080 first)
 npm run check        # type check + deploy dry run
+python -m unittest discover -s local/tests   # local helper tests (no VENUS needed)
 ```
 
 ## Deploy

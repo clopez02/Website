@@ -71,12 +71,22 @@ export class MethodAgent extends Agent<Env, State> {
       }
 
       const spec = await planWorkflow(this.env, platform, prompt, clarifications);
-      this.setState({ specs: [spec, ...this.state.specs].slice(0, 20) });
+      this.setState({ specs: [spec, ...this.savedSpecs()].slice(0, 20) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {
       if (err instanceof LlmError) return Response.json({ error: err.message }, { status: err.status });
-      throw err;
+      console.error("Workflow planner failed", err);
+      return Response.json({ error: `Internal error: ${err instanceof Error ? err.message : String(err)}` }, { status: 500 });
     }
+  }
+
+  /**
+   * Specs from saved state. Instances created before the planner existed have
+   * a different saved shape (`{ history: [...] }`) with no `specs` key.
+   */
+  private savedSpecs(): WorkflowSpec[] {
+    const specs = (this.state as Partial<State> | undefined)?.specs;
+    return Array.isArray(specs) ? specs : [];
   }
 
   private handleGet(url: URL): Response {
@@ -84,7 +94,7 @@ export class MethodAgent extends Agent<Env, State> {
     if (!id) {
       return Response.json({
         platforms: PLATFORMS,
-        specs: this.state.specs.map((s) => ({
+        specs: this.savedSpecs().map((s) => ({
           id: s.id,
           title: s.title,
           platform: s.platform.id,
@@ -92,7 +102,7 @@ export class MethodAgent extends Agent<Env, State> {
         })),
       });
     }
-    const spec = this.state.specs.find((s) => s.id === id);
+    const spec = this.savedSpecs().find((s) => s.id === id);
     if (!spec) return Response.json({ error: "No spec with that id." }, { status: 404 });
     if (url.searchParams.get("format") === "prompt") {
       return new Response(buildHandoffPrompt(spec), { headers: { "Content-Type": "text/markdown; charset=utf-8" } });

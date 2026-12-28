@@ -42,7 +42,7 @@ export async function chatJson<T>(
 ): Promise<T> {
   const cfg = env as unknown as LlmSettings;
   const base = (cfg.LLM_BASE_URL || "http://127.0.0.1:8080/v1").replace(/\/+$/, "");
-  const timeoutMs = Number(cfg.LLM_TIMEOUT_MS) || 240_000;
+  const timeoutMs = Number(cfg.LLM_TIMEOUT_MS) || 900_000;
 
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (cfg.LLM_API_KEY) headers.Authorization = `Bearer ${cfg.LLM_API_KEY}`;
@@ -86,7 +86,11 @@ export async function chatJson<T>(
   try {
     return JSON.parse(content) as T;
   } catch {
-    const hint = choice?.finish_reason === "length" ? " (output was cut off; raise max_tokens)" : "";
-    throw new LlmError(`The workflow model returned invalid JSON${hint}.`);
+    if (choice?.finish_reason === "length") {
+      throw new LlmError(
+        `The workflow model ran out of room after ${opts.maxTokens} tokens. Try a shorter request or split the workflow into parts.`,
+      );
+    }
+    throw new LlmError("The workflow model returned invalid JSON.");
   }
 }

@@ -1,0 +1,17 @@
+{
+  "runs": [
+    {
+      "id": "7d387389b445",
+      "title": "MP to DP dilution",
+      "platform": "Hamilton VENUS 6",
+      "recorded_at": "2026-12-28T20:01:27+00:00",
+      "venus_version": "6.4.0.1914",
+      "simulation": true,
+      "state": "Finished",
+      "ok": true,
+      "instrument_steps": 36,
+      "trace_lines": 199,
+      "failed_movements": 0
+    }
+  ]
+}

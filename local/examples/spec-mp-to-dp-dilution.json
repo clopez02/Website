@@ -1,0 +1,51 @@
+{
+  "schema": "lab-automation/workflow-spec@1",
+  "id": "example-mp-dp-dilution",
+  "created_at": "2026-12-28T00:00:00.000Z",
+  "platform": { "id": "hamilton-venus6", "name": "Hamilton VENUS 6" },
+  "request": {
+    "prompt": "Mix a 384-well mother plate, dilute 20x into water in the QC plate, then transfer 20 uL into the daughter plate and mix it. Read the OD plate afterwards.",
+    "clarifications": []
+  },
+  "generated_by": { "model": "written by hand as an example input" },
+  "title": "MP to DP dilution",
+  "summary": "Resuspend a 384-well mother plate, build a 20x water dilution in the QC plate, transfer into the daughter plate, and hand the OD plate to the reader.",
+  "assumptions": [
+    "Labware ids are the deck positions of the DNA formulation workcell layout on this PC.",
+    "The 384 CO-RE head with 50 uL tips does all pipetting, so larger volumes are split into strokes."
+  ],
+  "labware": [
+    { "id": "MP01", "name": "Mother plate", "type": "Corning 384 deep well", "deck_position": "MP_CAR_1 site 1", "contents": "dried oligo" },
+    { "id": "DP01", "name": "Daughter plate", "type": "Corning 384 deep well", "deck_position": "DP_CAR_1 site 1", "contents": "empty" },
+    { "id": "QC_Plate", "name": "QC plate", "type": "Corning 384 square well", "deck_position": "MP_CAR_3 site 3", "contents": "empty" },
+    { "id": "Water_Trough", "name": "Water trough", "type": "Nunc 100 mL trough", "deck_position": "DP_CAR_3 site 5", "contents": "water" },
+    { "id": "OD_Active", "name": "OD read plate", "type": "Corning 384 square well", "deck_position": "XFER_CAR site 2", "contents": "empty" },
+    { "id": "Handoff_Read", "name": "Reader handoff", "type": "Corning 384 square well", "deck_position": "XFER_CAR site 4", "contents": "empty" }
+  ],
+  "liquids": [
+    { "name": "water", "labware_id": "Water_Trough", "volume_ul": 100000, "liquid_class": "50ulTip_384COREHead_Water_DispenseJet_Empty" },
+    { "name": "resuspended oligo", "labware_id": "MP01", "volume_ul": 50, "liquid_class": "50ulTip_384COREHead_Water_DispenseJet_Empty" }
+  ],
+  "steps": [
+    { "id": "s1", "action": "mix", "description": "Resuspend the mother plate", "source": "MP01", "destination": null, "volume_ul": 40, "tips": "Tips384_1", "repeat": null, "notes": "3 cycles" },
+    { "id": "s2", "action": "transfer", "description": "Water into the QC plate", "source": "Water_Trough", "destination": "QC_Plate", "volume_ul": 95, "tips": "Tips384_2", "repeat": null, "notes": "95 uL water for a 20x dilution of 5 uL sample" },
+    { "id": "s3", "action": "transfer", "description": "Sample into the QC plate", "source": "MP01", "destination": "QC_Plate", "volume_ul": 5, "tips": "Tips384_3", "repeat": null, "notes": null },
+    { "id": "s4", "action": "mix", "description": "Mix the dilution", "source": "QC_Plate", "destination": null, "volume_ul": 40, "tips": "Tips384_3", "repeat": null, "notes": "3 cycles" },
+    { "id": "s5", "action": "transfer", "description": "Dilution into the daughter plate", "source": "QC_Plate", "destination": "DP01", "volume_ul": 20, "tips": "Tips384_4", "repeat": null, "notes": null },
+    { "id": "s6", "action": "transfer", "description": "Dilution into the OD plate", "source": "QC_Plate", "destination": "OD_Active", "volume_ul": 20, "tips": "Tips384_5", "repeat": null, "notes": null },
+    { "id": "s7", "action": "move_labware", "description": "OD plate to the reader handoff", "source": "OD_Active", "destination": "Handoff_Read", "volume_ul": null, "tips": null, "repeat": null, "notes": "iSWAP move" },
+    { "id": "s8", "action": "read", "description": "A260 read of the OD plate", "source": "Handoff_Read", "destination": null, "volume_ul": null, "tips": null, "repeat": null, "notes": "Happens on the plate reader, off the STAR deck." }
+  ],
+  "constraints": [
+    "Fresh tips for every liquid, so nothing carries over between water, sample and dilution.",
+    "The 384 head tips hold 50 uL, so any larger volume is split."
+  ],
+  "open_questions": [
+    "Which liquid class suits the resuspended oligo, rather than the water class used here?",
+    "How long the plate should rest after resuspension before the dilution is drawn."
+  ],
+  "diagram": {
+    "format": "mermaid",
+    "source": "flowchart TD\n  s1[\"Resuspend the mother plate\"] --> s2[\"Water into the QC plate\"]\n  s2 --> s3[\"Sample into the QC plate\"]\n  s3 --> s4[\"Mix the dilution\"]\n  s4 --> s5[\"Dilution into the daughter plate\"]\n  s5 --> s6[\"Dilution into the OD plate\"]\n  s6 --> s7[\"OD plate to the reader handoff\"]\n  s7 --> s8[\"A260 read of the OD plate\"]"
+  }
+}

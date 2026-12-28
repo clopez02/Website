@@ -98,9 +98,13 @@ export type WorkflowSpec = {
 // JSON schemas (llama-server enforces these as a grammar)
 // ---------------------------------------------------------------------------
 
+// Size limits keep the plan inside the output budget. The local model writes
+// about 10 tokens/s, and an unbounded plan (e.g. one step per well) can run past
+// max_tokens and come back as cut-off JSON. llama-server enforces these.
 const str = { type: "string" };
-const strArr = { type: "array", items: str };
-const nullableStr = { type: ["string", "null"] };
+const text = (maxLength: number) => ({ type: "string", maxLength });
+const textList = (maxItems: number, maxLength = 200) => ({ type: "array", maxItems, items: text(maxLength) });
+const nullableText = (maxLength: number) => ({ type: ["string", "null"], maxLength });
 const nullableNum = { type: ["number", "null"] };
 
 const ASSESSMENT_SCHEMA = {
@@ -130,46 +134,49 @@ const ASSESSMENT_SCHEMA = {
 const PLAN_SCHEMA = {
   type: "object",
   properties: {
-    title: str,
-    summary: str,
-    assumptions: strArr,
+    title: text(100),
+    summary: text(400),
+    assumptions: textList(10),
     labware: {
       type: "array",
+      maxItems: 16,
       items: {
         type: "object",
-        properties: { id: str, name: str, type: str, deck_position: nullableStr, contents: nullableStr },
+        properties: { id: text(40), name: text(80), type: text(80), deck_position: nullableText(40), contents: nullableText(120) },
         required: ["id", "name", "type", "deck_position", "contents"],
       },
     },
     liquids: {
       type: "array",
+      maxItems: 16,
       items: {
         type: "object",
-        properties: { name: str, labware_id: str, volume_ul: nullableNum, liquid_class: nullableStr },
+        properties: { name: text(60), labware_id: text(40), volume_ul: nullableNum, liquid_class: nullableText(60) },
         required: ["name", "labware_id", "volume_ul", "liquid_class"],
       },
     },
     steps: {
       type: "array",
       minItems: 1,
+      maxItems: 30,
       items: {
         type: "object",
         properties: {
-          id: str,
+          id: text(8),
           action: { type: "string", enum: STEP_ACTIONS },
-          description: str,
-          source: nullableStr,
-          destination: nullableStr,
+          description: text(120),
+          source: nullableText(80),
+          destination: nullableText(80),
           volume_ul: nullableNum,
-          tips: nullableStr,
-          repeat: nullableStr,
-          notes: nullableStr,
+          tips: nullableText(60),
+          repeat: nullableText(80),
+          notes: nullableText(240),
         },
         required: ["id", "action", "description", "source", "destination", "volume_ul", "tips", "repeat", "notes"],
       },
     },
-    constraints: strArr,
-    open_questions: strArr,
+    constraints: textList(8),
+    open_questions: textList(8),
   },
   required: ["title", "summary", "assumptions", "labware", "liquids", "steps", "constraints", "open_questions"],
 };
@@ -207,7 +214,8 @@ Rules:
 - Use tip_pickup / tip_eject for tips, transfer for an aspirate-then-dispense move, and read only for a plate reader or barcode read. Put worklist or calculation logic in notes, with the formula written out and checked.
 - constraints: hard requirements (sterility, timing limits, temperature, order).
 - open_questions: anything that must be confirmed before the method can run.
-- Keep descriptions short (under 15 words).`;
+- Keep descriptions short (under 15 words) and notes to one or two sentences.
+- Never write one step per well, column or sample: use one loop_start/loop_end block with repeat instead. At most 30 steps.`;
 
 // ---------------------------------------------------------------------------
 // Pipeline
@@ -238,7 +246,7 @@ export async function planWorkflow(
       { role: "user", content: requestBlock(platform, prompt, clarifications) },
     ],
     PLAN_SCHEMA,
-    { maxTokens: 4000 },
+    { maxTokens: 8000 },
   );
 
   return {
