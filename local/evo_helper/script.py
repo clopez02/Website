@@ -135,10 +135,11 @@ def _args(line: str) -> tuple[str, list[str]]:
     return m[1], [a.strip('"') for a in re.findall(r'"[^"]*"|[^,]+', m[2])]
 
 
-def read_steps_back(lines: list[str], plan: Plan) -> tuple[list[Transfer], int]:
+def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = None) -> tuple[list[Transfer], int]:
     """Plays the steps through, loops and all. Returns transfers and tips used.
 
-    This is our reading of the steps, not EVOware's.
+    This is our reading of the steps, not EVOware's. `turn` places steps taken out
+    of a loop. A channel given 0 uL moves nothing.
     """
     at_place = {(p.grid, p.site): p.label for p in plan.placed.values()}
     out: list[Transfer] = []
@@ -196,14 +197,14 @@ def read_steps_back(lines: list[str], plan: Plan) -> tuple[list[Transfer], int]:
                 raise EvoError(f"{name} on {label} with no tip on channel {tip + 1}.")
             if name == "Aspirate":
                 held[tip] = (label, 0 if kind.is_trough else well, volume)
-            else:
+            elif volume:
                 have = held[tip]
                 if have is None or volume > have[2] + 1e-6:
                     raise EvoError(f"Channel {tip + 1} dispenses more than it holds.")
                 out.append(Transfer(have[0], have[1], label, well, volume))
                 held[tip] = (have[0], have[1], have[2] - volume)
 
-    play(lines, {})
+    play(lines, turn or {})
     if held:
         raise EvoError("The script ends with tips still on.")
     return out, used

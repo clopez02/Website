@@ -5,10 +5,12 @@ import json
 import re
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
+from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
 from .plan import make_plan, questions, worktable_path
 from .recommend import recommend
 from .script import read_steps_back, write_steps
@@ -22,6 +24,7 @@ ACTIONS = {
     "recommend_output": "whether a worklist, a native script or the API fits, and why",
     "create_worklist": "write and check an EVOware worklist (.gwl)",
     "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
+    "create_csv_script": "write and check a native script that reads its volumes from a CSV when it runs",
     "get_output": "one output this helper wrote",
     "list_outputs": "everything this helper has written",
 }
@@ -92,6 +95,35 @@ class Helper:
         if report["problems"]:           # nothing goes in EVOware's folder unless it is clean
             raise ActionError("Not written: " + " ".join(
                 c["detail"] for c in report["checks"] if c["status"] == "problem"))
+        return self._save(plan, steps, report)
+
+    def create_csv_script(self, spec: dict) -> dict:
+        """`csv`, `source` and `dest` take the place of `transfers`."""
+        gaps = [k for k in ("csv", "source", "dest") if not spec.get(k)]
+        if gaps:
+            raise ActionError(f"Still needed: {', '.join(gaps)}.")
+        csv_path, source, dest = Path(spec["csv"]).resolve(), str(spec["source"]), str(spec["dest"])
+        # A first plan with one stand-in transfer checks the deck, tip and liquid class.
+        probe = make_plan({**spec, "transfers": [
+            {"source": source, "source_well": 1, "dest": dest, "dest_well": 1, "volume_ul": 1}]}, self.config)
+        samples, rows = read_csv(csv_path, spec.get("samples"), probe.kind(dest))
+        plan = make_plan({**spec, "transfers": [{"source": source, "source_well": 1, "dest": dest, **r}
+                                                for r in rows]}, self.config)
+        vbs = self.config.scripts / SCRIPT_SUBFOLDER / VBS.name
+        steps = write_csv_steps(plan, source, dest, csv_path, vbs, samples)
+        got, tips = [], 0
+        for turn, volumes in enumerate(run_vbs(csv_path, samples, *limits(plan))):
+            moved, used = read_steps_back(play(steps, volumes), plan, {"columns1": turn})
+            got, tips = got + moved, tips + used
+        report = run_checks(plan, got, tips)
+        if report["problems"]:
+            raise ActionError("Not written: " + " ".join(
+                c["detail"] for c in report["checks"] if c["status"] == "problem"))
+        vbs.parent.mkdir(exist_ok=True)
+        vbs.write_bytes(VBS.read_bytes())
+        return self._save(plan, steps, report)
+
+    def _save(self, plan, steps: list[str], report: dict) -> dict:
         output_id, stem = self._name(plan.name)
         folder = self.config.scripts / SCRIPT_SUBFOLDER
         folder.mkdir(exist_ok=True)

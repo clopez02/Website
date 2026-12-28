@@ -18,6 +18,13 @@ python run_evo.py script examples\evo-stamp-plate.json
 python run_evo.py worklist examples\evo-normalize.json
 ```
 
+```powershell
+python run_evo.py csv examples\evo-normalize-csv.json
+```
+
+The CSV has the header `well,volume_ul` and one line per well, A1 down to H12.
+The script keeps the CSV's full path, in its `csvPath` step.
+
 | Action | What it does |
 | --- | --- |
 | `health`, `read_worktable` | What is installed, and the labware on a script's worktable |
@@ -25,6 +32,7 @@ python run_evo.py worklist examples\evo-normalize.json
 | `recommend_output` | Worklist, native script or API, with reasons |
 | `create_worklist` | Writes a `.gwl` into `.local-helper/evo-worklists/` |
 | `create_script` | Writes an `.esc` into `database\scripts\EvoAgent\` through EVOware's own API, on a copy of a worktable that has no steps |
+| `create_csv_script` | The same, but the script reads its volumes from a CSV when it runs, through `csv_volumes.vbs`, and asks for the number of samples |
 | `list_outputs`, `get_output` | What this helper wrote |
 
 - It binds to `127.0.0.1` and refuses web origins other than the local site.
@@ -38,6 +46,6 @@ multi-dispense, mixing, the RoMa and MCA arms, and devices.
 Settings: `EVOWARE_DIR`, `EVOWARE_DATABASE`, `EVO_WORKLIST_OUT`, `EVO_HELPER_WORK_DIR`.
 
 Tests: `python -m unittest discover -s local/tests`. Three of them need EVOware and
-Cyrus's `NewScript1.esc`; they save two scripts through the API and delete them.
+Cyrus's `NewScript1.esc`; they save scripts through the API and delete them, leaving `csv_volumes.vbs`.
 
 Check Tecan's licence terms before publishing scripts, logs or screenshots.

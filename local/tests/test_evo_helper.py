@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evo_helper import actions, bridge                                        # noqa: E402
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
+from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
 from evo_helper.plan import make_plan                                         # noqa: E402
 from evo_helper.recommend import FACTS, recommend                             # noqa: E402
@@ -203,6 +204,51 @@ class Requests(Offline):
         self.assertEqual(len(recommend({})["questions"]), 3)
 
 
+@unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+class CsvScripts(Offline):
+    def file(self, text):
+        path = Path(self.config.database) / "volumes.csv"
+        path.write_text(text)
+        return path
+
+    def wells(self, count, volume=lambda n: 10 + n):
+        return "well,volume_ul\n" + "".join(
+            f"{'ABCDEFGH'[n % 8]}{n // 8 + 1},{volume(n)}\n" for n in range(count))
+
+    def test_vbscript_reads_what_python_reads(self):
+        for count in (1, 8, 20, 96):
+            path = self.file(self.wells(count, lambda n: 0 if n == 5 else 3 + n * 1.25))
+            columns = run_vbs(path, count, 3, 200)
+            self.assertEqual(len(columns), -(-count // 8))
+            got = {n + 1: v for n, v in enumerate(sum(columns, [])) if v}
+            _, rows = read_csv(path, count, PLATE)
+            self.assertEqual(got, {r["dest_well"]: r["volume_ul"] for r in rows})
+
+    def test_fewer_samples_than_lines(self):
+        self.assertEqual(run_vbs(self.file(self.wells(20)), 9, 3, 200)[1], [18, 0, 0, 0, 0, 0, 0, 0])
+
+    def test_vbscript_refuses_bad_files(self):
+        good = self.wells(8)
+        for name, text in {"header": good.replace("volume_ul", "vol"), "empty": "", "repeat": good + "A1,50\n",
+                           "too small": good.replace("A1,10", "A1,2.9"), "too big": good.replace("A1,10", "A1,201"),
+                           "negative": good.replace("A1,10", "A1,-5"), "no well": good.replace("A1,", "I1,"),
+                           "comma decimal": good.replace("A1,10", "A1,10,5"),
+                           "missing": good.replace("C1,12\n", "")}.items():
+            with self.subTest(name), self.assertRaisesRegex(EvoError, "Volume file"):
+                run_vbs(self.file(text), 8, 3, 200)
+
+    def test_steps_move_the_file_volumes(self):
+        path = self.file(self.wells(20))
+        samples, rows = read_csv(path, None, PLATE)
+        plan = self.plan([{"source": "Buffer", "dest": "Dest", **r} for r in rows])
+        steps = write_csv_steps(plan, "Buffer", "Dest", path, Path("C:/x/csv_volumes.vbs"), samples)
+        self.assertEqual(sum(s.startswith("Aspirate") for s in steps), 1)
+        got = []
+        for turn, volumes in enumerate(run_vbs(path, samples, 3, 200)):
+            got += read_steps_back(play(steps, volumes), plan, {"columns1": turn})[0]
+        self.assertEqual(run_checks(plan, got, 24)["problems"], 0)
+
+
 class Http(Offline):
     def setUp(self):
         super().setUp()
@@ -270,6 +316,9 @@ class Live(unittest.TestCase):
             self.assertEqual(done["problems"], 0, done["checks"])
             self.assertEqual(done["checks"][0]["status"], "ok")
             self.assertEqual(read_steps(path), done["lines"])
+        done = self.helper.create_csv_script(load(Path(__file__).parents[1] / "examples" / "evo-normalize-csv.json"))
+        self.addCleanup(Path(done["path"]).unlink)
+        self.assertEqual((done["problems"], read_steps(Path(done["path"]))), (0, done["lines"]), done["checks"])
         self.assertEqual((LIVE.scripts / "NewScript1.esc").read_bytes(), original)
 
 

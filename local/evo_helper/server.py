@@ -4,6 +4,7 @@
 
     GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>
     POST /actions/check_spec  /create_worklist  /create_script     {"spec": {...}}
+    POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
     POST /actions/recommend_output                                 {"facts": {...}}
 
 Same limits as the VENUS (8765) and MM4 (8766) helpers: bound to 127.0.0.1, and
@@ -117,7 +118,7 @@ class HelperHandler(BaseHTTPRequestHandler):
         elif verb == "POST" and path.startswith("/actions/"):
             name = path.split("/", 2)[2]
             key = {"check_spec": "spec", "create_worklist": "spec", "create_script": "spec",
-                   "recommend_output": "facts"}.get(name)
+                   "create_csv_script": "spec", "recommend_output": "facts"}.get(name)
             if not key:
                 raise ActionError(f"No such action. This helper does: {', '.join(ACTIONS)}.", 404)
             value = self._body().get(key)

@@ -2,6 +2,7 @@
 
     python run_evo.py worklist examples\\evo-stamp-plate.json
     python run_evo.py script   examples\\evo-stamp-plate.json
+    python run_evo.py csv      examples\\evo-normalize-csv.json
 """
 from __future__ import annotations
 
@@ -16,6 +17,9 @@ from evo_helper.worktable import EvoError
 def load(path: Path) -> dict:
     """A spec, with "columns" shorthand expanded so a plate is not 96 lines of JSON."""
     spec = json.loads(path.read_text(encoding="utf-8"))
+    if "csv" in spec:                        # relative to the request's own folder
+        spec["csv"] = str((path.parent / spec["csv"]).resolve())
+        return spec
     spec["transfers"] = [
         {**{k: v for k, v in row.items() if k != "columns"},
          **({"source_well": f"{r}{c}"} if not row.get("source_well") and not row.get("trough") else {}),
@@ -27,19 +31,20 @@ def load(path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["worklist", "script"])
+    parser.add_argument("kind", choices=["worklist", "script", "csv"])
     parser.add_argument("spec", type=Path)
     args = parser.parse_args()
     helper, spec = Helper(), load(args.spec)
-    for q in helper.check_spec(spec)["missing"]:
+    for q in helper.check_spec(spec)["missing"] if args.kind != "csv" else []:
         print(f"need {q['field']}: {q['question']} {', '.join(q['suggestions'])}")
     try:
-        done = (helper.create_worklist if args.kind == "worklist" else helper.create_script)(spec)
+        done = {"worklist": helper.create_worklist, "script": helper.create_script,
+                "csv": helper.create_csv_script}[args.kind](spec)
     except (ActionError, EvoError) as exc:
         print(f"error: {exc}")
         return 1
-    print(done["path"], *done["lines"][:16], sep="\n")
-    if len(done["lines"]) > 16:
+    print(done["path"], *done["lines"][:30], sep="\n")
+    if len(done["lines"]) > 30:
         print(f"... {len(done['lines'])} lines in all")
     print(f"\nchecks ({done['checked_by']}):")
     for c in done["checks"]:

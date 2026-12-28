@@ -73,6 +73,34 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
 - A trough has one well but takes 8 tips, and is addressed as 1 by 8. *Read, from
   the C++ in help A.15.3.*
 
+## Volumes from a CSV, inside a native script
+
+Cyrus counts VBScript as native when it reads lines from a file or loads data
+(2026-12-28). Asking the user for nSamples is fine too.
+
+- A VBScript step reads and sets the script's variables with
+  `Evoware.GetDoubleVariable("name")` and `Evoware.SetDoubleVariable "name", 1.5`
+  (and the `String` pair). Declare each variable before the step. *Read, help 15.53.*
+- Volumes, loop counts and Set Variable accept a variable or an expression.
+  *Read, help 14.1.7.*
+- `create_csv_script` uses this: one check of the whole file before any tip, then
+  one loop that sets `v1` to `v8` for each column. The VBScript, run by Windows
+  with a stand-in for EVOware, gave the same volumes as Python for 1, 8, 20 and 96
+  samples, and refused nine kinds of bad file. *Tried.*
+- What EVOware does when a VBScript stops with an error, and whether a channel
+  given 0 uL stays still, are *Untested, task 5a.* The VBScript sets all eight
+  volumes to 0 first, so a refused file cannot leave the last column's volumes.
+- **Import Variable** is the step without code. It reads one line of a .csv, .txt
+  or .xls into variables, and the line number can be an expression. A missing value
+  is quietly replaced by the step's default, so it is the weaker choice for volumes.
+  *Read, help 15.45.* Its line is `ImportVariable(%s,"%s",%s,"%s",%d,%s,%d,%s,%d);`,
+  values undocumented. *Untested.*
+- **Arrays**: a variable named `vol[~n~]` becomes `vol[1]`, `vol[2]` and so on as
+  `n` changes. *Read, help 14.1.9.* Not needed here, because the VBScript holds the
+  whole file.
+- The CSV separator is a comma unless `Csv_With_Semicolon=1` in `evoware.opt`. That
+  setting is for Import Variable; our VBScript always expects commas. *Read.*
+
 ## Liquid classes and tips
 
 - A liquid class covers certain tip types and volume ranges. `Water free
@@ -87,7 +115,8 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
   are logged, no movement commands are sent. *Read, A.8.*
 - **EVOsim**: a 3D picture that answers as the instrument would. Start it before
   EVOware, and start EVOware without `-sim`. It needs no dongle. It reports only
-  out-of-range moves, not pipetting errors. *Read, A.14.*
+  out-of-range moves, not pipetting errors. *Read, A.14.* Cyrus gave the same order.
+  In the log of 2026-12-28 14:10, EVOware connected to EVOsim this way. *Read, log.*
 - EVOsim does not simulate Te-Shake, Te-MagS, Te-Stack or Te-VacS. EVOware
   reports errors for those until they are switched off in its Configuration tool.
   This PC's worktable lists some of them. *Read.*
