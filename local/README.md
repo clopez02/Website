@@ -70,6 +70,13 @@ Checked on this PC (VENUS 6.4.0.1914), not assumed:
 Requires Python 3.12+ and, for anything beyond `health`, VENUS 6 on the same PC.
 
 ```powershell
+cd C:\dev\Website
+.\scripts\Start-Site.ps1              # helper + site + browser, then -Stop to end it
+```
+
+Or by hand:
+
+```powershell
 cd C:\dev\Website\local
 python -m venus_helper.server          # http://127.0.0.1:8765
 ```

@@ -13,3 +13,4 @@ worker-configuration.d.ts
 .local-helper/
 __pycache__/
 *.pyc
+local/**/__pycache__/
