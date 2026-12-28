@@ -19,6 +19,7 @@ from .plan import Plan, Transfer
 from .worktable import EvoError
 
 MOVE = re.compile(r"tip (\d+) : (aspirate|dispense) [\d.]+.l +(\d+), *(\d+) (.+?) \[(\d+),(\d+)\]\s*$")
+MIX = re.compile(r"tip \d+ : mix ([\d.]+).l \((\d+)x\) +(\d+), *(\d+) .+? \[(\d+),(\d+)\]\s*$")
 AMOUNT = re.compile(r'^\s+([\d.]+).l "([^"]+)" (\S+)')
 FETCH = re.compile(r"tip (\d+) : fetch DiTis +(\d+), *(\d+) (.+?) \[(\d+),(\d+)\]")
 START = re.compile(r'Starting program "([^"]+)"')
@@ -31,13 +32,18 @@ def read_run(path: Path, plan: Plan) -> dict:
     held: dict[int, tuple[str, int, float]] = {}
     moved: list[Transfer] = []
     classes: set[str] = set()
-    tips = []
+    tips, mixes = [], []
     names = [m[1] for line in lines if (m := START.search(line))]
     if len(names) != 1:
         raise EvoError(f"{path.name} holds {len(names)} runs, not one.")
     for n, line in enumerate(lines):
         if m := FETCH.search(line):
             tips.append((int(m[5]), int(m[6]), int(m[2]), int(m[3])))
+        if m := MIX.search(line):
+            label = places.get((int(m[5]), int(m[6])))
+            if not label:
+                raise EvoError(f"Log line {n + 1} cannot be read: {line.strip()}")
+            mixes.append((label, (int(m[3]) - 1) * plan.kind(label).rows + int(m[4]), float(m[1]), int(m[2])))
         m = MOVE.search(line)
         if not m:
             continue
@@ -56,11 +62,22 @@ def read_run(path: Path, plan: Plan) -> dict:
             source, source_well, left = held[tip]
             moved.append(Transfer(source, source_well, label, well, volume))
             held[tip] = (source, source_well, left - volume)
-    return {"script": names[0], "transfers": moved, "tips": tips, "liquid_classes": classes,
+    return {"script": names[0], "transfers": moved, "tips": tips, "mixes": mixes, "liquid_classes": classes,
             "finished": any("Script finished." in x for x in lines)}
 
 
-def compare(plan: Plan, run: dict, tips: int | None = None) -> list[str]:
+def _drawn_after(transfers) -> Counter:
+    """For each transfer, how many times its source well had been filled before it."""
+    fills: Counter = Counter()
+    out: Counter = Counter()
+    for t in transfers:
+        if t.source_pos and fills[t.source, t.source_pos]:
+            out[t.source, t.source_pos, t.dest, t.dest_pos, fills[t.source, t.source_pos]] += 1
+        fills[t.dest, t.dest_pos] += 1
+    return out
+
+
+def compare(plan: Plan, run: dict, tips: int | None = None, mixes: list = ()) -> list[str]:
     """Every difference between the plan and the run. An empty list is a match.
 
     `tips` is how many the script should pick up, when that is not one per
@@ -71,6 +88,10 @@ def compare(plan: Plan, run: dict, tips: int | None = None) -> list[str]:
 
     want, got = Counter(map(key, plan.transfers)), Counter(map(key, run["transfers"]))
     out = [f"missing: {k}" for k in (want - got).elements()] + [f"not asked for: {k}" for k in (got - want).elements()]
+    if not out and _drawn_after(plan.transfers) != _drawn_after(run["transfers"]):
+        out.append("order: a well is drawn from before, or after, it should have been filled")
+    wrong = (Counter(mixes) - Counter(run["mixes"])) + (Counter(run["mixes"]) - Counter(mixes))
+    out += [f"mix differs: {m}" for m in wrong.elements()]
     if run["liquid_classes"] - {plan.liquid_class}:
         out.append(f"liquid class: {sorted(run['liquid_classes'])}")
     if len(set(run["tips"])) != len(run["tips"]):

@@ -42,8 +42,12 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
   set in the script and not in the file. *Read.*
 - `B;` lines can hold script commands ("advanced worklists"). EVOware cannot
   check those before a run, so this helper does not write them. *Read, A.15.*
-- The Worklist step in a script is `Worklist(%d,%s,%d,"%s",%d,%d);` in
-  Evoware.exe, but what each value means is not documented. *Untested, task 4.*
+- **Running one takes two Worklist steps**: `Worklist(0,<path>,255,"<class>",0,0);`
+  loads the file and `Worklist(1,,0,"",0,0);` runs it. Each is followed on the same
+  line by its own GetDITI2 and DropDITI. The path has no quotes, so it cannot hold a
+  comma. `create_worklist_script` writes this. *Ran, tasks 4 and 5b.*
+- EVOware puts the lines into passes of up to 8 tips by itself. *Ran.*
+- A Worklist step added by hand starts on the non-filter tip. Check the tip type. *Ran.*
 
 ## Native scripts
 
@@ -72,6 +76,11 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
 - `EndScript(0);` ends as "completed successfully", `EndScript(3);` (Loss of
   Peripheral) as "completed with errors". The editor offers only No Error, Loss
   of Sample and Loss of Peripheral. *Ran for 0 and 1; 3 was saved by the editor.*
+- IfThen codes: 0 equals, 2 bigger than. *Ran.* By their order in the help, 1 is not
+  equal and 3 is less than. *Read, help 15.48.*
+- **Subroutines**: `Subroutine("<full path>",0);` runs another script and waits for
+  it. Variables are shared both ways, so the parent asks every question. The worktable
+  must be the same. *Ran, task 11.*
 - Step syntax for Aspirate, Dispense, Mix, Wash and DropDITI is in the help,
   A.15.4. GetDITI2, BeginLoop, EndLoop, If and Subroutine come from the templates
   in Evoware.exe. *Read.*
@@ -136,7 +145,8 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 - **What the log records.** Each run gets its own `EVO_*.LOG`, with the tip, well,
   labware, grid and site, volume and liquid class of every move. Each move has two
   volumes: the first includes the extra liquid, the second is what the script asked
-  for. `local\check_evo_run.py` compares a log with its request. *Ran.*
+  for. `local\check_evo_run.py` compares a log with its request, including
+  mixing and whether a well was filled before it was drawn from. *Ran.*
 - **At the start of a run EVOware starts every device ticked in Configure**, used or
   not. Magellan and PosID-3 cannot start here, so no run began until every device
   except LiHa was unticked. Changes need a restart and a new sign-in. *Ran.*
@@ -154,5 +164,9 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
   This PC's worktable lists some of them. *Read.*
 - Logs are in `AuditTrail\log`. EVOware makes a new `EVO_*.LOG` for each run. *Read.*
 - Both kinds need someone signed in to EVOware. *Read.*
-- Whether the API can start a script in the EVOware window Cyrus has signed in to,
-  without signing in itself, is *Untested, task 0.*
+- **The API needs its own sign-in to start a script.** With EVOware open and signed
+  in, `GetStatus` still answers "No Logon". *Tried.* `local\start_evo_script.ps1` asks
+  the person for the password in their own window, then starts the script in
+  simulation. *Untested until Cyrus runs it, task 7.*
+- When the tip racks have been used up, "Change DiTi labware!" appears and waits. EVOware
+  counts tips across runs. *Ran.*

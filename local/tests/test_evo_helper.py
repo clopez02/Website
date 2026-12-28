@@ -28,9 +28,10 @@ from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_ste
 from evo_helper.concentrations import volumes    # noqa: E402
 from evo_helper.runlog import compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
-from evo_helper.plan import make_plan                                         # noqa: E402
+from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
+from evo_helper.method import EVEN_VBS, build, one_script, parent, replay, stand_ins    # noqa: E402
 from evo_helper.recommend import FACTS, recommend                             # noqa: E402
-from evo_helper.script import read_selection, read_steps_back, selection, write_steps    # noqa: E402
+from evo_helper.script import loader_steps, read_selection, read_steps_back, selection, write_steps    # noqa: E402
 from evo_helper.server import HelperHandler                                   # noqa: E402
 from evo_helper.worklist import read_gwl, write_gwl                           # noqa: E402
 from evo_helper.worktable import (EvoError, LabwareType, checksum, checksum_ok, read_labware, read_tip_loads,  # noqa: E402
@@ -201,10 +202,110 @@ class Requests(Offline):
             return r["output"], r["together_with"]
         self.assertEqual(pick(), ("native", None))
         self.assertEqual(pick("volumes_change_each_run"), ("worklist", None))
-        self.assertEqual(pick("volumes_change_each_run", "people_edit_it"), ("worklist", "native"))
+        self.assertEqual(pick("volumes_change_each_run", "people_edit_it"), ("native", "worklist"))
         self.assertEqual(pick("started_by_software"), ("api", None))
         self.assertEqual(pick("started_by_software", "people_edit_it"), ("native", "api"))
         self.assertEqual(len(recommend({})["questions"]), 3)
+
+
+class WorklistLoader(Offline):
+    def test_two_steps_and_plain_paths_only(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        steps = loader_steps(plan, Path("C:/lists/a.gwl"))
+        self.assertEqual([s.split("(")[0] for s in steps], ["Comment", "Worklist", "Worklist"])
+        self.assertIn("a.gwl,255,\"Water\",0,0);GetDITI2(255,\"Tips 200\"", steps[1])
+        self.assertTrue(steps[2].startswith('Worklist(1,,0,"",0,0);GetDITI2('))
+        with self.assertRaisesRegex(EvoError, "plainer"):
+            loader_steps(plan, Path("C:/lists/a,b.gwl"))
+
+    def test_log_checks_order_and_mixing(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        a, b = Transfer("Buffer", 0, "Source", 1, 10), Transfer("Source", 1, "Dest", 1, 10)
+        plan = replace(plan, transfers=[a, b])
+        run = {"transfers": [a, b], "tips": [1, 2], "liquid_classes": {"Water"}, "mixes": [("Dest", 1, 5.0, 3)]}
+        self.assertEqual(compare(plan, run, mixes=[("Dest", 1, 5.0, 3)]), [])
+        self.assertIn("mix differs", compare(plan, run)[0])
+        self.assertIn("order", compare(plan, {**run, "transfers": [b, a], "mixes": []})[0])
+
+
+class Methods(Offline):
+    DILUTE = {"do": "dilute", "plate": "Source", "diluent": "Buffer", "columns": 4, "transfer_ul": 50, "diluent_ul": 100}
+    STAMP = {"do": "stamp", "source": "Source", "dests": ["Dest"], "volume_ul": 40, "samples": 11}
+
+    def ready(self, *parts, **answers):
+        plan = make_plan(spec(stamp(1)), self.config)
+        folder = Path("C:/EvoAgent")
+        made = build({"parts": list(parts)}, plan, folder)
+        files = [folder / f"{n}.esc" for n in range(len(made))]
+        steps = one_script(made) if len(made) == 1 else parent(made, files)
+        flat, stopped = replay(steps, plan, stand_ins(folder, made, plan),
+                               {str(f): p.steps for f, p in zip(files, made)}, answers)
+        return plan, made, (*read_steps_back(flat, plan), stopped)
+
+    def key(self, transfers):
+        return sorted((t.source, t.source_pos, t.dest, t.dest_pos, t.volume_ul) for t in transfers)
+
+    def test_each_part_moves_what_it_says(self):
+        csv = Path(self.config.database) / "v.csv"
+        csv.write_text("well,volume_ul\nA1,50\nB1,0\nC1,20.5\n")
+        for part in (self.DILUTE, self.STAMP, {"do": "normalize", "csv": str(csv), "source": "Buffer", "dest": "Dest"}):
+            _, made, (got, tips, stopped) = self.ready(part)
+            self.assertEqual(self.key(got), self.key(t for t in made[0].transfers if t.volume_ul), part["do"])
+            self.assertEqual((tips, stopped), (made[0].tips, False))
+
+    def test_parent_runs_the_parts_in_order(self):
+        _, made, (got, _, stopped) = self.ready(self.DILUTE, {**self.STAMP, "columns_from_dilution": True})
+        self.assertFalse(stopped)
+        self.assertEqual(len(got), 24 + 24 + 32)
+        self.assertEqual({t.dest for t in got[:48]}, {"Source"})
+        self.assertEqual({t.dest for t in got[48:]}, {"Dest"})
+
+    def test_answers_change_the_run_and_bad_ones_stop_it(self):
+        _, _, (got, _, _) = self.ready(self.STAMP, nSamples=3, volUl=20)
+        self.assertEqual([(t.dest_pos, t.volume_ul) for t in got], [(1, 20), (2, 20), (3, 20)])
+        self.assertEqual(self.ready(self.STAMP, nSamples=97)[2], ([], 0, True))
+
+    def test_refused_file_stops_the_parent(self):
+        csv = Path(self.config.database) / "v.csv"
+        csv.write_text("well,volume_ul\nA1,50\n")
+        plan = make_plan(spec(stamp(1)), self.config)
+        folder = Path("C:/EvoAgent")
+        made = build({"parts": [{"do": "normalize", "csv": str(csv), "source": "Buffer", "dest": "Source"}, self.STAMP]}, plan, folder)
+        csv.write_text("well,volume_ul\nA1,5000\n")
+        files = [folder / "a.esc", folder / "b.esc"]
+        got = replay(parent(made, files), plan, stand_ins(folder, made, plan), {str(f): p.steps for f, p in zip(files, made)})
+        self.assertEqual(got, ([], True))
+
+    def test_gaps_are_named(self):
+        for part, words in (({"do": "mix"}, "normalize, dilute or stamp"), ({"do": "dilute", "plate": "Source"}, "diluent"),
+                            ({**self.DILUTE, "transfer_ul": 900}, "outside"), ({**self.STAMP, "dests": ["Nope"]}, "Nope")):
+            with self.assertRaisesRegex(EvoError, words):
+                self.ready(part)
+
+    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+    def test_even_volumes_script_agrees_with_the_stand_in(self):
+        even = stand_ins(Path("x"), [], None)[str(Path("x") / EVEN_VBS.name)]
+        for total, column in ((1, 0), (96, 0), (20, 3), (8, 1), (9, 2)):
+            values = {"nSamples": total, "column": column, "volUl": 12.5, "nCols": 1, "csvOk": 0}
+            want = dict(values)
+            even(want)
+            self.assertEqual(run_even(values), want)
+
+
+def run_even(values):
+    """even_volumes.vbs with a stand-in for EVOware's own object."""
+    import subprocess
+    shim = "\n".join(["Class E", "Private d", "Sub Class_Initialize: Set d = CreateObject(\"Scripting.Dictionary\"): End Sub",
+                      "Function GetDoubleVariable(n): GetDoubleVariable = d(n): End Function",
+                      "Sub SetDoubleVariable(n, v): d(n) = v: End Sub",
+                      "Sub Show: Dim k: For Each k In d.Keys: WScript.Echo k & \"=\" & d(k): Next: End Sub", "End Class",
+                      "Dim Evoware: Set Evoware = New E",
+                      *(f'Evoware.SetDoubleVariable "{k}", {v}' for k, v in values.items())])
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "t.vbs"
+        path.write_text(EVEN_VBS.read_text().replace("Option Explicit", shim) + "\nEvoware.Show\n")
+        done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
+    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
 
 
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")

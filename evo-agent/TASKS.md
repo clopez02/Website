@@ -37,7 +37,7 @@ After three failed attempts at the same problem, the agent stops and reports.
 | 7 | **Same script, no person.** The API sets those variables and starts it | API | Same log as task 6 for the same inputs |
 | 8 | **Serial dilution** along a plate, with mixing. Volumes are variables | Native | Every step's volume matches, and no transfer is under the liquid class's lowest volume |
 | 9 | **Reusable parts.** Tasks 5a and 8 become subroutines that other scripts call | Native | A parent script runs both, and each still runs alone |
-| 10 | **Let us decide.** Ten written requests, with the right output agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
+| 10 | **Let us decide.** [Ten written requests](examples/let-us-decide.md), with the right output agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
 | 11 | **Workcell method.** Normalize, dilute, then stamp read plates, driven by one file | Native and worklist | The full log matches, and a wrong file is refused before anything moves |
 
 ## How "let us decide" chooses

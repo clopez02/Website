@@ -1,0 +1,85 @@
+[
+  {
+    "request": "Copy 50 uL from mother plate 1 into read plate 1, all 96 wells. We do it every Monday and the techs like to see the steps.",
+    "facts": {
+      "volumes_change_each_run": false,
+      "people_edit_it": true,
+      "started_by_software": false
+    },
+    "proposed": "native"
+  },
+  {
+    "request": "Our LIMS spits out a CSV of diluent volumes for each batch. Nobody touches the method, they just press run.",
+    "facts": {
+      "volumes_change_each_run": true,
+      "people_edit_it": false,
+      "started_by_software": false
+    },
+    "proposed": "worklist"
+  },
+  {
+    "request": "Normalize up to 96 samples from a CSV. The scientists want to be able to change the liquid class themselves.",
+    "facts": {
+      "volumes_change_each_run": true,
+      "people_edit_it": true,
+      "started_by_software": false
+    },
+    "proposed": "native"
+  },
+  {
+    "request": "The scheduler has to start this at 2 am with the sample count it is given. The steps never change.",
+    "facts": {
+      "volumes_change_each_run": false,
+      "people_edit_it": false,
+      "started_by_software": true
+    },
+    "proposed": "api"
+  },
+  {
+    "request": "1 to 4 serial dilution across six columns, and let me choose the volumes when it starts.",
+    "facts": {
+      "volumes_change_each_run": false
+    },
+    "proposed": "native"
+  },
+  {
+    "request": "Cherry-pick about 60 hits out of three plates. The picks are different every time.",
+    "facts": {
+      "volumes_change_each_run": true,
+      "people_edit_it": false,
+      "started_by_software": false
+    },
+    "proposed": "worklist"
+  },
+  {
+    "request": "The website should start the normalization, but the lab must be able to open and edit it in EVOware.",
+    "facts": {
+      "volumes_change_each_run": false,
+      "people_edit_it": true,
+      "started_by_software": true
+    },
+    "proposed": "native"
+  },
+  {
+    "request": "Stamp the intermediate plate into two or three read plates, depending on the day.",
+    "facts": {
+      "volumes_change_each_run": false,
+      "started_by_software": false
+    },
+    "proposed": "native"
+  },
+  {
+    "request": "Move samples from tubes to a plate.",
+    "facts": {},
+    "proposed": "ask"
+  },
+  {
+    "request": "The robot server gets a fresh pick list from the database and has to run it with nobody there.",
+    "facts": {
+      "volumes_change_each_run": true,
+      "people_edit_it": false,
+      "started_by_software": true
+    },
+    "proposed": "worklist"
+  }
+]

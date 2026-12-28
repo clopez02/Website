@@ -17,13 +17,17 @@ config = helper.config
 log = Path(sys.argv[2])
 log = log if log.is_file() else config.database.parent / "AuditTrail" / "log" / log
 spec = load(Path(sys.argv[1]))
-if "csv" in spec:
+mixes = []
+if "parts" in spec:
+    parts, plan = helper.method_plan(spec)
+    tips, mixes = sum(p.tips for p in parts), [m for p in parts for m in p.mixes]
+elif "csv" in spec:
     plan, *_, samples = helper.csv_plan({**spec, **({"samples": int(sys.argv[3])} if len(sys.argv) > 3 else {})})
     tips = -(-samples // plan.channels) * plan.channels
 else:
     plan, tips = make_plan(expand(spec)[0], config), None
 run = read_run(log, plan)
-problems = compare(plan, run, tips) + ([] if run["finished"] else ["the log has no end of script"])
+problems = compare(plan, run, tips, mixes) + ([] if run["finished"] else ["the log has no end of script"])
 print(f"{run['script']}: {len(run['transfers'])} transfers, {len(run['tips'])} tips, "
       f"{'MATCH' if not problems else f'{len(problems)} differences'}", *problems[:10], sep="\n")
 raise SystemExit(bool(problems))

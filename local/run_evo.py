@@ -1,7 +1,9 @@
 """Write one EVOware output from a file, and print the checks. Runs nothing in EVOware.
 
     python run_evo.py worklist examples\\evo-stamp-plate.json
+    python run_evo.py run-worklist examples\\evo-stamp-plate.json    (and a script that runs it)
     python run_evo.py script   examples\\evo-stamp-plate.json
+    python run_evo.py method   examples\\evo-workcell.json
     python run_evo.py csv      examples\\evo-normalize-csv.json
 """
 from __future__ import annotations
@@ -17,6 +19,11 @@ from evo_helper.worktable import EvoError
 def load(path: Path) -> dict:
     """A spec, with "columns" shorthand expanded so a plate is not 96 lines of JSON."""
     spec = json.loads(path.read_text(encoding="utf-8"))
+    if "parts" in spec:
+        for part in spec["parts"]:
+            if "csv" in part:
+                part["csv"] = str((path.parent / part["csv"]).resolve())
+        return spec
     for key in ("csv", "concentrations"):    # relative to the request's own folder
         if key in spec:
             spec[key] = str((path.parent / spec[key]).resolve())
@@ -32,7 +39,7 @@ def load(path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["worklist", "script", "csv"])
+    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method"])
     parser.add_argument("spec", type=Path)
     args = parser.parse_args()
     helper, spec = Helper(), load(args.spec)
@@ -40,7 +47,7 @@ def main() -> int:
         print(f"need {q['field']}: {q['question']} {', '.join(q['suggestions'])}")
     try:
         done = {"worklist": helper.create_worklist, "script": helper.create_script,
-                "csv": helper.create_csv_script}[args.kind](spec)
+                "csv": helper.create_csv_script, "method": helper.create_method_script, "run-worklist": helper.create_worklist_script}[args.kind](spec)
     except (ActionError, EvoError) as exc:
         print(f"error: {exc}")
         return 1

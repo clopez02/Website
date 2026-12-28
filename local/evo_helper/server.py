@@ -3,7 +3,8 @@
     python -m evo_helper.server             # http://127.0.0.1:8767
 
     GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>
-    POST /actions/check_spec  /create_worklist  /create_script     {"spec": {...}}
+    POST /actions/check_spec  /create_worklist  /create_script
+                  /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
     POST /actions/recommend_output                                 {"facts": {...}}
 
@@ -117,7 +118,9 @@ class HelperHandler(BaseHTTPRequestHandler):
                 return h.read_worktable(unquote(path.split("/", 2)[2]))
         elif verb == "POST" and path.startswith("/actions/"):
             name = path.split("/", 2)[2]
-            key = {"check_spec": "spec", "create_worklist": "spec", "create_script": "spec",
+            key = {"check_spec": "spec", "create_worklist": "spec", "create_worklist_script": "spec",
+                   "create_method_script": "spec",
+                   "create_script": "spec",
                    "create_csv_script": "spec", "recommend_output": "facts"}.get(name)
             if not key:
                 raise ActionError(f"No such action. This helper does: {', '.join(ACTIONS)}.", 404)

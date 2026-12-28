@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from pathlib import Path
+
 from .plan import Plan, Transfer
 from .worklist import num
 from .worktable import EvoError, LabwareType, well_name
@@ -173,6 +175,9 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
                     del held[tip]
             elif name in ("Aspirate", "Dispense"):
                 move(name, a, loops)
+            elif name == "Mix":                    # moves nothing to another well
+                if any(tip not in held for tip in _tips(a[0])):
+                    raise EvoError("Mix with no tip on.")
             elif name != "Comment":
                 raise EvoError(f"{name} is not a step this helper writes.")
             i += 1
@@ -212,3 +217,17 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
 
 def _tips(mask: str) -> list[int]:
     return [i for i in range(8) if int(mask) >> i & 1]
+
+
+def loader_steps(plan: Plan, gwl: Path) -> list[str]:
+    """Two Worklist steps, as the Script Editor writes them: load the file, then run it.
+
+    The path is not in quotes in EVOware's own line, so a comma would split it."""
+    if any(c in str(gwl) for c in ',;"~') or not str(gwl).isascii():
+        raise EvoError(f"EVOware could misread this path, so use a plainer one: {gwl}")
+    waste, mask = plan.placed[plan.waste], (1 << plan.channels) - 1
+    tips = (f'GetDITI2({mask},"{plan.tip_type}",0,0,{AIR_GAP},{AIR_SPEED});'
+            f"DropDITI({mask},{waste.grid},{waste.site},{AIR_GAP},{AIR_SPEED},0);")
+    return [f'Comment("Run {gwl.name}: {len(plan.transfers)} transfers");',
+            f'Worklist(0,{gwl},{mask},"{plan.liquid_class}",0,0);{tips}',
+            f'Worklist(1,,0,"",0,0);{tips}']

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,10 +12,11 @@ from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
 from .concentrations import expand
+from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
 from .plan import make_plan, questions, worktable_path
 from .recommend import recommend
-from .script import read_steps_back, write_steps
+from .script import loader_steps, read_steps_back, write_steps
 from .worklist import read_gwl, write_gwl
 from .worktable import EvoError, checksum_ok, read_labware, read_steps, read_worktable
 
@@ -24,6 +26,9 @@ ACTIONS = {
     "check_spec": "what is still needed before anything can be written",
     "recommend_output": "whether a worklist, a native script or the API fits, and why",
     "create_worklist": "write and check an EVOware worklist (.gwl)",
+    "create_worklist_script": "write a worklist, and a small native script that loads and runs it",
+    "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, stamp), "
+                            "with every question at the start",
     "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
     "create_csv_script": "write and check a native script that reads its volumes from a CSV when it runs",
     "get_output": "one output this helper wrote",
@@ -93,6 +98,14 @@ class Helper:
                             f"In the Script Editor, on the worktable {plan.worktable.name}, add a Worklist step, "
                             f"load this file, and set Get DiTi to {plan.tip_type}.")
 
+    def create_worklist_script(self, spec: dict) -> dict:
+        done = self.create_worklist(spec)
+        if done["problems"]:
+            raise ActionError("Not written: the worklist has problems.")
+        plan = make_plan(expand(spec)[0], self.config)
+        report = {k: done[k] for k in ("problems", "gaps", "checked_by")} | {"checks": list(done["checks"])}
+        return self._save(plan, loader_steps(plan, Path(done["path"])), report)
+
     def create_script(self, spec: dict) -> dict:
         plan = make_plan(spec, self.config)
         steps = write_steps(plan)
@@ -132,6 +145,40 @@ class Helper:
                 c["detail"] for c in report["checks"] if c["status"] == "problem"))
         vbs.parent.mkdir(exist_ok=True)
         vbs.write_bytes(VBS.read_bytes())
+        return self._save(plan, steps, report)
+
+    def method_plan(self, spec: dict):
+        """The parts of a method, and the plan of everything they should move."""
+        if not spec.get("parts"):
+            raise ActionError("Still needed: parts.")
+        first = spec["parts"][0]
+        label = first.get("source") or first.get("plate")
+        probe = make_plan({**spec, "transfers": [{"source": label, "source_well": 1, "dest": label, "dest_well": 1,
+                                                  "volume_ul": 1}]}, self.config)
+        if probe.channels != 8:
+            raise ActionError("A method script needs 8 channels.")
+        parts = build(spec, probe, self.config.scripts / SCRIPT_SUBFOLDER)
+        return parts, replace(probe, transfers=[t for p in parts for t in p.transfers])
+
+    def create_method_script(self, spec: dict) -> dict:
+        parts, plan = self.method_plan(spec)
+        folder = self.config.scripts / SCRIPT_SUBFOLDER
+        files = [folder / f"{self._name(p.title)[1]}.esc" for p in parts]
+        steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
+        flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
+        report = run_checks(plan, *read_steps_back(flat, plan))
+        if report["problems"] or stopped:
+            raise ActionError("Not written: " + (" ".join(
+                c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
+        folder.mkdir(exist_ok=True)
+        for vbs in (VBS, EVEN_VBS):
+            (folder / vbs.name).write_bytes(vbs.read_bytes())
+        if len(parts) > 1:
+            for part, file in zip(parts, files):
+                save_script(self.config, plan.worktable.name, [f'Comment("{part.title}");', *part.steps],
+                            f"{SCRIPT_SUBFOLDER}\\{file.name}")
+                if not file.is_file():
+                    raise ActionError(f"{file.name} was not saved.")
         return self._save(plan, steps, report)
 
     def _save(self, plan, steps: list[str], report: dict) -> dict:

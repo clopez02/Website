@@ -10,6 +10,8 @@ Redo this page when the folder moves to another PC. Checked 2026-12-28.
 | Scripts, labware, liquid classes | `C:\ProgramData\Tecan\EVOware\database` |
 | Logs | `C:\ProgramData\Tecan\EVOware\AuditTrail\log` |
 | Simulator | EVOsim, last set up by EVOware with one LiHa of 8 tips, no other arm and no devices (`simulation\current.esm`) |
+| Arm | Set to disposable tips on 2026-12-28 for the practice tasks (was fixed tips) |
+| Devices started | Only Instrument, LiHa, Notification Service, Process Starter and Process Script. The rest were unticked in Configure, because each one that cannot start stops a run |
 | Dongle | None. A log from 2024-12-25 shows `DEMO`, then `SIM` with EVOsim running |
 | Sign-in | EVOware asks for a user name and password. Cyrus signs in |
 | Reinstall | 2026-12-28, with all features. If a device causes an odd conflict, Cyrus may need to switch it off in Configure |

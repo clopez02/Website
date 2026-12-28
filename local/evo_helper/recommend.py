@@ -23,7 +23,10 @@ def recommend(facts: dict) -> dict:
     if software:
         reasons.append("Other software starts it, so it runs through EVOware's API. "
                        "The file is still a normal script that opens in the Script Editor.")
-    if data:
+    if data and people:
+        output = "native"
+        reasons.append("A native script can read a CSV itself, so it can do both.")
+    elif data:
         output = "worklist"
     elif software and not people:
         output = "api"
@@ -32,6 +35,6 @@ def recommend(facts: dict) -> dict:
         if not people:
             reasons.append("Nothing calls for a file or for other software, "
                            "and a native script is the easiest to hand over.")
-    also = "native" if data and people else "api" if software and output != "api" else None
+    also = "worklist" if data and people else "api" if software and output != "api" else None
     return {"output": output, "together_with": also, "reasons": reasons,
             "questions": unknown, "certain": not unknown}
