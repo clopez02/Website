@@ -93,3 +93,21 @@ a { color: var(--accent); }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
 .agent-panel details { margin-top: 1rem; }
 .agent-panel .agent-output { max-width: none; }
+
+/* Method runs: live (local helper) and replay (saved runs) */
+.agent-status.live { color: #1b5e20; }
+.run-card h4 { margin: 0 0 0.35rem; }
+.run-card p { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0 0 1.25rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: 1.25rem; }
+.data-table th, .data-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table th { color: var(--muted); font-weight: 600; }
+.data-table tr.warn td, td.warn { color: #b25000; }
+.trace { max-height: 24rem; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; font-size: 0.82rem; margin-top: 0.5rem; }
+.trace-line { display: grid; grid-template-columns: 4.5rem 7rem 1fr; gap: 0.5rem; padding: 0.1rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.trace-line.warn { color: #b25000; }
+.trace-time, .trace-source { color: var(--muted); }
+.trace-detail { overflow-wrap: anywhere; }
+#trace-filter { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.3rem 0.5rem; margin-left: 0.4rem; }

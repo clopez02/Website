@@ -1,0 +1,2178 @@
+{
+  "schema": "lab-automation/method-run@1",
+  "id": "7d387389b445",
+  "recorded_at": "2026-12-28T20:01:27+00:00",
+  "simulation": true,
+  "venus_version": "6.4.0.1914",
+  "layout": "DNA_Formulation_Workcell",
+  "method": {
+    "method_id": "d292ef0023b2",
+    "name": "Site_MP_to_DP_dilution_example-",
+    "instrument_steps": 36,
+    "steps": [
+      {
+        "id": "init",
+        "action": "initialize",
+        "on_deck": true
+      },
+      {
+        "id": "s1",
+        "action": "mix",
+        "on_deck": true,
+        "description": "Resuspend the mother plate",
+        "source": "MP01",
+        "destination": null,
+        "volume_ul": 40,
+        "cycles": 3
+      },
+      {
+        "id": "s2",
+        "action": "transfer",
+        "on_deck": true,
+        "description": "Water into the QC plate",
+        "source": "Water_Trough",
+        "destination": "QC_Plate",
+        "volume_ul": 95
+      },
+      {
+        "id": "s3",
+        "action": "transfer",
+        "on_deck": true,
+        "description": "Sample into the QC plate",
+        "source": "MP01",
+        "destination": "QC_Plate",
+        "volume_ul": 5
+      },
+      {
+        "id": "s4",
+        "action": "mix",
+        "on_deck": true,
+        "description": "Mix the dilution",
+        "source": "QC_Plate",
+        "destination": null,
+        "volume_ul": 40,
+        "cycles": 3
+      },
+      {
+        "id": "s5",
+        "action": "transfer",
+        "on_deck": true,
+        "description": "Dilution into the daughter plate",
+        "source": "QC_Plate",
+        "destination": "DP01",
+        "volume_ul": 20
+      },
+      {
+        "id": "s6",
+        "action": "transfer",
+        "on_deck": true,
+        "description": "Dilution into the OD plate",
+        "source": "QC_Plate",
+        "destination": "OD_Active",
+        "volume_ul": 20
+      },
+      {
+        "id": "s7",
+        "action": "move_labware",
+        "on_deck": true,
+        "description": "OD plate to the reader handoff",
+        "source": "OD_Active",
+        "destination": "Handoff_Read",
+        "volume_ul": null
+      },
+      {
+        "id": "s8",
+        "action": "read",
+        "on_deck": false,
+        "description": "A260 read of the OD plate",
+        "source": "Handoff_Read",
+        "destination": null,
+        "volume_ul": null
+      }
+    ],
+    "gaps": [],
+    "notes": [
+      "step s8: read happens off the STAR deck",
+      "Water_Trough->QC_Plate 95 uL split into 2 strokes"
+    ],
+    "file": "Site_MP_to_DP_dilution_example-.hsl"
+  },
+  "spec": {
+    "schema": "lab-automation/workflow-spec@1",
+    "id": "example-mp-dp-dilution",
+    "created_at": "2026-12-28T00:00:00.000Z",
+    "platform": {
+      "id": "hamilton-venus6",
+      "name": "Hamilton VENUS 6"
+    },
+    "request": {
+      "prompt": "Mix a 384-well mother plate, dilute 20x into water in the QC plate, then transfer 20 uL into the daughter plate and mix it. Read the OD plate afterwards.",
+      "clarifications": []
+    },
+    "generated_by": {
+      "model": "written by hand as an example input"
+    },
+    "title": "MP to DP dilution",
+    "summary": "Resuspend a 384-well mother plate, build a 20x water dilution in the QC plate, transfer into the daughter plate, and hand the OD plate to the reader.",
+    "assumptions": [
+      "Labware ids are the deck positions of the DNA formulation workcell layout on this PC.",
+      "The 384 CO-RE head with 50 uL tips does all pipetting, so larger volumes are split into strokes."
+    ],
+    "labware": [
+      {
+        "id": "MP01",
+        "name": "Mother plate",
+        "type": "Corning 384 deep well",
+        "deck_position": "MP_CAR_1 site 1",
+        "contents": "dried oligo"
+      },
+      {
+        "id": "DP01",
+        "name": "Daughter plate",
+        "type": "Corning 384 deep well",
+        "deck_position": "DP_CAR_1 site 1",
+        "contents": "empty"
+      },
+      {
+        "id": "QC_Plate",
+        "name": "QC plate",
+        "type": "Corning 384 square well",
+        "deck_position": "MP_CAR_3 site 3",
+        "contents": "empty"
+      },
+      {
+        "id": "Water_Trough",
+        "name": "Water trough",
+        "type": "Nunc 100 mL trough",
+        "deck_position": "DP_CAR_3 site 5",
+        "contents": "water"
+      },
+      {
+        "id": "OD_Active",
+        "name": "OD read plate",
+        "type": "Corning 384 square well",
+        "deck_position": "XFER_CAR site 2",
+        "contents": "empty"
+      },
+      {
+        "id": "Handoff_Read",
+        "name": "Reader handoff",
+        "type": "Corning 384 square well",
+        "deck_position": "XFER_CAR site 4",
+        "contents": "empty"
+      }
+    ],
+    "liquids": [
+      {
+        "name": "water",
+        "labware_id": "Water_Trough",
+        "volume_ul": 100000,
+        "liquid_class": "50ulTip_384COREHead_Water_DispenseJet_Empty"
+      },
+      {
+        "name": "resuspended oligo",
+        "labware_id": "MP01",
+        "volume_ul": 50,
+        "liquid_class": "50ulTip_384COREHead_Water_DispenseJet_Empty"
+      }
+    ],
+    "steps": [
+      {
+        "id": "s1",
+        "action": "mix",
+        "description": "Resuspend the mother plate",
+        "source": "MP01",
+        "destination": null,
+        "volume_ul": 40,
+        "tips": "Tips384_1",
+        "repeat": null,
+        "notes": "3 cycles"
+      },
+      {
+        "id": "s2",
+        "action": "transfer",
+        "description": "Water into the QC plate",
+        "source": "Water_Trough",
+        "destination": "QC_Plate",
+        "volume_ul": 95,
+        "tips": "Tips384_2",
+        "repeat": null,
+        "notes": "95 uL water for a 20x dilution of 5 uL sample"
+      },
+      {
+        "id": "s3",
+        "action": "transfer",
+        "description": "Sample into the QC plate",
+        "source": "MP01",
+        "destination": "QC_Plate",
+        "volume_ul": 5,
+        "tips": "Tips384_3",
+        "repeat": null,
+        "notes": null
+      },
+      {
+        "id": "s4",
+        "action": "mix",
+        "description": "Mix the dilution",
+        "source": "QC_Plate",
+        "destination": null,
+        "volume_ul": 40,
+        "tips": "Tips384_3",
+        "repeat": null,
+        "notes": "3 cycles"
+      },
+      {
+        "id": "s5",
+        "action": "transfer",
+        "description": "Dilution into the daughter plate",
+        "source": "QC_Plate",
+        "destination": "DP01",
+        "volume_ul": 20,
+        "tips": "Tips384_4",
+        "repeat": null,
+        "notes": null
+      },
+      {
+        "id": "s6",
+        "action": "transfer",
+        "description": "Dilution into the OD plate",
+        "source": "QC_Plate",
+        "destination": "OD_Active",
+        "volume_ul": 20,
+        "tips": "Tips384_5",
+        "repeat": null,
+        "notes": null
+      },
+      {
+        "id": "s7",
+        "action": "move_labware",
+        "description": "OD plate to the reader handoff",
+        "source": "OD_Active",
+        "destination": "Handoff_Read",
+        "volume_ul": null,
+        "tips": null,
+        "repeat": null,
+        "notes": "iSWAP move"
+      },
+      {
+        "id": "s8",
+        "action": "read",
+        "description": "A260 read of the OD plate",
+        "source": "Handoff_Read",
+        "destination": null,
+        "volume_ul": null,
+        "tips": null,
+        "repeat": null,
+        "notes": "Happens on the plate reader, off the STAR deck."
+      }
+    ],
+    "constraints": [
+      "Fresh tips for every liquid, so nothing carries over between water, sample and dilution.",
+      "The 384 head tips hold 50 uL, so any larger volume is split."
+    ],
+    "open_questions": [
+      "Which liquid class suits the resuspended oligo, rather than the water class used here?",
+      "How long the plate should rest after resuspension before the dilution is drawn."
+    ],
+    "diagram": {
+      "format": "mermaid",
+      "source": "flowchart TD\n  s1[\"Resuspend the mother plate\"] --> s2[\"Water into the QC plate\"]\n  s2 --> s3[\"Sample into the QC plate\"]\n  s3 --> s4[\"Mix the dilution\"]\n  s4 --> s5[\"Dilution into the daughter plate\"]\n  s5 --> s6[\"Dilution into the OD plate\"]\n  s6 --> s7[\"OD plate to the reader handoff\"]\n  s7 --> s8[\"A260 read of the OD plate\"]"
+    }
+  },
+  "run": {
+    "run_guid": "5c3695bd2f7d46ae81c9afb948d35f0a",
+    "state": "Finished",
+    "ok": true,
+    "started": "2026-12-28T12:01:10.84",
+    "ended": "2026-12-28T12:01:26.757"
+  },
+  "trace": [
+    {
+      "t": null,
+      "source": "",
+      "step": "",
+      "status": "",
+      "details": "2026-12-28 12:01:04.710 Venus software version: 6.4.0.1914"
+    },
+    {
+      "t": "2026-12-28T12:01:04.792000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "start",
+      "details": "Method file \u2026\\Site_MP_to_DP_dilution_example-.hsl"
+    },
+    {
+      "t": "2026-12-28T12:01:06.179000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Communication",
+      "status": "progress",
+      "details": "Connection to instrument is created."
+    },
+    {
+      "t": "2026-12-28T12:01:09.575000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:10.322000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:10.322000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "User name: cyrus"
+    },
+    {
+      "t": "2026-12-28T12:01:10.322000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Phoenix software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-28T12:01:10.324000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Database version: Standard"
+    },
+    {
+      "t": "2026-12-28T12:01:10.326000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Sample tracking: On"
+    },
+    {
+      "t": "2026-12-28T12:01:10.326000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database: On"
+    },
+    {
+      "t": "2026-12-28T12:01:10.329000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database connection: Database 'HamiltonVectorDB' on Microsoft SQL Server 'LOCALHOST\\HAMILTON' with user 'Hamilton'"
+    },
+    {
+      "t": "2026-12-28T12:01:10.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:10.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Microlab\u00ae STAR / VANTAGE software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-28T12:01:10.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Serial number of Instrument: \"1234\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of main module: \"X.0.00.00.0000 2013-10-01\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of arm controller: \"X.0.00.00.0000 2013-10-01 (XRP R0)\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of light controller: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of periphery box: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of 1000\u00b5l channels: \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of auto load: \"X.0.00.00.0000 2013-09-26 (XRP IX)\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of iSWAP: \"X.0.00.00.0000 2010-03-12 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-28T12:01:10.860000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of CO-RE 384 Head: \"X.0.00.00.0000 2011-05-17\""
+    },
+    {
+      "t": "2026-12-28T12:01:11.240000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:11.332000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:11.332000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "start",
+      "details": "Method file \u2026\\Site_MP_to_DP_dilution_example-.hsl"
+    },
+    {
+      "t": "2026-12-28T12:01:11.431000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|START|method=Site_MP_to_DP_dilution_example-|steps=36"
+    },
+    {
+      "t": "2026-12-28T12:01:11.431000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=1|op=initialize|what=instrument"
+    },
+    {
+      "t": "2026-12-28T12:01:11.437000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Initialize (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:11.825000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Initialize (Single Step)",
+      "status": "complete",
+      "details": "> channel 1: Waste,  > channel 2: Waste,  > channel 3: Waste,  > channel 4: Waste,  > channel 5: Waste,  > channel 6: Waste,  > channel 7: Waste,  > channel 8: Waste,"
+    },
+    {
+      "t": "2026-12-28T12:01:11.827000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=1"
+    },
+    {
+      "t": "2026-12-28T12:01:11.827000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=2|op=tip_pickup|rack=Tips384_1"
+    },
+    {
+      "t": "2026-12-28T12:01:11.832000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:12.253000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_1, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:12.253000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=2"
+    },
+    {
+      "t": "2026-12-28T12:01:12.253000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=3|op=aspirate|from=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:12.260000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:12.796000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:12.796000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=3"
+    },
+    {
+      "t": "2026-12-28T12:01:12.796000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=4|op=dispense|to=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:12.806000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:12.811000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:13.163000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:13.163000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=4"
+    },
+    {
+      "t": "2026-12-28T12:01:13.163000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=5|op=aspirate|from=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:13.169000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:13.533000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:13.533000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=5"
+    },
+    {
+      "t": "2026-12-28T12:01:13.533000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=6|op=dispense|to=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:13.538000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:13.542000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:13.859000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:13.860000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=6"
+    },
+    {
+      "t": "2026-12-28T12:01:13.861000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=7|op=aspirate|from=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:13.866000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:14.220000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:14.221000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=7"
+    },
+    {
+      "t": "2026-12-28T12:01:14.221000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=8|op=dispense|to=MP01|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:14.226000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:14.231000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:14.567000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:14.567000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=8"
+    },
+    {
+      "t": "2026-12-28T12:01:14.567000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=9|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:14.569000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:14.763000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:14.763000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=9"
+    },
+    {
+      "t": "2026-12-28T12:01:14.764000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=10|op=tip_pickup|rack=Tips384_2"
+    },
+    {
+      "t": "2026-12-28T12:01:14.768000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:15.451000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_2, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:15.452000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=10"
+    },
+    {
+      "t": "2026-12-28T12:01:15.452000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=11|op=aspirate|from=Water_Trough|volume_ul=47.5"
+    },
+    {
+      "t": "2026-12-28T12:01:15.456000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:15.983000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Water_Trough, 47.50 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:15.983000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=11"
+    },
+    {
+      "t": "2026-12-28T12:01:15.983000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=12|op=dispense|to=QC_Plate|volume_ul=47.5"
+    },
+    {
+      "t": "2026-12-28T12:01:15.989000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:15.994000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:16.461000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 47.50 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:16.462000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=12"
+    },
+    {
+      "t": "2026-12-28T12:01:16.462000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=13|op=aspirate|from=Water_Trough|volume_ul=47.5"
+    },
+    {
+      "t": "2026-12-28T12:01:16.468000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:16.834000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Water_Trough, 47.50 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:16.834000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=13"
+    },
+    {
+      "t": "2026-12-28T12:01:16.835000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=14|op=dispense|to=QC_Plate|volume_ul=47.5"
+    },
+    {
+      "t": "2026-12-28T12:01:16.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:16.845000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:17.156000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 47.50 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:17.156000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=14"
+    },
+    {
+      "t": "2026-12-28T12:01:17.156000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=15|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:17.159000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:17.343000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:17.343000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=15"
+    },
+    {
+      "t": "2026-12-28T12:01:17.343000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=16|op=tip_pickup|rack=Tips384_3"
+    },
+    {
+      "t": "2026-12-28T12:01:17.347000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:18.100000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_3, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:18.101000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=16"
+    },
+    {
+      "t": "2026-12-28T12:01:18.101000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=17|op=aspirate|from=MP01|volume_ul=5"
+    },
+    {
+      "t": "2026-12-28T12:01:18.107000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:18.478000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:18.478000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=17"
+    },
+    {
+      "t": "2026-12-28T12:01:18.478000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=18|op=dispense|to=QC_Plate|volume_ul=5"
+    },
+    {
+      "t": "2026-12-28T12:01:18.484000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:18.490000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:18.800000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:18.801000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=18"
+    },
+    {
+      "t": "2026-12-28T12:01:18.801000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=19|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:18.803000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:18.989000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:18.989000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=19"
+    },
+    {
+      "t": "2026-12-28T12:01:18.989000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=20|op=tip_pickup|rack=Tips384_4"
+    },
+    {
+      "t": "2026-12-28T12:01:18.995000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:19.747000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_4, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:19.748000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=20"
+    },
+    {
+      "t": "2026-12-28T12:01:19.748000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=21|op=aspirate|from=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:19.753000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:20.133000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:20.134000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=21"
+    },
+    {
+      "t": "2026-12-28T12:01:20.134000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=22|op=dispense|to=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:20.142000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:20.149000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:20.456000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:20.458000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=22"
+    },
+    {
+      "t": "2026-12-28T12:01:20.458000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=23|op=aspirate|from=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:20.463000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:20.837000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:20.837000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=23"
+    },
+    {
+      "t": "2026-12-28T12:01:20.838000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=24|op=dispense|to=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:20.843000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:20.849000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:21.194000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:21.195000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=24"
+    },
+    {
+      "t": "2026-12-28T12:01:21.195000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=25|op=aspirate|from=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:21.200000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:21.570000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:21.571000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=25"
+    },
+    {
+      "t": "2026-12-28T12:01:21.571000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=26|op=dispense|to=QC_Plate|volume_ul=40"
+    },
+    {
+      "t": "2026-12-28T12:01:21.576000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:21.581000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:21.898000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:21.898000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=26"
+    },
+    {
+      "t": "2026-12-28T12:01:21.899000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=27|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:21.900000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:22.066000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:22.066000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=27"
+    },
+    {
+      "t": "2026-12-28T12:01:22.066000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=28|op=tip_pickup|rack=Tips384_5"
+    },
+    {
+      "t": "2026-12-28T12:01:22.071000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:22.832000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_5, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:22.834000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=28"
+    },
+    {
+      "t": "2026-12-28T12:01:22.834000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=29|op=aspirate|from=QC_Plate|volume_ul=20"
+    },
+    {
+      "t": "2026-12-28T12:01:22.839000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:23.218000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 20.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:23.218000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=29"
+    },
+    {
+      "t": "2026-12-28T12:01:23.219000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=30|op=dispense|to=DP01|volume_ul=20"
+    },
+    {
+      "t": "2026-12-28T12:01:23.225000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:23.230000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:23.711000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: DP01, 20.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:23.711000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=30"
+    },
+    {
+      "t": "2026-12-28T12:01:23.712000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=31|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:23.713000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:23.906000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:23.907000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=31"
+    },
+    {
+      "t": "2026-12-28T12:01:23.907000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=32|op=tip_pickup|rack=Tips384_1"
+    },
+    {
+      "t": "2026-12-28T12:01:23.912000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:24.828000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_1, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-28T12:01:24.829000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=32"
+    },
+    {
+      "t": "2026-12-28T12:01:24.829000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=33|op=aspirate|from=QC_Plate|volume_ul=20"
+    },
+    {
+      "t": "2026-12-28T12:01:24.833000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:25.203000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: QC_Plate, 20.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:25.203000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=33"
+    },
+    {
+      "t": "2026-12-28T12:01:25.204000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=34|op=dispense|to=OD_Active|volume_ul=20"
+    },
+    {
+      "t": "2026-12-28T12:01:25.209000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:25.217000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-28T12:01:25.677000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: OD_Active, 20.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-28T12:01:25.677000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=34"
+    },
+    {
+      "t": "2026-12-28T12:01:25.677000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=35|op=tip_eject|to=pickup_position"
+    },
+    {
+      "t": "2026-12-28T12:01:25.680000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:25.861000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-28T12:01:25.861000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=35"
+    },
+    {
+      "t": "2026-12-28T12:01:25.861000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|MOVE|seq=36|op=iswap|plate=OD_Active|to=Handoff_Read"
+    },
+    {
+      "t": "2026-12-28T12:01:25.876000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:25.881000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.155000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-28T12:01:26.155000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.438000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> Handoff_Read:"
+    },
+    {
+      "t": "2026-12-28T12:01:26.438000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.438000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|DONE|seq=36"
+    },
+    {
+      "t": "2026-12-28T12:01:26.439000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "PYBRIDGE|END|method=Site_MP_to_DP_dilution_example-|status=OK"
+    },
+    {
+      "t": "2026-12-28T12:01:26.443000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.444000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.541000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.599000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Park iSWAP"
+    },
+    {
+      "t": "2026-12-28T12:01:26.656000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up 1000ul channels"
+    },
+    {
+      "t": "2026-12-28T12:01:26.660000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up CO-RE 384 Head"
+    },
+    {
+      "t": "2026-12-28T12:01:26.664000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move down auto load Y drive"
+    },
+    {
+      "t": "2026-12-28T12:01:26.666000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Spreading channels"
+    },
+    {
+      "t": "2026-12-28T12:01:26.671000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch off loading lights"
+    },
+    {
+      "t": "2026-12-28T12:01:26.675000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch status light to idle."
+    },
+    {
+      "t": "2026-12-28T12:01:26.753000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.754000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T12:01:26.873000",
+      "source": "SYSTEM",
+      "step": "File checksum",
+      "status": "written",
+      "details": "$$author=cyrus$$valid=0$$time=2026-12-28 12:01$$checksum=77f43d0b$$length=137$$"
+    }
+  ],
+  "movement_checks": [
+    {
+      "seq": 1,
+      "op": "initialize",
+      "expected": {
+        "seq": "1",
+        "op": "initialize",
+        "what": "instrument"
+      },
+      "actual": "Initialize (Single Step): > channel 1: Waste,  > channel 2: Waste,  > channel 3: Waste,  > channel 4: Waste,  > channel 5: Waste,  > channel 6: Waste,  > channel 7: Waste,  > channel 8: Waste,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 2,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "2",
+        "op": "tip_pickup",
+        "rack": "Tips384_1"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_1, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 3,
+      "op": "aspirate",
+      "expected": {
+        "seq": "3",
+        "op": "aspirate",
+        "from": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 4,
+      "op": "dispense",
+      "expected": {
+        "seq": "4",
+        "op": "dispense",
+        "to": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 5,
+      "op": "aspirate",
+      "expected": {
+        "seq": "5",
+        "op": "aspirate",
+        "from": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 6,
+      "op": "dispense",
+      "expected": {
+        "seq": "6",
+        "op": "dispense",
+        "to": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 7,
+      "op": "aspirate",
+      "expected": {
+        "seq": "7",
+        "op": "aspirate",
+        "from": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 8,
+      "op": "dispense",
+      "expected": {
+        "seq": "8",
+        "op": "dispense",
+        "to": "MP01",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: MP01, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 9,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "9",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 10,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "10",
+        "op": "tip_pickup",
+        "rack": "Tips384_2"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_2, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 11,
+      "op": "aspirate",
+      "expected": {
+        "seq": "11",
+        "op": "aspirate",
+        "from": "Water_Trough",
+        "volume_ul": "47.5"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: Water_Trough, 47.50 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 12,
+      "op": "dispense",
+      "expected": {
+        "seq": "12",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "47.5"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 47.50 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 13,
+      "op": "aspirate",
+      "expected": {
+        "seq": "13",
+        "op": "aspirate",
+        "from": "Water_Trough",
+        "volume_ul": "47.5"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: Water_Trough, 47.50 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 14,
+      "op": "dispense",
+      "expected": {
+        "seq": "14",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "47.5"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 47.50 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 15,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "15",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 16,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "16",
+        "op": "tip_pickup",
+        "rack": "Tips384_3"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_3, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 17,
+      "op": "aspirate",
+      "expected": {
+        "seq": "17",
+        "op": "aspirate",
+        "from": "MP01",
+        "volume_ul": "5"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: MP01, 5.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 18,
+      "op": "dispense",
+      "expected": {
+        "seq": "18",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "5"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 5.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 19,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "19",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 20,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "20",
+        "op": "tip_pickup",
+        "rack": "Tips384_4"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_4, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 21,
+      "op": "aspirate",
+      "expected": {
+        "seq": "21",
+        "op": "aspirate",
+        "from": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 22,
+      "op": "dispense",
+      "expected": {
+        "seq": "22",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 23,
+      "op": "aspirate",
+      "expected": {
+        "seq": "23",
+        "op": "aspirate",
+        "from": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 24,
+      "op": "dispense",
+      "expected": {
+        "seq": "24",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 25,
+      "op": "aspirate",
+      "expected": {
+        "seq": "25",
+        "op": "aspirate",
+        "from": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 26,
+      "op": "dispense",
+      "expected": {
+        "seq": "26",
+        "op": "dispense",
+        "to": "QC_Plate",
+        "volume_ul": "40"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: QC_Plate, 40.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 27,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "27",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 28,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "28",
+        "op": "tip_pickup",
+        "rack": "Tips384_5"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_5, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 29,
+      "op": "aspirate",
+      "expected": {
+        "seq": "29",
+        "op": "aspirate",
+        "from": "QC_Plate",
+        "volume_ul": "20"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: QC_Plate, 20.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 30,
+      "op": "dispense",
+      "expected": {
+        "seq": "30",
+        "op": "dispense",
+        "to": "DP01",
+        "volume_ul": "20"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: DP01, 20.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 31,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "31",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 32,
+      "op": "tip_pickup",
+      "expected": {
+        "seq": "32",
+        "op": "tip_pickup",
+        "rack": "Tips384_1"
+      },
+      "actual": "CO-RE 384 Head Tip Pick Up (Single Step): > CO-RE 384 Head: Tips384_1, > channel 1: 1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 33,
+      "op": "aspirate",
+      "expected": {
+        "seq": "33",
+        "op": "aspirate",
+        "from": "QC_Plate",
+        "volume_ul": "20"
+      },
+      "actual": "CO-RE 384 Head Aspirate (Single Step): > CO-RE 384 Head: QC_Plate, 20.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 34,
+      "op": "dispense",
+      "expected": {
+        "seq": "34",
+        "op": "dispense",
+        "to": "OD_Active",
+        "volume_ul": "20"
+      },
+      "actual": "CO-RE 384 Head Dispense (Single Step): > CO-RE 384 Head: OD_Active, 20.00 uL > channel 1: A1",
+      "ok": true,
+      "problem": "",
+      "warnings": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "seq": 35,
+      "op": "tip_eject",
+      "expected": {
+        "seq": "35",
+        "op": "tip_eject",
+        "to": "pickup_position"
+      },
+      "actual": "CO-RE 384 Head Tip Eject (Single Step): > CO-RE 384 Head: core384slidewaste_0001,",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    },
+    {
+      "seq": 36,
+      "op": "iswap",
+      "expected": {
+        "seq": "36",
+        "op": "iswap",
+        "plate": "OD_Active",
+        "to": "Handoff_Read"
+      },
+      "actual": "iSWAP Get Plate (Single Step): > OD_Active: ; iSWAP Place Plate (Single Step): > Handoff_Read: ; iSWAP Transport:",
+      "ok": true,
+      "problem": "",
+      "warnings": ""
+    }
+  ],
+  "failed_movements": 0
+}

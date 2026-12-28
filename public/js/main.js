@@ -43,6 +43,7 @@ $("skip-questions").addEventListener("click", () => run({ skipQuestions: true })
 
 $("start-over").addEventListener("click", () => {
   current = null;
+  $("run-live").hidden = true;
   result.hidden = true;
   questionsForm.hidden = true;
   statusEl.hidden = true;
@@ -140,6 +141,9 @@ async function showSpec({ spec, handoffPrompt }) {
   fillList($("result-open"), spec.open_questions);
   $("result-json").textContent = JSON.stringify(spec, null, 2);
   result.hidden = false;
+
+  // Offer a live run when this page is open on the PC with the instrument software.
+  window.MethodRuns?.offerLiveRun(spec);
 
   const diagram = $("diagram");
   try {
