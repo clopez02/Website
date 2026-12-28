@@ -96,6 +96,22 @@ which is what the public site replays. Local folder paths are stripped on the wa
 out. Only runs that happened are published: there is no way here to write a
 recording of a run that did not take place.
 
+### What a recording holds
+
+`lab-automation/method-run@2`, the shape every platform helper writes:
+
+| Field | What it is |
+| --- | --- |
+| `platform` | `{ id, name, software_version }` — who ran it. Version 1 had a `venus_version` string instead; publishing upgrades it. |
+| `spec` | The whole `lab-automation/workflow-spec@1` document that was handed off, including `request.prompt`, the words the run started from, and any clarifying answers |
+| `method` | Name, instrument-step count, the steps as built, and what was left out |
+| `run` | Run guid, state, start and end |
+| `trace` | The instrument trace, folder paths removed |
+| `movement_checks` | Each step compared with what the run reported |
+
+The replay screens show the prompt and the spec above the steps, so a run can be
+read back to the sentence it came from.
+
 ## Tests
 
 ```powershell
