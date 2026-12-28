@@ -1,15 +1,23 @@
-# Local helper
+# Local helpers
 
 One codebase, two ways to run it:
 
-* **Locally**, on the PC that has the vendor software, this helper is the only
-  part allowed to touch it. The site calls it on `127.0.0.1`, and it accepts a
-  short, fixed list of actions.
+* **Locally**, on the PC that has the vendor software, these helpers are the
+  only part allowed to touch it. The site calls them on `127.0.0.1`, and each
+  accepts a short, fixed list of actions.
 * **Publicly**, the same site has no helper and no connection to any PC. It
   replays runs that really happened, saved under `public/runs/`.
 
-Hamilton VENUS 6 is the platform wired up first. Tecan EVO and Dynamic Devices
-Method Manager come later; nothing here talks to them yet.
+One helper per platform, each on its own port:
+
+| Helper | Platform | Port | State |
+| --- | --- | --- | --- |
+| `venus_helper` | Hamilton VENUS 6 | 8765 | Writes methods and runs them in VENUS simulation |
+| `mm4_helper` | Dynamic Devices Method Manager 4 | 8766 | Writes and checks VVP worklists ([below](#dynamic-devices-method-manager-4)) |
+
+Tecan EVO comes later; nothing here talks to it yet.
+
+# Hamilton VENUS 6
 
 ## What the helper will do, and nothing else
 
@@ -88,8 +96,8 @@ cd C:\dev\Website
 python -m unittest discover -s local/tests
 ```
 
-They replace the VENUS-facing class with a recorder, so they pass on a machine
-with no VENUS installed.
+They cover both helpers. The VENUS-facing class is replaced by a recorder and
+nothing calls MM4, so they pass on a machine with neither installed.
 
 ## Settings
 
@@ -102,3 +110,126 @@ with no VENUS installed.
 
 Before publishing vendor screenshots, traces or method files anywhere public,
 check the VENUS licence terms.
+
+# Dynamic Devices Method Manager 4
+
+MM4 is **not installed on the PC this was written on**, so unlike the VENUS
+helper, none of it has been run against the real software. Everything below
+comes from Dynamic Devices' own documents, and the parts that depend on MM4
+being there say so.
+
+## What MM4 allows from outside its GUI
+
+* **Worklists: a documented file format.** A VVP pipetting step has a "Data In"
+  tab that takes per-channel instructions from a CSV file or from a method
+  variable, and those override what the step's Pipettor tab says. The format is
+  in "Method Manager 4: VVP Data In": cell A1 holds a code and the head size
+  (`VI;12;8` for Aspirate, Dispense, Mix and LLD, `VMDI;12;8` for
+  Multi-Dispense), MM4 checks both against the hardware at run time, and the
+  rest of row 1 and column A are labels for the person reading it. A channel is
+  `volume;lead air gap;trail air gap;residual`, and a Multi-Dispense channel is
+  `Well;Volume`, several separated by `|`, each optionally `Plate:Well;Volume`
+  from build 1.4.7545. This is the part an agent can write reliably, and it is
+  what the helper does.
+* **Creating a method: not through any API.** MM4's remote API has sixteen
+  commands and none of them makes or edits a method. Methods are `.met` files;
+  community projects read and write them, but we have no MM4 and no real method
+  of Cyrus's to check that against, so the helper does not attempt it.
+* **The remote API drives a method that already exists.** TCP, one JSON object
+  each way per connection, default port 47000, switched on in MM4's settings
+  (`TcpServerEnabled`, `TcpServerAddress`, `TcpServerPort`). Reading state needs
+  nothing; `StartMethod`, `StopMethod`, `SetVariable`, `InitializeHardware`,
+  `ConnectHardware` and `ClearErrors` need MM4's remote control password. MM4
+  also requires a workspace loaded, devices initialized, user level "User", the
+  E-stop clear, and the method's own "User Permission Level" flag.
+* **Simulation: not settled, and not assumed.** `GetApplicationState` reports a
+  `SimulationMode` flag, which the vendor document glosses as "the application
+  is in test mode, not execute mode", and `NotExecutionMode` is the error for
+  "the server is in Test mode and cannot execute a command". Read together that
+  suggests a remote start is a real run, but the document does not say it
+  outright, and the two community clients disagree in practice. Until that can
+  be tried on a PC with MM4, this helper sends no command that starts anything.
+* **The deck layout, the method and the Run button stay with the person.** The
+  helper writes a worklist into a folder of its own; loading it into a step and
+  running the method is done in MM4.
+
+## What the MM4 helper will do, and nothing else
+
+| Action | What it does |
+| --- | --- |
+| `health` | Whether MM4 is installed here, its workspaces, and what MM4 reports about itself if its TCP server is on |
+| `check_spec` | What it still needs before it can write this worklist, as questions with suggestions |
+| `create_worklist` | Writes a VVP Data In worklist, as a CSV file and as the one-line method variable, into one output folder |
+| `list_worklists` / `get_worklist` | Reads back what this helper wrote |
+
+* There is no action that starts, stops or changes anything on an instrument.
+  Of MM4's sixteen remote commands the helper sends exactly one,
+  `GetApplicationState`, which takes no password and changes nothing. It is
+  sent only when `MM4_TCP_HOST` is set, and never otherwise.
+* It binds to `127.0.0.1` and refuses requests from any web origin other than
+  the local site, like the VENUS helper.
+* Worklists are written only into `MM4_WORKLIST_OUT`, under a name the helper
+  derives itself. Nothing is written into an MM4 workspace.
+* Missing information is asked about, not filled in. A tip size or a plate
+  layout nobody gave is a question, and the check that needed it is reported as
+  a gap rather than a pass.
+
+## The checks
+
+They are the helper's own arithmetic, done again on the file as written, and
+every report says so: a clean one is not a dry run on an instrument.
+
+| Check | What it does |
+| --- | --- |
+| `round_trip` | Reads the file back the way MM4's format describes and compares it channel by channel with the intent |
+| `volumes` | Which channels pipette, and that at least one does |
+| `destinations` | Multi-Dispense wells exist on the plate they name |
+| `head_offsets` | How many offset positions the head needs and how many dispenses it makes: the two numbers MM4's own "Test" button reports, so they can be compared directly |
+| `tip_capacity` | Liquid plus air gaps against what the tip holds |
+| `well_volumes` | What each well has drawn from or put into it, against the plate's well volume |
+
+## Running it
+
+Requires Python 3.12+. MM4 is not needed: without it, `health` says so and
+everything else still works.
+
+```powershell
+cd C:\dev\Website\local
+python -m mm4_helper.server            # http://127.0.0.1:8766
+```
+
+One worklist, end to end, from the command line:
+
+```powershell
+python run_worklist.py examples\mm4-worklist-normalization.json --variable
+python run_worklist.py examples\mm4-worklist-multi-dispense.json
+```
+
+## MM4 settings
+
+| Variable | Default |
+| --- | --- |
+| `MM4_EXE` | `C:\Program Files (x86)\Dynamic Devices\MethodManager4\MethodManager.DX.exe` |
+| `MM4_DATA_PATH` | `C:\MethodManager4\Workspaces` |
+| `MM4_WORKLIST_OUT` | `.local-helper/mm4-worklists/` in this repository |
+| `MM4_HELPER_WORK_DIR` | `.local-helper/` in this repository |
+| `MM4_TCP_HOST` | unset, so the helper does not look for MM4's TCP server |
+| `MM4_TCP_PORT` | `47000` |
+
+## What is left, for when MM4 is on a PC here
+
+1. **Check the format against MM4.** Load a generated worklist into a VVP step,
+   press Test on a Multi-Dispense, and compare MM4's offset and dispense counts
+   with the `head_offsets` check. That is the one check built to be compared.
+2. **Settle the simulation question.** Read `GetApplicationState` with MM4 in
+   Test mode, and find out what a method started from MM4 itself in Test mode
+   actually does.
+3. **Wire the site to this helper**, the way the VENUS helper is wired: the
+   planner's spec turned into per-channel volumes, then the worklist and its
+   checks on screen. Not built yet; the helper is driven by its API and the
+   command line for now.
+4. **Native `.met` methods**, if Cyrus's own workspace and a couple of working
+   methods can be exported to compare against.
+
+Before publishing vendor screenshots, worklists or method files anywhere
+public, check the Method Manager licence terms.

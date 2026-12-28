@@ -16,7 +16,9 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `src/platforms.ts` | Supported platforms and short notes the model gets for each |
 | `public/` | Static site (HTML, CSS, JS) |
 | `public/runs/` | Recordings of real VENUS simulation runs, for the public replay |
-| `local/` | The local helper: the only part that touches vendor software ([local/README.md](local/README.md)) |
+| `local/` | The local helpers: the only part that touches vendor software ([local/README.md](local/README.md)) |
+| `local/venus_helper/` | Hamilton VENUS 6: writes methods and runs them in VENUS simulation |
+| `local/mm4_helper/` | Dynamic Devices Method Manager 4: writes and checks VVP worklists |
 
 ## Workflow planner
 
@@ -77,8 +79,17 @@ cd local
 python -m venus_helper.server      # then open http://localhost:8787
 ```
 
-Hamilton VENUS 6 is wired up first. Tecan EVO and Dynamic Devices Method Manager
-are planned; the helper does not talk to them yet.
+Hamilton VENUS 6 is wired up first. A second helper, for Dynamic Devices Method
+Manager 4, writes and checks VVP worklists on `127.0.0.1:8766`; it is driven by
+its API and the command line, and is not on the site yet. MM4 is not installed
+on this PC, so unlike the VENUS helper it has not been run against the real
+software. Tecan EVO is planned; nothing talks to it yet.
+
+```powershell
+cd local
+python -m mm4_helper.server        # http://127.0.0.1:8766
+python run_worklist.py examples\mm4-worklist-normalization.json --variable
+```
 
 ## Develop
 
@@ -89,7 +100,7 @@ npm install
 npm run cf-typegen   # generates worker-configuration.d.ts (Env types)
 npm run dev          # http://localhost:8787 (start llama-server on :8080 first)
 npm run check        # type check + deploy dry run
-python -m unittest discover -s local/tests   # local helper tests (no VENUS needed)
+python -m unittest discover -s local/tests   # helper tests (no VENUS or MM4 needed)
 ```
 
 ## Deploy

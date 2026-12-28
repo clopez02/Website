@@ -11,3 +11,5 @@ worker-configuration.d.ts
 
 # Local helper working folder (recordings before they are published)
 .local-helper/
+__pycache__/
+*.pyc

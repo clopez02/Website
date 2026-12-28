@@ -1,0 +1,34 @@
+{
+  "spec": {
+    "kind": "aspirate",
+    "name": "normalization water add",
+    "plate": "water_trough",
+    "head": { "columns": 12, "rows": 8 },
+    "channels": [
+      { "channel": "A01", "volume_ul": 20, "trail_air_gap_ul": 5 },
+      { "channel": "B01", "volume_ul": 25, "trail_air_gap_ul": 5 },
+      { "channel": "C01", "volume_ul": 18, "trail_air_gap_ul": 5 },
+      { "channel": "D01", "volume_ul": 32, "trail_air_gap_ul": 5 },
+      { "channel": "E01", "volume_ul": 27, "trail_air_gap_ul": 5 },
+      { "channel": "F01", "volume_ul": 15, "trail_air_gap_ul": 5 },
+      { "channel": "G01", "volume_ul": 22, "trail_air_gap_ul": 5 },
+      { "channel": "H01", "volume_ul": 30, "trail_air_gap_ul": 5 },
+      { "channel": "A02", "volume_ul": 19 },
+      { "channel": "B02", "volume_ul": 24 },
+      { "channel": "C02", "volume_ul": 21 },
+      { "channel": "D02", "volume_ul": 28 }
+    ]
+  },
+  "limits": {
+    "tip_capacity_ul": 50,
+    "plates": {
+      "water_trough": { "rows": 8, "columns": 12, "well_volume_ul": 2000 }
+    }
+  },
+  "_note": [
+    "An uneven water add: the volume per well comes from a normalization",
+    "calculation, which is exactly the case the Data In worklist exists for.",
+    "Channels left out of the list do not pipette; they are written as 0.",
+    "Feed this to the helper as the body of POST /actions/create_worklist."
+  ]
+}
