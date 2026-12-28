@@ -1,0 +1,24 @@
+# This PC
+
+Redo this page when the folder moves to another PC. Checked 2026-12-28.
+
+| Item | Value |
+| --- | --- |
+| EVOware | 2.8 SP4 (2.8.36.69), Standard and Plus |
+| FluentControl | Not installed |
+| Program folder | `C:\Program Files (x86)\Tecan\EVOware` |
+| Scripts, labware, liquid classes | `C:\ProgramData\Tecan\EVOware\database` |
+| Logs | `C:\ProgramData\Tecan\EVOware\AuditTrail\log` |
+| Simulator | EVOsim, installed |
+| Dongle | None. A log from 2024-12-25 shows `DEMO`, then `SIM` with EVOsim running |
+| Sign-in | EVOware asks for a user name and password |
+| API | `Evoapi.exe`, 32-bit COM, so it needs 32-bit PowerShell |
+| Worktable used | `NewScript1.esc`, Cyrus's: 33 carriers, 40 labware, no steps |
+| Agent's script folder | `database\scripts\EvoAgent` |
+
+On that worktable: 1000, 200 and 50 uL filter tips (LiHa), six tube racks, two
+mother plates and an intermediate plate (deep well), buffer troughs BS1 to BS5,
+nine deep well stamp plates, three OD read plates, a PCR plate and two 24 well
+culture plates. Used tips go to the label `Waste`.
+
+Still to confirm with Cyrus: that the arm has 8 channels. The examples assume it.

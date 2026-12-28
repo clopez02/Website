@@ -1,0 +1,10 @@
+{
+  "name": "Stamp a plate",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Water free dispense",
+  "tips": { "type": "DiTi 200ul Filter LiHa", "channels": 8 },
+  "waste": "Waste",
+  "transfers": [
+    { "source": "Mother Plate 1", "dest": "OD Read Plate 1", "volume_ul": 50, "columns": 12 }
+  ]
+}

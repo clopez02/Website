@@ -1,0 +1,134 @@
+"""The fixed list of things this helper will do. None of them runs a script."""
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+
+from .bridge import save_script
+from .checks import run_checks
+from .config import SCRIPT_SUBFOLDER, Config
+from .plan import make_plan, questions, worktable_path
+from .recommend import recommend
+from .script import read_steps_back, write_steps
+from .worklist import read_gwl, write_gwl
+from .worktable import EvoError, checksum_ok, read_labware, read_steps, read_worktable
+
+ACTIONS = {
+    "health": "whether EVOware is on this PC, and which scripts have a worktable to use",
+    "read_worktable": "the labware on one script's worktable",
+    "check_spec": "what is still needed before anything can be written",
+    "recommend_output": "whether a worklist, a native script or the API fits, and why",
+    "create_worklist": "write and check an EVOware worklist (.gwl)",
+    "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
+    "get_output": "one output this helper wrote",
+    "list_outputs": "everything this helper has written",
+}
+
+
+class ActionError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+class Helper:
+    def __init__(self, config: Config | None = None):
+        self.config = config or Config.from_env()
+        self.outputs: dict[str, dict] = {}
+        if self.config.index.is_file():
+            self.outputs = json.loads(self.config.index.read_text(encoding="utf-8"))
+
+    def health(self) -> dict:
+        c = self.config
+        return {
+            "helper": "evo-helper", "platform": "tecan-evoware", "actions": list(ACTIONS),
+            "installed": c.exe.is_file(), "api": c.api_dll.is_file(),
+            "worktables": sorted(p.name for p in c.scripts.glob("*.esc")) if c.scripts.is_dir() else [],
+            "worklist_out": str(c.worklist_out), "script_out": str(c.scripts / SCRIPT_SUBFOLDER),
+            "can_simulate": False,
+            "simulation": "Not built. EVOware needs a person to sign in before it will run anything.",
+        }
+
+    def read_worktable(self, name: str) -> dict:
+        path = worktable_path(name, self.config)
+        types = read_labware(self.config.database)
+        return {"worktable": path.name, "checksum_ok": checksum_ok(path.read_bytes()),
+                "steps": len(read_steps(path)),
+                "labware": [{**vars(p), "wells": types[p.type].positions if p.type in types else None}
+                            for p in read_worktable(path)]}
+
+    def check_spec(self, spec: dict) -> dict:
+        missing = questions(spec, self.config)
+        problem = None
+        if not missing:
+            try:
+                make_plan(spec, self.config)
+            except EvoError as exc:
+                problem = str(exc)
+        return {"ready": not missing and not problem, "missing": missing, "problem": problem}
+
+    def recommend_output(self, facts: dict) -> dict:
+        return recommend(facts)
+
+    def create_worklist(self, spec: dict) -> dict:
+        plan = make_plan(spec, self.config)
+        text = write_gwl(plan)
+        output_id, stem = self._name(plan.name)
+        path = self.config.worklist_out / f"{stem}.gwl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("latin-1"))
+        got = read_gwl(path.read_bytes().decode("latin-1"), plan)
+        return self._record(output_id, plan.name, "worklist", path, run_checks(plan, got, len(got)), text.splitlines(),
+                            f"In the Script Editor, on the worktable {plan.worktable.name}, add a Worklist step, "
+                            f"load this file, and set Get DiTi to {plan.tip_type}.")
+
+    def create_script(self, spec: dict) -> dict:
+        plan = make_plan(spec, self.config)
+        steps = write_steps(plan)
+        got, tips = read_steps_back(steps, plan)
+        report = run_checks(plan, got, tips)
+        if report["problems"]:           # nothing goes in EVOware's folder unless it is clean
+            raise ActionError("Not written: " + " ".join(
+                c["detail"] for c in report["checks"] if c["status"] == "problem"))
+        output_id, stem = self._name(plan.name)
+        folder = self.config.scripts / SCRIPT_SUBFOLDER
+        folder.mkdir(exist_ok=True)
+        path = folder / f"{stem}.esc"
+        if path.exists():
+            raise ActionError(f"{path.name} already exists.", 409)
+        deck = save_script(self.config, plan.worktable.name, steps, f"{SCRIPT_SUBFOLDER}\\{path.name}")
+        same_deck = {(p.grid, p.site, p.type, p.label) for p in plan.placed.values()} <= set(deck)
+        saved = path.is_file() and checksum_ok(path.read_bytes()) and read_steps(path) == steps
+        report["checks"].insert(0, {
+            "name": "saved_file", "status": "ok" if saved and same_deck else "problem",
+            "detail": "EVOware's API saved every step unchanged, signed the file, and sees the same worktable."
+            if saved and same_deck else "The saved file is not what was sent to EVOware's API."})
+        report["problems"] += not (saved and same_deck)
+        return self._record(output_id, plan.name, "script", path, report, steps,
+                            f"Open {SCRIPT_SUBFOLDER}\\{path.name} in the EVOware Script Editor.")
+
+    def get_output(self, output_id: str) -> dict:
+        if output_id not in self.outputs:
+            raise ActionError("This helper has not written that.", 404)
+        return self.outputs[output_id]
+
+    def list_outputs(self) -> dict:
+        keep = ("id", "name", "kind", "path", "created_at", "problems", "gaps")
+        return {"outputs": [{k: o[k] for k in keep} for o in reversed(self.outputs.values())]}
+
+    @staticmethod
+    def _name(name: str) -> tuple[str, str]:
+        output_id = uuid.uuid4().hex[:8]
+        stem = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")[:40] or "evo"
+        return output_id, f"{stem}-{output_id}"
+
+    def _record(self, output_id, name, kind, path, report, lines, next_step) -> dict:
+        record = {"id": output_id, "name": name, "kind": kind, "path": str(path),
+                  "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  "lines": lines, "next": next_step, "simulated": False, **report}
+        self.outputs[output_id] = record
+        self.config.work_dir.mkdir(parents=True, exist_ok=True)
+        self.config.index.write_text(json.dumps(self.outputs, indent=1), encoding="utf-8")
+        return record
