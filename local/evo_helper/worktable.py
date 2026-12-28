@@ -120,6 +120,33 @@ def read_liquid_classes(database: Path) -> dict[str, list[tuple[str, float, floa
     return classes
 
 
+def read_tip_loads(database: Path, name: str) -> list[tuple[float, float, float, float, float]]:
+    """(min uL, max uL, offset, factor, air uL) for each DiTi range of a liquid class.
+
+    EVOware takes up `volume * factor + offset`. It stops a run when that and the
+    trailing air gap are more than the tip holds: with a 210 uL tip and this PC's
+    "Water free dispense", 191.5 uL ran and 193.8 uL was refused as 1.29 uL over."""
+    loads = []
+    for file in ("DefaultLCs.XML", "CustomLCs.XML"):
+        path = database / file
+        if not path.is_file():
+            continue
+        text = path.read_bytes().decode("utf-8-sig", "replace")
+        for block in re.split(r'(?=<LiquidClass name=")', text):
+            if not block.startswith(f'<LiquidClass name="{name}"'):
+                continue
+            for sub in re.split(r"(?=<SubClass )", block)[1:]:
+                head = dict(re.findall(r'(\w+)="([^"]*)"', sub.partition(">")[0]))
+                if head["tipType"] != "DiTi":
+                    continue
+                single = re.search(r"<Aspirate>\s*<Single.*?</Single>", sub, re.S)
+                gaps = re.findall(r'<TAG volume="([\d.]+)"', single[0]) if single else []
+                cal = re.search(r'<Calibration>\s*<Single offset="([-\d.]+)" factor="([\d.]+)"', sub)
+                low, high = (0.0, float("inf")) if head.get("all") == "True" else (float(head["min"]), float(head["max"]))
+                loads.append((low, high, *(map(float, cal.groups()) if cal else (0.0, 1.0)), sum(map(float, gaps))))
+    return loads
+
+
 def well_index(well: object, kind: LabwareType) -> int:
     """'B3' or 18 -> position counted from 1, down each column, as EVOware does."""
     text = str(well).strip().upper()

@@ -10,6 +10,7 @@ from pathlib import Path
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
+from .concentrations import expand
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
 from .plan import make_plan, questions, worktable_path
 from .recommend import recommend
@@ -76,6 +77,7 @@ class Helper:
         return recommend(facts)
 
     def create_worklist(self, spec: dict) -> dict:
+        spec, flagged = expand(spec)
         plan = make_plan(spec, self.config)
         text = write_gwl(plan)
         output_id, stem = self._name(plan.name)
@@ -83,7 +85,11 @@ class Helper:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("latin-1"))
         got = read_gwl(path.read_bytes().decode("latin-1"), plan)
-        return self._record(output_id, plan.name, "worklist", path, run_checks(plan, got, len(got)), text.splitlines(),
+        report = run_checks(plan, got, len(got))
+        if flagged:
+            report["checks"].append({"name": "not_pipetted", "status": "warning",
+                                     "detail": f"{len(flagged)} wells left out. " + " ".join(flagged)})
+        return self._record(output_id, plan.name, "worklist", path, report, text.splitlines(),
                             f"In the Script Editor, on the worktable {plan.worktable.name}, add a Worklist step, "
                             f"load this file, and set Get DiTi to {plan.tip_type}.")
 
@@ -97,8 +103,8 @@ class Helper:
                 c["detail"] for c in report["checks"] if c["status"] == "problem"))
         return self._save(plan, steps, report)
 
-    def create_csv_script(self, spec: dict) -> dict:
-        """`csv`, `source` and `dest` take the place of `transfers`."""
+    def csv_plan(self, spec: dict) -> tuple:
+        """What the CSV asks for right now, as a plan."""
         gaps = [k for k in ("csv", "source", "dest") if not spec.get(k)]
         if gaps:
             raise ActionError(f"Still needed: {', '.join(gaps)}.")
@@ -109,6 +115,11 @@ class Helper:
         samples, rows = read_csv(csv_path, spec.get("samples"), probe.kind(dest))
         plan = make_plan({**spec, "transfers": [{"source": source, "source_well": 1, "dest": dest, **r}
                                                 for r in rows]}, self.config)
+        return plan, csv_path, source, dest, samples
+
+    def create_csv_script(self, spec: dict) -> dict:
+        """`csv`, `source` and `dest` take the place of `transfers`."""
+        plan, csv_path, source, dest, samples = self.csv_plan(spec)
         vbs = self.config.scripts / SCRIPT_SUBFOLDER / VBS.name
         steps = write_csv_steps(plan, source, dest, csv_path, vbs, samples)
         got, tips = [], 0

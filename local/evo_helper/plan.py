@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Config
-from .worktable import (EvoError, LabwareType, Placed, read_labware, read_liquid_classes,
+from .worktable import (EvoError, LabwareType, Placed, read_labware, read_liquid_classes, read_tip_loads,
                         read_worktable, well_index)
 
 
@@ -30,6 +30,14 @@ class Plan:
     placed: dict[str, Placed]
     types: dict[str, LabwareType]
     liquid_ranges: list[tuple[str, float, float]]
+    tip_loads: list[tuple[float, float, float, float, float]]
+
+    def tip_load(self, volume: float) -> float:
+        """What is really in the tip, extra liquid and air gap included."""
+        for low, high, offset, factor, air in self.tip_loads:
+            if low <= volume < high:
+                return volume * factor + offset + air
+        return volume
 
     def kind(self, label: str) -> LabwareType:
         return self.types[self.placed[label].type]
@@ -146,4 +154,5 @@ def make_plan(spec: dict, config: Config) -> Plan:
             str(row["source"]), 0 if source.is_trough else well_index(row["source_well"], source),
             str(row["dest"]), well_index(row["dest_well"], dest), volume))
     return Plan(str(spec.get("name") or "evo"), path, spec["liquid_class"], tip, channels,
-                str(spec["waste"]), transfers, placed, types, classes[spec["liquid_class"]])
+                str(spec["waste"]), transfers, placed, types, classes[spec["liquid_class"]],
+                read_tip_loads(config.database, spec["liquid_class"]))

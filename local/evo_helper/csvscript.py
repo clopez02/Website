@@ -7,6 +7,7 @@ and editable in the Script Editor.
 from __future__ import annotations
 
 import csv
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -54,8 +55,14 @@ def limits(plan: Plan) -> tuple[float, float]:
     ranges = [(lo, hi) for kind, lo, hi in plan.liquid_ranges if kind == "DiTi"]
     if not ranges:
         raise EvoError(f"{plan.liquid_class} has no settings for disposable tips.")
-    top = min(plan.types[plan.tip_type].tip_capacity_ul, max(hi for _, hi in ranges) - 0.01)
-    return min(lo for lo, _ in ranges), round(top, 2)
+    capacity = plan.types[plan.tip_type].tip_capacity_ul
+    top = min(capacity, max(hi for _, hi in ranges) - 0.01)
+    for lo, hi, offset, factor, air in sorted(plan.tip_loads, reverse=True):
+        fits = min((capacity - air - offset) / factor, hi - 0.01)
+        if fits >= lo:
+            top = min(top, fits)
+            break
+    return min(lo for lo, _ in ranges), math.floor(top * 100 + 1e-6) / 100
 
 
 def run_vbs(csv_path: Path, samples: int, low: float, high: float, vbs: Path = VBS) -> list[list[float]]:
@@ -83,23 +90,31 @@ def write_csv_steps(plan: Plan, source: str, dest: str, csv_path: Path, vbs_path
 
     def move(command: str, label: str, options: str) -> str:
         place = plan.placed[label]
-        tips = ",".join(f'"v{n}"' for n in range(1, 9)) + ',"0"' * 4
+        tips = ",".join(f'"v{n}"' for n in range(1, 9)) + ",0" * 4
         return (f'{command}(255,"{plan.liquid_class}",{tips},{place.grid},{place.site},1,'
                 f'"{selection(plan.kind(label), list(range(1, 9)))}",{options},0);')
 
-    call = f'Execute_VBscript("{vbs_path}",0);'
+    # EVOware carries on after a VBScript error, so the script has to stop itself.
+    check = [
+        f'Execute_VBscript("{vbs_path}",0);',
+        'IfThen("csvOk",0,"1");',
+        "Else();",
+        'Comment("Stopped: the volume file was refused");',
+        "EndScript(3);",            # shown as "Loss of Peripheral", so the run ends with an error
+        "EndIf();",
+    ]
     return [
         'Comment("Settings: volumes come from the CSV file, one line per well");',
         f'Variable(csvPath,"{csv_path}",0,"",0,1.000000,10.000000,1,2,0,0);',
         f'Variable(nSamples,"{samples}",1,"How many samples (1 to 96)?",1,1.000000,96.000000,0,2,1,0);',
-        number("minUl", low), number("maxUl", high), number("column", 0), number("nCols", 1),
+        number("minUl", low), number("maxUl", high), number("column", 0), number("nCols", 1), number("csvOk", 0),
         *(number(f"v{n}", 0) for n in range(1, 9)),
         'Comment("Check the whole file before a tip is picked up");',
-        call,
+        *check,
         f'Comment("Add {source} to {dest}, one column at a time");',
         'BeginLoop("nCols","columns1");',
         number("column", "column+1"),
-        call,
+        *check,
         f'GetDITI2(255,"{plan.tip_type}",0,0,{AIR_GAP},{AIR_SPEED});',
         move("Aspirate", source, "0"),
         move("Dispense", dest, '1,"columns1",0,1'),
@@ -111,9 +126,11 @@ def write_csv_steps(plan: Plan, source: str, dest: str, csv_path: Path, vbs_path
 def play(steps: list[str], volumes: list[float]) -> list[str]:
     """The pipetting steps of one turn of the loop, with that column's volumes put in."""
     start = next(i for i, s in enumerate(steps) if s.startswith("BeginLoop("))
+    end = steps.index("EndLoop();")
     out = []
-    for step in steps[start + 1:-1]:
-        if not step.startswith(("Variable(", "Execute_VBscript(")):
+    for step in steps[start + 1:end]:
+        if not step.startswith(("Variable(", "Execute_VBscript(", "IfThen(", "Else(", "Comment(",
+                                "EndScript(", "EndIf(")):
             for n, v in enumerate(volumes, 1):
                 step = step.replace(f'"v{n}"', f'"{v:g}"')
             out.append(step)

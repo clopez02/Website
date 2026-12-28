@@ -20,10 +20,12 @@ Evoware.SetDoubleVariable "column", 0
 On Error Resume Next
 Execute code
 If Err.Number <> 0 Then WScript.StdErr.WriteLine Err.Description : WScript.Quit 1
+If Evoware.GetDoubleVariable("csvOk") <> 1 Then WScript.StdErr.WriteLine "csvOk was not set." : WScript.Quit 1
 For turn = 1 To Evoware.GetDoubleVariable("nCols")
     Evoware.SetDoubleVariable "column", turn
     Execute code
     If Err.Number <> 0 Then WScript.StdErr.WriteLine Err.Description : WScript.Quit 1
+    If Evoware.GetDoubleVariable("csvOk") <> 1 Then WScript.StdErr.WriteLine "csvOk was not set." : WScript.Quit 1
     text = ""
     For tip = 1 To 8 : text = text & " " & Evoware.GetDoubleVariable("v" & tip) : Next
     WScript.Echo Trim(text)

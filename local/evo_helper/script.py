@@ -121,7 +121,7 @@ def _describe(p: Pass, count: int, plan: Plan) -> str:
 def _move(command: str, plan: Plan, mask: int, label: str, at: int, volumes, loop: str, step) -> str:
     place, kind = plan.placed[label], plan.kind(label)
     wells = list(range(at or 1, (at or 1) + len(volumes)))
-    amounts = ",".join(f'"{num(v)}"' for v in volumes) + ',"0"' * (12 - len(volumes))
+    amounts = ",".join(f'"{num(v)}"' for v in volumes) + ",0" * (12 - len(volumes))
     options = f'1,"{loop}",0,{step}' if loop and step else "0"
     return (f'{command}({mask},"{plan.liquid_class}",{amounts},{place.grid},{place.site},1,'
             f'"{selection(kind, wells)}",{options},0);')

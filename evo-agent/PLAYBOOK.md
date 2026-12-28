@@ -2,7 +2,7 @@
 
 Each fact says how it is known. Correct it here when a task proves it wrong.
 
-- **Ran**: seen in an EVOware simulation on this PC. *Nothing has this label yet.*
+- **Ran**: seen in an EVOware simulation on this PC, with EVOsim.
 - **Tried**: done on this PC outside a simulation, such as saving a file through
   EVOware's API.
 - **Read**: found in the installed help, a vendor file or EVOware's program files.
@@ -58,10 +58,20 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
 - Names given to that API are relative to `database\scripts`. A full path makes
   it show a message box and hang. *Tried.*
 - The API saves whatever text it is given, so a clean save says nothing about
-  whether EVOware accepts the steps. *Untested, task 1.*
+  whether EVOware accepts the steps. Open the script in the editor and look for
+  red steps. EVOware logs the reason as `Line 33 : ...`. *Ran.*
 - The API drops one line of the worktable section (`996;0;0;`) and writes a lower
-  version number (214, where this EVOware writes 219). Whether the editor minds
-  is *Untested, task 1.*
+  version number (214, where this EVOware writes 219). The editor opens it
+  anyway, and puts both back when it saves. *Tried.*
+- **Saving in the editor offers to rewrite other scripts on the same worktable**,
+  with Cyrus's `NewScript1` already ticked. Always pick "Only save the active
+  file". *Tried.*
+- `If(...)` in Evoware.exe is the Condition step, which **jumps to a comment** and
+  not a block. The block is `IfThen("name",0,"1");` ... `Else();` ... `EndIf();`,
+  where 0 is "equals". *Ran.*
+- `EndScript(0);` ends as "completed successfully", `EndScript(3);` (Loss of
+  Peripheral) as "completed with errors". The editor offers only No Error, Loss
+  of Sample and Loss of Peripheral. *Ran for 0 and 1; 3 was saved by the editor.*
 - Step syntax for Aspirate, Dispense, Mix, Wash and DropDITI is in the help,
   A.15.4. GetDITI2, BeginLoop, EndLoop, If and Subroutine come from the templates
   in Evoware.exe. *Read.*
@@ -87,9 +97,13 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
   one loop that sets `v1` to `v8` for each column. The VBScript, run by Windows
   with a stand-in for EVOware, gave the same volumes as Python for 1, 8, 20 and 96
   samples, and refused nine kinds of bad file. *Tried.*
-- What EVOware does when a VBScript stops with an error, and whether a channel
-  given 0 uL stays still, are *Untested, task 5a.* The VBScript sets all eight
-  volumes to 0 first, so a refused file cannot leave the last column's volumes.
+- **EVOware carries on after a VBScript error.** It shows the message, and OK goes
+  to the next step. Our first version then picked up 8 tips for nothing. So the
+  VBScript sets `csvOk` to 1 only when the whole file has passed, and the script
+  ends itself when it is not 1. A refused file now picks up no tips. *Ran.*
+- A channel given 0 uL moves nothing, but it still gets a tip: 8 tips are used for
+  every column. *Ran.*
+- A question with limits refuses an answer outside them, and asks again. *Ran.*
 - **Import Variable** is the step without code. It reads one line of a .csv, .txt
   or .xls into variables, and the line number can be an expression. A missing value
   is quietly replaced by the step's default, so it is the weaker choice for volumes.
@@ -109,7 +123,25 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
   It does not give well volumes. *Read; the meaning of the field is inferred,
   because it matches the name of every tip type.*
 
+- **A tip holds less than its size.** EVOware takes up `volume x factor + offset`
+  from the liquid class, adds the trailing air gap, and stops the run if that is
+  more than the tip holds. For `Water free dispense` in a 210 uL tip the most is
+  192.55 uL. The helper's first check missed this, and a 193.8 uL transfer
+  stopped a run half way. *Ran.*
+- Cancelling a run leaves the tips on the arm, and the next script then shows red:
+  "DiTi already mounted". Clear it with Direct commands, Drop DiTis. *Ran.*
+
 ## Simulating
+
+- **What the log records.** Each run gets its own `EVO_*.LOG`, with the tip, well,
+  labware, grid and site, volume and liquid class of every move. Each move has two
+  volumes: the first includes the extra liquid, the second is what the script asked
+  for. `local\check_evo_run.py` compares a log with its request. *Ran.*
+- **At the start of a run EVOware starts every device ticked in Configure**, used or
+  not. Magellan and PosID-3 cannot start here, so no run began until every device
+  except LiHa was unticked. Changes need a restart and a new sign-in. *Ran.*
+- The arm must be set to disposable tips in Configure, or every DiTi step is red.
+  *Tried.*
 
 - **Offline mode** (`Evoware.exe -sim`, or no instrument found): scripts run and
   are logged, no movement commands are sent. *Read, A.8.*

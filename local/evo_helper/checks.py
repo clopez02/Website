@@ -29,10 +29,11 @@ def run_checks(plan: Plan, got: list[Transfer], tips_used: int) -> dict:
     capacity = plan.types[plan.tip_type].tip_capacity_ul
     checks = [compare(plan, got)]
 
-    over = [v for v in volumes if v > capacity]
+    over = [v for v in volumes if round(plan.tip_load(v), 2) > capacity]
     checks.append(_check("tip_capacity", not over,
-                         f"{len(over)} transfers are more than the {capacity:g} uL tip holds." if over
-                         else f"Every transfer fits the {capacity:g} uL tip. Air gaps are not counted."))
+                         f"{len(over)} transfers do not fit the {capacity:g} uL tip with their extra liquid and air gap, "
+                         f"largest {max(over):g} uL." if over
+                         else f"Every transfer fits the {capacity:g} uL tip, with its extra liquid and air gap."))
 
     ranges = [(lo, hi) for kind, lo, hi in plan.liquid_ranges if kind == "DiTi"]
     outside = sorted({v for v in volumes if not any(lo <= v < hi for lo, hi in ranges)})

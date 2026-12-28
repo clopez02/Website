@@ -17,9 +17,10 @@ from evo_helper.worktable import EvoError
 def load(path: Path) -> dict:
     """A spec, with "columns" shorthand expanded so a plate is not 96 lines of JSON."""
     spec = json.loads(path.read_text(encoding="utf-8"))
-    if "csv" in spec:                        # relative to the request's own folder
-        spec["csv"] = str((path.parent / spec["csv"]).resolve())
-        return spec
+    for key in ("csv", "concentrations"):    # relative to the request's own folder
+        if key in spec:
+            spec[key] = str((path.parent / spec[key]).resolve())
+            return spec
     spec["transfers"] = [
         {**{k: v for k, v in row.items() if k != "columns"},
          **({"source_well": f"{r}{c}"} if not row.get("source_well") and not row.get("trough") else {}),
@@ -35,7 +36,7 @@ def main() -> int:
     parser.add_argument("spec", type=Path)
     args = parser.parse_args()
     helper, spec = Helper(), load(args.spec)
-    for q in helper.check_spec(spec)["missing"] if args.kind != "csv" else []:
+    for q in helper.check_spec(spec)["missing"] if "transfers" in spec else []:
         print(f"need {q['field']}: {q['question']} {', '.join(q['suggestions'])}")
     try:
         done = {"worklist": helper.create_worklist, "script": helper.create_script,

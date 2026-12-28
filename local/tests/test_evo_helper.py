@@ -12,6 +12,7 @@ import json
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -24,13 +25,15 @@ from evo_helper import actions, bridge                                        # 
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
+from evo_helper.concentrations import volumes    # noqa: E402
+from evo_helper.runlog import compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
 from evo_helper.plan import make_plan                                         # noqa: E402
 from evo_helper.recommend import FACTS, recommend                             # noqa: E402
 from evo_helper.script import read_selection, read_steps_back, selection, write_steps    # noqa: E402
 from evo_helper.server import HelperHandler                                   # noqa: E402
 from evo_helper.worklist import read_gwl, write_gwl                           # noqa: E402
-from evo_helper.worktable import (EvoError, LabwareType, checksum, checksum_ok, read_labware,  # noqa: E402
+from evo_helper.worktable import (EvoError, LabwareType, checksum, checksum_ok, read_labware, read_tip_loads,  # noqa: E402
                                   read_steps, read_worktable, well_index)
 from run_evo import load                                                      # noqa: E402
 
@@ -247,6 +250,65 @@ class CsvScripts(Offline):
         for turn, volumes in enumerate(run_vbs(path, samples, 3, 200)):
             got += read_steps_back(play(steps, volumes), plan, {"columns1": turn})[0]
         self.assertEqual(run_checks(plan, got, 24)["problems"], 0)
+
+
+class Concentrations(unittest.TestCase):
+    def made(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "c.csv"
+            path.write_text(text, encoding="ascii")
+            return volumes(path, target=10, final=100)
+
+    def test_sums_and_flags(self):
+        made, flagged = self.made("well,conc\nA1,50\nB1,10\nC1,8\nD1,400\nE1,10.1\nF1,0\n")
+        self.assertEqual(made, [("A1", 20.0, 80.0), ("B1", 100.0, 0.0)])
+        self.assertEqual([f[:2] for f in flagged], ["C1", "D1", "E1", "F1"])
+
+    def test_bad_files_are_refused(self):
+        for text in ("", "well,volume_ul\nA1,5\n", "well,conc\nA1,nan\n", "well,conc\nA1,-4\n", "well,conc\nA1,x\n",
+                     "well,conc\nA1,50\na1,60\n", "well,conc\nI1,50\n", "well,conc\nA1\n", "well,conc\nA1,2\n"):
+            with self.assertRaises(EvoError, msg=text):
+                self.made(text)
+
+
+class TipLoads(unittest.TestCase):
+    def test_extra_liquid_and_air_are_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "DefaultLCs.XML").write_text(
+                '<LiquidClass name="W"><SubClass tipType="Standard" all="True"></SubClass>'
+                '<SubClass tipType="DiTi" all="False" min="15.01" max="200.01"><Aspirate><Single speed="1">'
+                '<STAG volume="20" /><LAG volume="5" /><TAG volume="10" /></Single></Aspirate>'
+                '<Calibration><Single offset="0.9" factor="1.034" /></Calibration></SubClass></LiquidClass>'
+                '<LiquidClass name="W2"><SubClass tipType="DiTi" all="True"></SubClass></LiquidClass>', encoding="utf-8")
+            self.assertEqual(read_tip_loads(Path(folder), "W"), [(15.01, 200.01, 0.9, 1.034, 10.0)])
+
+
+class RunLogs(Offline):
+    """The log lines are in the form EVOware 2.8 wrote on 2026-12-28."""
+
+    def run_of(self, plan, change=lambda t: t):
+        lines = ['D 15:18:26    Starting program "Test" (lines 1 to 6)']
+        for n, t in enumerate(map(change, plan.transfers)):
+            lines.append(f"              tip 1 : fetch DiTis  {n // 8 + 1}, {n % 8 + 1} Tips [7,1] (x)")
+            for verb, label, pos in (("aspirate", t.source, t.source_pos), ("dispense", t.dest, t.dest_pos)):
+                place, kind = plan.placed[label], plan.kind(label)
+                col, row = divmod((pos or 1) - 1, kind.rows)
+                lines += [f"              tip 1 : {verb} {t.volume_ul + 2.6:.2f}\xb5l  {col + 1}, {row + 1} "
+                          f"{kind.name} [{place.grid},{place.site + 1}]",
+                          f'{"":31}{t.volume_ul:.2f}\xb5l "{plan.liquid_class}" DiTi <3.00 - 15.00\xb5l> Single ']
+        path = Path(self.config.database) / "run.LOG"
+        path.write_text("\n".join([*lines, "Script finished."]), encoding="cp1252")
+        return read_run(path, plan)
+
+    def test_match_and_mismatch(self):
+        plan = self.plan([{"source": "Buffer", "dest": "Dest", "dest_well": n, "volume_ul": 10 + n}
+                          for n in range(1, 13)])
+        run = self.run_of(plan)
+        self.assertTrue(run["finished"])
+        self.assertEqual(compare(plan, run), [])
+        for change in ({"volume_ul": 11.5}, {"dest_pos": 40}):
+            wrong = self.run_of(plan, lambda t: replace(t, **change) if t.dest_pos == 3 else t)
+            self.assertEqual(len(compare(plan, wrong)), 2, change)
 
 
 class Http(Offline):

@@ -1,0 +1,16 @@
+{
+  "name": "Normalize from concentrations",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Water free dispense",
+  "tips": {
+    "type": "DiTi 200ul Filter LiHa",
+    "channels": 8
+  },
+  "waste": "Waste",
+  "concentrations": "evo-concentrations.csv",
+  "target_conc": 10,
+  "final_ul": 100,
+  "sample": "Mother Plate 1",
+  "diluent": "BS1",
+  "dest": "OD Read Plate 1"
+}

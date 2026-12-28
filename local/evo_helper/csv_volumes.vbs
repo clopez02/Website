@@ -1,11 +1,13 @@
 ' Called by a native EVOware script, once before its loop and once per column in it.
 ' Reads   csvPath, nSamples, column, minUl, maxUl   from the script's variables.
-' Sets    nCols (when column is 0), or v1 to v8 for that column.
+' Sets    nCols (when column is 0), or v1 to v8 for that column, and csvOk to 1.
 ' The file has a header line, then one line per well:  well,volume_ul
-' Any problem in the file stops here. The first call is before a tip is picked up.
+' EVOware shows an error from here, then carries on with the script after OK. So
+' csvOk is 0 until the whole file has passed, and the script pipettes only if it is 1.
 Option Explicit
 
 Dim volumes, nSamples, column, row, position
+Evoware.SetDoubleVariable "csvOk", 0
 SetLocale 1033                               ' a point is always the decimal mark
 nSamples = CLng(Evoware.GetDoubleVariable("nSamples"))
 column = CLng(Evoware.GetDoubleVariable("column"))
@@ -27,6 +29,7 @@ Else
         If position <= nSamples Then Evoware.SetDoubleVariable "v" & row, volumes(position)
     Next
 End If
+Evoware.SetDoubleVariable "csvOk", 1
 
 Function ReadVolumes(path)
     Dim found, file, line, parts, well, volume, number, pattern, minUl, maxUl
