@@ -1,0 +1,38 @@
+{
+  "spec": {
+    "kind": "multi_dispense",
+    "name": "pool into three destination plates",
+    "plate": "dst_01",
+    "head": { "columns": 12, "rows": 8 },
+    "channels": [
+      { "channel": "A01", "dispenses": [
+        { "plate": "dst_01", "well": "A01", "volume_ul": 20 },
+        { "well": "A02", "volume_ul": 25 },
+        { "plate": "dst_02", "well": "A01", "volume_ul": 30 },
+        { "plate": "dst_03", "well": "A01", "volume_ul": 25 }
+      ] },
+      { "channel": "B01", "dispenses": [{ "plate": "dst_02", "well": "A01", "volume_ul": 21 }] },
+      { "channel": "C01", "dispenses": [{ "plate": "dst_01", "well": "A01", "volume_ul": 22 }] },
+      { "channel": "D01", "dispenses": [{ "plate": "dst_02", "well": "A01", "volume_ul": 23 }] },
+      { "channel": "E01", "dispenses": [{ "plate": "dst_01", "well": "B01", "volume_ul": 24 }] },
+      { "channel": "F01", "dispenses": [{ "plate": "dst_02", "well": "B01", "volume_ul": 25 }] },
+      { "channel": "G01", "dispenses": [{ "plate": "dst_01", "well": "B01", "volume_ul": 26 }] },
+      { "channel": "H01", "dispenses": [{ "plate": "dst_02", "well": "B01", "volume_ul": 27 }] }
+    ]
+  },
+  "limits": {
+    "tip_capacity_ul": 300,
+    "plates": {
+      "dst_01": { "rows": 8, "columns": 12, "well_volume_ul": 300 },
+      "dst_02": { "rows": 8, "columns": 12, "well_volume_ul": 300 },
+      "dst_03": { "rows": 8, "columns": 12, "well_volume_ul": 300 }
+    }
+  },
+  "_note": [
+    "The multi-destination, multi-plate example from the vendor's VVP Data In",
+    "document. Dispensing to more than one plate in one command needs MM4",
+    "build 1.4.7545 or later, which the helper says in its notes.",
+    "Multi-Dispense happens above the plate, so it wants a higher pressure",
+    "profile than an ordinary dispense."
+  ]
+}
