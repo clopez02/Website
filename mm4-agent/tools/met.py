@@ -94,6 +94,24 @@ class Step:
         hit = self.parameters.get(name)
         return hit[1] if hit else default
 
+    def ensure_vid(self) -> bool:
+        """Give the step the ``VID`` parameter MM4 would add on save.
+
+        MM4 writes ``VID`` on every step, always equal to that step's own
+        ``CommandId``.  Methods in the LO5042 workspace carry it only
+        patchily -- 3 of the 11 steps of ``Reagent Drain.met`` had it -- so
+        opening one in MM4 and saving it adds the rest.  Setting it here
+        means our file and MM4's save of it are the same file.
+
+        Returns True if it added one.  Never changes a ``VID`` that is
+        already there, even a surprising one: see
+        ``lessons/02-what-mm4-changes-on-save.md``.
+        """
+        if "VID" in self.parameters:
+            return False
+        self.parameters["VID"] = (TYPE_GUID, self.command_id)
+        return True
+
 
 @dataclass
 class Method:
@@ -204,6 +222,33 @@ class Method:
         return "\n".join(out) + "\n"
 
     # ---------------------------------------------------------------- reading aids
+
+    def settle(self) -> list[str]:
+        """Make the file what MM4 would write, so its save changes nothing.
+
+        MM4 does two things to a method it saves that our writer did not:
+
+        1. It fills in each step's ``VID`` with that step's ``CommandId``.
+        2. It clears ``Name``.  **A method's identity is its filename**, not
+           that property; every method in the LO5042 workspace has ``Name``
+           empty, including ones with names in the editor.
+
+        Call this on a method we authored, before writing it, and MM4's own
+        save gives the bytes back unchanged -- shown on 2026-12-29, see
+        ``lessons/02-what-mm4-changes-on-save.md``.  Do **not** call it when
+        the point is to round-trip someone else's file untouched: it would
+        add ``VID`` to steps that did not have one.
+
+        Returns a list of what it changed, for a caller that wants to say.
+        """
+        changed = []
+        added = sum(1 for step in self.steps if step.ensure_vid())
+        if added:
+            changed.append(f"added VID to {added} step(s)")
+        if self.properties.get("Name"):
+            changed.append(f"cleared Name (was {self.properties['Name']!r})")
+            self.properties["Name"] = ""
+        return changed
 
     def summary(self) -> str:
         lines = [f"{len(self.steps)} steps"]

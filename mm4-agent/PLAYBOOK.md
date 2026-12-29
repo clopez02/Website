@@ -22,9 +22,26 @@ refuses files the runtime accepts. **The agent can write an MM4 method as text.*
 
 **Ran.** `tools/met.py` reads all 51 `.met` files in the LO5042 workspace and
 writes every one of them back with identical steps, parameters and properties,
-the largest being 620 steps. So the reader and writer are faithful to what MM4
-wrote. What is still **Untested** is the other direction: whether MM4 opens a
-file this writer produced, and whether MM4's own save gives it back unchanged.
+the largest being 620 steps. It is **not byte-faithful** and never was: it
+normalises each list's `Capacity` hint and re-indents the worktable map subtree.
+Neither changes what a method does, but it means **`diff` is the wrong tool** --
+use `tools/compare_met.py`, which compares properties, step headers, every
+parameter with its .NET type, and the map count.
+
+**Ran, 2026-12-29 (task 1).** MM4 opens a method this writer produced, runs it,
+and **saves it back with no change to what it means** -- once the writer has
+called `Method.settle()`. MM4's save does exactly two things of its own:
+
+- fills in each step's `VID` with that step's **`CommandId`** (it is the
+  command's id duplicated into the parameter bag, not a unique step id -- two
+  `Expression` steps share one);
+- **clears `Name`**. A method's identity is its **filename**; every method in
+  LO5042 has `Name` empty, and `StartMethod` takes a path. Setting the property
+  achieves nothing.
+
+`settle()` does both. It is deliberately not part of `write()`, because
+round-tripping someone else's file must leave it alone. See
+[`lessons/02-what-mm4-changes-on-save.md`](lessons/02-what-mm4-changes-on-save.md).
 
 **Ran.** Older methods have no `UsesLinks` or `HasCompleteWT` property. The
 writer therefore does not invent properties a file did not have; a method built
@@ -282,11 +299,12 @@ command's parameters; they are the only vendor documentation on this PC.
 Task 0 ran on 2026-12-29 and settled three of these; see
 [`lessons/00-simulation-route.md`](lessons/00-simulation-route.md).
 
-1. ~~Does MM4 open a method written by `tools/met.py`?~~ **Mostly answered:
-   yes.** MM4 loaded, ran and reported `Success` for a file this writer produced
-   (from an existing method, with two properties changed). Still untested: a
-   method built *from nothing*, which is task 2.
-2. Does MM4's own save give that file back unchanged? (Task 1, still open.)
+1. ~~Does MM4 open a method written by `tools/met.py`?~~ **Answered: yes**, for
+   a method derived from an existing one. A method built *from nothing* is still
+   untested -- task 2, and where an invented `WorktableResourceMaps` would show.
+2. ~~Does MM4's own save give that file back unchanged?~~ **Answered: yes**, in
+   meaning, after `settle()`. Not in bytes, and the writer is not byte-faithful
+   either; whether to make it so is open and nothing needs it yet.
 3. ~~Does Test mode run with no instrument on the network?~~ **Answered: yes.**
    Nothing has to be initialized; closing the hardware dialog is enough.
 4. ~~What does the run log record per step?~~ **Answered: enough.** Step index,

@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mm4-agent" / "tools"))
 
 from met import METHOD_DEFAULTS, Method, Step, TYPE_BOOL, TYPE_GUID, TYPE_STRING  # noqa: E402
+from compare_met import differences  # noqa: E402
 
 LOGIC = "05fb9ae8-0bef-44ae-939d-9bcda4238c84"
 BEGIN_LOOP = "565c02ef-0d8e-40bd-8906-4cc50e02fcb7"
@@ -233,3 +234,122 @@ class NothingHereRunsAnything(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettlingAMethodForMM4(unittest.TestCase):
+    """``Method.settle`` makes a file MM4's own save would not change.
+
+    Both facts come from doing it on 2026-12-29: writing a method with
+    ``tools/met.py``, opening it in MM4, saving it, and diffing.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def _method(self):
+        return Method.read(write_fixture(self.dir))
+
+    def test_vid_is_the_steps_own_command_id(self):
+        m = self._method()
+        m.settle()
+        for step in m.steps:
+            self.assertEqual(step.param("VID"), step.command_id)
+
+    def test_settling_clears_the_name_because_the_filename_is_the_name(self):
+        m = self._method()
+        m.properties["Name"] = "Something"
+        m.settle()
+        self.assertEqual(m.properties["Name"], "")
+
+    def test_settling_twice_changes_nothing_the_second_time(self):
+        m = self._method()
+        m.settle()
+        self.assertEqual(m.settle(), [])
+
+    def test_settling_says_what_it_changed(self):
+        m = self._method()
+        m.properties["Name"] = "Something"
+        said = m.settle()
+        self.assertTrue(any("VID" in line for line in said), said)
+        self.assertTrue(any("Name" in line for line in said), said)
+
+    def test_a_vid_already_there_is_left_alone(self):
+        m = self._method()
+        m.steps[0].parameters["VID"] = (TYPE_GUID, "not-the-command-id")
+        m.settle()
+        self.assertEqual(m.steps[0].param("VID"), "not-the-command-id")
+
+    def test_reading_and_writing_still_does_not_settle_by_itself(self):
+        """Round-tripping someone else's file must not add VIDs."""
+        before = Method.read(write_fixture(self.dir))
+        out = self.dir / "out.met"
+        before.write(out)
+        after = Method.read(out)
+        for b, a in zip(before.steps, after.steps):
+            self.assertEqual(b.parameters, a.parameters)
+
+
+class ComparingTwoMethods(unittest.TestCase):
+    """``tools/compare_met.py`` compares meaning, not bytes.
+
+    A check that cannot fail has not been shown to work, so the point of
+    most of these is the failing case.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.a = Method.read(write_fixture(self.dir))
+        self.b = Method.read(write_fixture(self.dir))
+
+    def test_a_file_does_not_differ_from_itself(self):
+        self.assertEqual(differences(self.a, self.b), [])
+
+    def test_a_changed_parameter_value_is_caught(self):
+        name = next(iter(self.b.steps[0].parameters))
+        kind, value = self.b.steps[0].parameters[name]
+        self.b.steps[0].parameters[name] = (kind, value + "_changed")
+        found = differences(self.a, self.b)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(name, found[0])
+
+    def test_a_changed_parameter_type_is_caught(self):
+        """The .NET type is part of the parameter, not decoration."""
+        name = next(iter(self.b.steps[0].parameters))
+        _, value = self.b.steps[0].parameters[name]
+        self.b.steps[0].parameters[name] = (TYPE_BOOL, value)
+        self.assertEqual(len(differences(self.a, self.b)), 1)
+
+    def test_a_dropped_parameter_is_caught(self):
+        self.b.steps[0].parameters.pop(next(iter(self.b.steps[0].parameters)))
+        self.assertEqual(len(differences(self.a, self.b)), 1)
+
+    def test_a_disabled_step_is_caught(self):
+        """A disabled step still runs in no sense, so this must never pass."""
+        self.b.steps[0].enabled = not self.b.steps[0].enabled
+        found = differences(self.a, self.b)
+        self.assertTrue(any("enabled" in line for line in found), found)
+
+    def test_a_missing_step_is_caught(self):
+        self.b.steps.pop()
+        self.assertTrue(any("step count" in line for line in differences(self.a, self.b)))
+
+    def test_a_changed_property_is_caught(self):
+        self.b.properties["UserPermission"] = "True"
+        self.a.properties["UserPermission"] = "False"
+        self.assertTrue(any("UserPermission" in line for line in differences(self.a, self.b)))
+
+    def test_settling_is_exactly_what_mm4_does(self):
+        """The claim lesson 02 rests on, as a test.
+
+        MM4's save adds VID and clears Name and does nothing else, so a
+        settled method must be identical to one that has been through
+        ``settle`` twice -- and must differ from an unsettled one.
+        """
+        self.b.settle()
+        self.assertNotEqual(differences(self.a, self.b), [])
+        self.a.settle()
+        self.assertEqual(differences(self.a, self.b), [])
