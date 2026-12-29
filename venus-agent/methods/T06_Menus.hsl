@@ -1,0 +1,114 @@
+global device ML_STAR ("C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\VenusAgentPractice.lay", "ML_STAR", hslTrue);
+namespace _Method { #include "HSLMETEDLib.hs_" }
+namespace _Method { #include "HSLMlStarStepLib.hs_" }
+variable plates;
+variable samples;
+variable volume;
+variable mix;
+variable automated;
+variable answer;
+variable left;
+variable channels;
+variable pat;
+variable k;
+variable columns;
+variable prompt;
+variable title;
+variable answerType;
+variable col0;
+variable col1;
+namespace _Method { method main( ) void {
+  Trace("AGENT|START|method=T06_Menus|steps=9");
+  if (automated != 1)
+  {
+    title = "VENUS agent practice";
+    prompt = "How many plates? (1 or 2)";
+    answer = InputBox(prompt, title, hslInteger, 1);
+    answerType = GetType(answer);
+    if (hslInteger.Compare(answerType) != 0 && hslFloat.Compare(answerType) != 0)
+    { Trace("AGENT|CANCELLED|at=plates"); return; }
+    plates = answer;
+    prompt = "How many samples per plate? (1 to 96)";
+    answer = InputBox(prompt, title, hslInteger, 96);
+    answerType = GetType(answer);
+    if (hslInteger.Compare(answerType) != 0 && hslFloat.Compare(answerType) != 0)
+    { Trace("AGENT|CANCELLED|at=samples"); return; }
+    samples = answer;
+    prompt = "Transfer volume in uL? (2 to 200)";
+    answer = InputBox(prompt, title, hslFloat, 50);
+    answerType = GetType(answer);
+    if (hslInteger.Compare(answerType) != 0 && hslFloat.Compare(answerType) != 0)
+    { Trace("AGENT|CANCELLED|at=volume"); return; }
+    volume = answer;
+    prompt = "Mix cycles at the source? (0 to 5)";
+    answer = InputBox(prompt, title, hslInteger, 0);
+    answerType = GetType(answer);
+    if (hslInteger.Compare(answerType) != 0 && hslFloat.Compare(answerType) != 0)
+    { Trace("AGENT|CANCELLED|at=mix"); return; }
+    mix = answer;
+  }
+  if (plates < 1 || plates > 2) { Trace("AGENT|REFUSED|plates=", plates, "|allowed=1 to 2"); return; }
+  if (samples < 1 || samples > 96) { Trace("AGENT|REFUSED|samples=", samples, "|allowed=1 to 96"); return; }
+  if (volume < 2 || volume > 200) { Trace("AGENT|REFUSED|volume=", volume, "|allowed=2 to 200"); return; }
+  if (mix < 0 || mix > 5) { Trace("AGENT|REFUSED|mix=", mix, "|allowed=0 to 5"); return; }
+  Trace("AGENT|MENU|plates=", plates, "|samples=", samples, "|volume=", volume, "|mix=", mix);
+  Trace("AGENT|MOVE|seq=1|op=initialize|what=instrument");
+  MlStar::StepInitialize2(ML_STAR, 0, 1, 60);
+  Trace("AGENT|DONE|seq=1");
+  if (plates >= 1)
+  {
+  columns = 0; left = samples;
+  while (left > 0) { columns = columns + 1; left = left - 8; }
+  Trace("AGENT|LOOP|var=col0|count=12|start=0");
+  for (col0 = 0; col0 < columns; col0++)
+  {
+  left = samples - col0 * 8;
+  channels = left; if (channels > 8) { channels = 8; }
+  pat = "";
+  for (k = 0; k < 8; k++) { if (k < channels) { pat = pat + "1"; } else { pat = pat + "0"; } }
+  Trace("AGENT|MOVE|seq=2|op=tip_pickup|labware=Tips1000_1|channels=", pat);
+  MlStar::StepTipPickup(ML_STAR, ML_STAR.Tips1000_1, 1, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=2");
+  Trace("AGENT|MOVE|seq=3|op=aspirate|labware=PlateRear|channels=", pat, "|volume_ul=", volume, "|position=", col0*8+1);
+  ML_STAR.PlateRear.SetCurrentPosition(col0*8+1);
+  MlStar::StepAspirate(ML_STAR, ML_STAR.PlateRear, 0, volume, 0, 0, 0, 0, 2.0, 0, pat, 2, 0, mix, 0, volume, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=3");
+  Trace("AGENT|MOVE|seq=4|op=dispense|labware=PlateFront|channels=", pat, "|volume_ul=", volume, "|position=", col0*8+1);
+  ML_STAR.PlateFront.SetCurrentPosition(col0*8+1);
+  MlStar::StepDispense(ML_STAR, ML_STAR.PlateFront, 0, volume, 1, 0, 0, 2.0, pat, 2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=4");
+  Trace("AGENT|MOVE|seq=5|op=tip_eject|channels=", pat);
+  MlStar::StepTipEject(ML_STAR, 1, ML_STAR.Waste, 0, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=5");
+  }
+  }
+  if (plates >= 2)
+  {
+  columns = 0; left = samples;
+  while (left > 0) { columns = columns + 1; left = left - 8; }
+  Trace("AGENT|LOOP|var=col1|count=12|start=0");
+  for (col1 = 0; col1 < columns; col1++)
+  {
+  left = samples - col1 * 8;
+  channels = left; if (channels > 8) { channels = 8; }
+  pat = "";
+  for (k = 0; k < 8; k++) { if (k < channels) { pat = pat + "1"; } else { pat = pat + "0"; } }
+  Trace("AGENT|MOVE|seq=6|op=tip_pickup|labware=Tips1000_2|channels=", pat);
+  MlStar::StepTipPickup(ML_STAR, ML_STAR.Tips1000_2, 1, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=6");
+  Trace("AGENT|MOVE|seq=7|op=aspirate|labware=PlateRear2|channels=", pat, "|volume_ul=", volume, "|position=", col1*8+1);
+  ML_STAR.PlateRear2.SetCurrentPosition(col1*8+1);
+  MlStar::StepAspirate(ML_STAR, ML_STAR.PlateRear2, 0, volume, 0, 0, 0, 0, 2.0, 0, pat, 2, 0, mix, 0, volume, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=7");
+  Trace("AGENT|MOVE|seq=8|op=dispense|labware=PlateFront2|channels=", pat, "|volume_ul=", volume, "|position=", col1*8+1);
+  ML_STAR.PlateFront2.SetCurrentPosition(col1*8+1);
+  MlStar::StepDispense(ML_STAR, ML_STAR.PlateFront2, 0, volume, 1, 0, 0, 2.0, pat, 2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=8");
+  Trace("AGENT|MOVE|seq=9|op=tip_eject|channels=", pat);
+  MlStar::StepTipEject(ML_STAR, 1, ML_STAR.Waste, 0, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=9");
+  }
+  }
+  Trace("AGENT|END|method=T06_Menus|status=OK");
+} }
+// $$author=cyrus$$valid=1$$time=2026-12-28 13:37$$checksum=8f952e04$$length=084$$
