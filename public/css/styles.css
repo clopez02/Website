@@ -111,3 +111,21 @@ a { color: var(--accent); }
 .trace-time, .trace-source { color: var(--muted); }
 .trace-detail { overflow-wrap: anywhere; }
 #trace-filter { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.3rem 0.5rem; margin-left: 0.4rem; }
+
+/* The words a run came from, and the spec it was built from. */
+.prompt-quote {
+  margin: 0.5rem 0 1rem; padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent, var(--muted));
+  background: var(--bg, transparent); border-radius: 0 var(--radius) var(--radius) 0;
+}
+.prompt-quote.small { font-size: 0.9rem; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.clarifications { list-style: none; padding: 0; margin: 0 0 1rem; }
+.clarifications li { display: grid; gap: 0.15rem; padding: 0.4rem 0; border-top: 1px solid var(--border); }
+.clarify-q { color: var(--muted); font-size: 0.9rem; }
+.spec-box { margin: 0 0 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; }
+.spec-box > summary { cursor: pointer; font-weight: 600; }
+.code-block {
+  max-height: 420px; overflow: auto; margin: 0;
+  background: var(--bg, transparent); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 0.75rem; font-size: 0.85rem; line-height: 1.45;
+}

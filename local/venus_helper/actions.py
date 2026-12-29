@@ -24,6 +24,7 @@ from typing import Any, Callable
 
 from .config import Config
 from .methodbuild import SpecError, build, deck_labware
+from .publish import SCHEMA
 
 #: name -> one-line description, served by `GET /actions`.
 ACTIONS: dict[str, str] = {
@@ -34,7 +35,11 @@ ACTIONS: dict[str, str] = {
     "get_run": "one recorded run: method, steps, run state and trace",
 }
 
-RECORDING_SCHEMA = "lab-automation/method-run@1"
+#: Version 2 names the platform in one place instead of a `venus_version`
+#: field, so a Tecan EVO or Method Manager helper can write the same shape.
+RECORDING_SCHEMA = SCHEMA
+PLATFORM_ID = "hamilton-venus6"
+PLATFORM_NAME = "Hamilton VENUS 6"
 DECK_MAP = Path(r"C:\Program Files (x86)\Hamilton\Methods\DNA_Formulation_Workcell\DeckMap.csv")
 LAYOUT_NAME = "DNA_Formulation_Workcell"
 
@@ -47,6 +52,20 @@ class ActionError(Exception):
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _platform(spec: dict, software_version: str) -> dict:
+    """Who ran it, in the shape every helper writes.
+
+    The spec already names the platform it was planned for; the version comes
+    from the software this helper just talked to.
+    """
+    named = spec.get("platform") if isinstance(spec.get("platform"), dict) else {}
+    return {
+        "id": named.get("id") or PLATFORM_ID,
+        "name": named.get("name") or PLATFORM_NAME,
+        "software_version": software_version,
+    }
 
 
 class Helper:
@@ -166,7 +185,7 @@ class Helper:
             "id": uuid.uuid4().hex[:12],
             "recorded_at": _now(),
             "simulation": True,
-            "venus_version": client.version(),
+            "platform": _platform(entry["spec"], client.version()),
             "layout": LAYOUT_NAME,
             "method": {k: entry[k] for k in
                        ("method_id", "name", "path", "instrument_steps", "steps", "gaps", "notes")},

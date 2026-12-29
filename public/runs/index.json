@@ -3,9 +3,10 @@
     {
       "id": "7d387389b445",
       "title": "MP to DP dilution",
+      "prompt": "Mix a 384-well mother plate, dilute 20x into water in the QC plate, then transfer 20 uL into the daughter plate and mix it. Read the OD plate afterwards.",
       "platform": "Hamilton VENUS 6",
       "recorded_at": "2026-12-28T20:01:27+00:00",
-      "venus_version": "6.4.0.1914",
+      "software_version": "6.4.0.1914",
       "simulation": true,
       "state": "Finished",
       "ok": true,
