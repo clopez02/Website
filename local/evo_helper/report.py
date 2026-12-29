@@ -18,9 +18,16 @@ TEXT_FORMAT = 32                  # help, Appendix A: 1 lotus, 2 dbase, 4 excel,
 COMPARE = {"0": "=", "1": "is not", "2": ">", "3": "<"}
 
 
-def export_step(plan: Plan) -> str:
-    """Reports for the labware the request uses. Moves already reported are not reported again."""
-    used = [plan.placed[x] for x in dict.fromkeys(x for t in plan.transfers for x in (t.source, t.dest))]
+def labware_in(steps: list[str], plan: Plan) -> list[str]:
+    """Every labware the steps can touch, whether or not today's answers reach it."""
+    at = {(p.grid, p.site): p.label for p in plan.placed.values()}
+    found = (re.findall(r'"[^"]*"|[^,]+', s) for s in steps if s.startswith(("Aspirate(", "Dispense(", "Mix(")))
+    return list(dict.fromkeys(at[int(a[14]), int(a[15])] for a in found))
+
+
+def export_step(steps: list[str], plan: Plan) -> str:
+    """Reports for the labware in the script. Moves already reported are not reported again."""
+    used = [plan.placed[x] for x in labware_in(steps, plan)]
     places = "".join(f",{p.grid},{p.site}" for p in used)
     return f"Export(0,{TEXT_FORMAT},1,0,{len(used)}{places},1);"
 
@@ -65,7 +72,7 @@ def in_words(steps: list[str], plan: Plan) -> list[str]:
 
 
 def printout(name: str, path: Path, plan: Plan, steps: list[str]) -> str:
-    used = dict.fromkeys(x for t in plan.transfers for x in (t.source, t.dest))
+    used = labware_in(steps, plan) or dict.fromkeys(x for t in plan.transfers for x in (t.source, t.dest))
     deck = [f"  {x:22}{plan.placed[x].type:28}grid {plan.placed[x].grid}, site {plan.placed[x].site + 1}" for x in used]
     return "\n".join([name, "=" * len(name), "", f"Script:        {path}", f"Worktable:     {plan.worktable.name}",
                       *(f"Tip:           {p.tip_type}, with {p.liquid_class}" for p in plan.tools.values()),

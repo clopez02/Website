@@ -201,3 +201,5 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
   `NewScript1.esc` has no 384 plate.
 - **MCA96.** *Untested.* The simulated instrument has only one 8 channel arm.
 - **The log's script name has no `.esc`.** *Ran.*
+- **The menu refuses an answer over its limit.** *Ran.* With 2000 against a limit of 1600, OK left the menu
+  open and showed no message. Its cells need real mouse and keyboard input, not background clicks.

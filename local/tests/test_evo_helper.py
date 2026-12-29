@@ -363,7 +363,7 @@ class Reports(Offline):
         path.write_text(self.HEAD + '3,"",0,"Plate",1,"",50.00,0,"Source",1,1,1,66,"16:45:53"\n')
         self.assertEqual(compare_exports(plan, [read_export(path)]), [])
         self.assertEqual(len(compare_exports(plan, [])), 1)
-        self.assertRegex(export_step(plan), r"^Export\(0,32,1,0,2,\d+,\d+,\d+,\d+,1\);$")
+        self.assertRegex(export_step(write_steps(plan), plan), r"^Export\(0,32,1,0,2,\d+,\d+,\d+,\d+,1\);$")
         path.write_text("nothing")
         with self.assertRaises(EvoError):
             read_export(path)

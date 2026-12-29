@@ -17,6 +17,7 @@ config = helper.config
 log = Path(sys.argv[2])
 log = log if log.is_file() else config.database.parent / "AuditTrail" / "log" / log
 spec = load(Path(sys.argv[1]))
+spec = helper.tube_spec(spec) if "racks" in spec else spec
 mixes = []
 if "parts" in spec:
     parts, plan = helper.method_plan(spec)

@@ -181,7 +181,7 @@ class Helper:
         folder = self.config.scripts / SCRIPT_SUBFOLDER
         files = [folder / f"{self._name(p.title)[1]}.esc" for p in parts]
         steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
-        steps += [export_step(plan)]
+        steps += [export_step(steps if len(parts) == 1 else [s for p in parts for s in p.steps], plan)]
         flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
         fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(8))
         report = run_checks(plan, *read_steps_back(flat, plan), fetched)
@@ -201,13 +201,16 @@ class Helper:
 
     def create_tube_worklist(self, spec: dict) -> dict:
         """`racks` and `dest` take the place of `transfers`, with `tubes_csv`, or `samples` and `volume_ul`."""
+        return self.create_worklist_script(self.tube_spec(spec))
+
+    def tube_spec(self, spec: dict) -> dict:
         gaps = [k for k in ("racks", "dest") if not spec.get(k)]
         if gaps:
             raise ActionError(f"Still needed: {', '.join(gaps)}.")
         labels = [*spec["racks"], spec["dest"]]
         probe = make_plan({**spec, "transfers": [{"source": x, "source_well": 1, "dest": x, "dest_well": 1, "volume_ul": 1}
                                                 for x in labels]}, self.config)
-        return self.create_worklist_script({**spec, "transfers": tube_transfers(spec, probe)})
+        return {**spec, "transfers": tube_transfers(spec, probe)}
 
     def simulate_method(self, spec: dict) -> dict:
         """The script for the lab, and the results of a twin with the same values that asks nothing."""
