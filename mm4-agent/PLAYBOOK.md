@@ -465,6 +465,32 @@ it lists only parameters somebody has used; the step's own dialog is fuller.
 - A child's steps log as `SubProcess`, and an error names **both** files:
   `Submethods\Child.met[3] , Parent.met[2]`.
 
+### Three limits Cyrus named, 2026-12-29
+
+**Told by Cyrus, not yet tested here.** Each one shapes how work should be cut up:
+
+- **Concurrency only works from the parent.** Submethods can run at the same
+  time when the *parent* starts them, but you cannot nest concurrency -- a
+  child cannot itself fan out. So the top-level method owns the parallelism,
+  and everything below it is sequential. With `InheritWorktable` putting the
+  deck in the parent too, the parent is the place where both the deck and the
+  concurrency live.
+- **The remote API runs one method at a time.** A method must finish before
+  the next can be started over TCP. An outside agent therefore cannot
+  interleave methods; anything meant to overlap has to be one method that
+  fans out internally with `Run Sub`. This is the argument for modular
+  submethods, or for one dispatcher method the agent calls with variables.
+- **A worktable can be imported.** The toolbox has `Import Worktable` beside
+  `Output Worktable` and `Reset Worktable`. For the website, that means a user
+  could upload their own deck rather than us hard-coding placements.
+  **Untested**, and worth a task of its own.
+
+### Check an inherited worktable before running
+
+[`tools/methodcheck.py <parent.met>`](tools/methodcheck.py) reports every
+plate a child needs that the parent does not place. The failure above is
+visible on disk, so there is no reason to spend a run finding it.
+
 ## An unsaved tab is a hard stop
 
 **Ran, task 7.** When MM4 has an editor tab with unsaved changes, nothing can
@@ -472,7 +498,9 @@ be started remotely -- not even under a new filename. The remote API has no
 open, save or close for a method
 ([`reference/remote-api.md`](reference/remote-api.md)), and MM4's document
 tabs are not in the accessibility tree, so they cannot be clicked or keyed in
-the background either. **Only a person at the machine can clear it.** Any plan
+the background either. `ClearErrors()` does not help. **Only a person at the machine can clear it**,
+and **the starred tab need not be the one in front**, so every tab has to be
+checked. Any plan
 that assumes an agent runs this unattended has to account for that.
 
 ## The command reference is not the whole catalogue

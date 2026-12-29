@@ -224,3 +224,49 @@ class ParsingColumnSpecs(unittest.TestCase):
     def test_a_negative_column_is_not_a_range(self):
         """columnOffset can be -1; the minus must not be read as 0-1."""
         self.assertEqual(_columns("-1,0"), [-1, 0])
+
+
+class ReadingSubmethods(unittest.TestCase):
+    """A child's lines say SubProcess, which contains Process.
+
+    Before task 7 the top-level pattern matched both, so a child's
+    MethodStarted began a new run and cut the parent's off. The checker then
+    reported three steps instead of forty-nine and failed for the wrong
+    reason -- or, worse, could have passed a thin expectation.
+    """
+
+    LOG = """\
+12/29/2026 13:54:54.7 Process 'Parent.met' MethodStarted
+12/29/2026 13:54:54.7 lynx.Process 'Parent.met'[0] 'Comment' CommandStarted
+12/29/2026 13:54:54.8 SubProcess 'Submethods\\Child A.met' MethodStarted
+12/29/2026 13:54:54.9 lynx.SubProcess 'Submethods\\Child A.met'[0] 'Comment' CommandStarted
+12/29/2026 13:55:02.3 SubProcess 'Submethods\\Child A.met' MethodCompleted
+12/29/2026 13:55:02.6 SubProcess 'Submethods\\Child B.met' MethodStarted
+12/29/2026 13:55:02.7 lynx.SubProcess 'Submethods\\Child B.met'[0] 'Comment' CommandStarted
+12/29/2026 13:55:03.7 SubProcess 'Submethods\\Child B.met' MethodCompleted
+12/29/2026 13:55:03.8 Process 'Parent.met' MethodCompleted
+12/29/2026 13:55:03.9 1 of 1 method(s) completed successfully.
+"""
+
+    def test_a_submethod_does_not_start_a_new_run(self):
+        self.assertEqual(len(parse(self.LOG)), 1)
+
+    def test_the_run_is_the_whole_tree(self):
+        run = parse(self.LOG)[0]
+        self.assertEqual(run.method, "Parent.met")
+        self.assertEqual(len(run.events), 3)
+
+    def test_children_are_listed_in_the_order_they_started(self):
+        self.assertEqual(parse(self.LOG)[0].submethods,
+                         ["Submethods\\Child A.met", "Submethods\\Child B.met"])
+
+    def test_the_run_still_succeeds(self):
+        self.assertTrue(parse(self.LOG)[0].succeeded)
+
+    def test_a_childs_failure_survives_the_parents_clean_completion(self):
+        failing = self.LOG.replace(
+            "SubProcess 'Submethods\\Child A.met' MethodCompleted",
+            "SubProcess 'Submethods\\Child A.met' MethodCompleted, "
+            "A 'Aspirate(VVP96)' command has a logic or parameter error")
+        run = parse(failing)[0]
+        self.assertIn("logic or parameter error", run.failure)

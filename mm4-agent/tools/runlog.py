@@ -38,8 +38,14 @@ from dataclasses import dataclass, field
 
 DEFAULT_OUTPUT = r"C:\MethodManager4\Workspaces\LO5042\Output"
 
-_STARTED = re.compile(r"Process '(?P<method>[^']+)' MethodStarted")
-_COMPLETED = re.compile(r"Process '(?P<method>[^']+)' MethodCompleted(?P<tail>.*)")
+# A submethod's lines say "SubProcess", which contains "Process", so the
+# top-level pattern has to exclude it. Before task 7 it did not, and a child's
+# MethodStarted silently began a new run, cutting the parent's off after three
+# steps -- a checker that reported far too little rather than failing.
+_STARTED = re.compile(r"(?<!Sub)Process '(?P<method>[^']+)' MethodStarted")
+_COMPLETED = re.compile(r"(?<!Sub)Process '(?P<method>[^']+)' MethodCompleted(?P<tail>.*)")
+_SUB_STARTED = re.compile(r"SubProcess '(?P<method>[^']+)' MethodStarted")
+_SUB_COMPLETED = re.compile(r"SubProcess '(?P<method>[^']+)' MethodCompleted(?P<tail>.*)")
 _STEP = re.compile(
     r"Process '(?P<method>[^']+)'\[(?P<index>\d+)\] '(?P<command>[^']+)' "
     r"(?P<event>CommandStarted|CommandCompleted|CommandFailed)(?P<tail>.*)"
@@ -73,6 +79,8 @@ class Run:
     completed_methods: int | None = None
     total_methods: int | None = None
     failure: str = ""
+    submethods: list[str] = field(default_factory=list)
+    """Every Run Sub child this run started, in the order they started."""
 
     @property
     def succeeded(self) -> bool:
@@ -172,6 +180,21 @@ def parse(text: str) -> list[Run]:
 
         current.lines.append(line)
 
+        sub = _SUB_STARTED.search(line)
+        if sub:
+            # A child's steps are part of the parent's run: with
+            # InheritWorktable they even share its deck. Keeping them in one
+            # Run is what lets --steps and --dispense-columns cover the tree.
+            current.submethods.append(sub.group("method"))
+            continue
+
+        sub_done = _SUB_COMPLETED.search(line)
+        if sub_done:
+            tail = sub_done.group("tail").strip(" ,")
+            if tail:
+                current.failure = tail
+            continue
+
         step = _STEP.search(line)
         if step:
             current.events.append(
@@ -186,7 +209,11 @@ def parse(text: str) -> list[Run]:
 
         done = _COMPLETED.search(line)
         if done:
-            current.failure = done.group("tail").strip(" ,")
+            tail = done.group("tail").strip(" ,")
+            if tail:
+                # Do not let the parent's clean completion erase a child's
+                # failure text.
+                current.failure = tail
             continue
 
         summary = _SUMMARY.search(line)
@@ -248,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--comment", action="append", default=[], metavar="TEXT",
                    help="a Comment step must have written exactly this")
     p.add_argument("--steps", type=int, metavar="N", help="exactly N step starts, loop passes included")
+    p.add_argument("--submethod", action="append", default=[], metavar="Submethods\\X.met",
+                   help="Run Sub must have started this child, in this order")
     p.add_argument("--aspirate", action="append", default=[], metavar="A01:100,B01:100",
                    help="the nth aspirate moved exactly these volumes and no others")
     p.add_argument("--dispense", action="append", default=[], metavar="A01:100,B01:100")
@@ -267,6 +296,9 @@ def main(argv: list[str] | None = None) -> int:
     for text in args.contains:
         if not run.contains(text):
             problems.append(f"log does not contain {text!r}")
+    if args.submethod and run.submethods != args.submethod:
+        problems.append(f"expected submethods {args.submethod}, saw {run.submethods}")
+
     for text in args.comment:
         if text not in run.comments():
             problems.append(f"no Comment step wrote {text!r}; it wrote {run.comments()}")

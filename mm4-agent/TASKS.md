@@ -21,7 +21,7 @@ asked for.
 Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
 our generated method, let a step be edited and saved it.
 
-Task 6 is done. Next is **task 7**, submethods with `Run Sub`.
+Task 7 is done. Next is **task 8**, a C# `Run Script` step.
 
 The training deck's later exercises -- a daughter plate,
 several plates in one worklist, then a user interface over it -- are the right
@@ -62,7 +62,7 @@ same problem, the agent stops and reports.
 | 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | **Done, 2026-12-29**. 12 passes of one transfer block; dispense columns 0-11, aspirate held at 0. [`lessons/05`](lessons/05-twelve-columns-one-loop.md) |
 | 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | **Done, 2026-12-29**, bar check 5. The deck's normalization exercise: 96 wells, 45 distinct volumes, all matching the worklist. [`lessons/06`](lessons/06-worklist-volumes.md) |
 | 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | **Done, 2026-12-29**. 8/20/96 samples give 1/3/12 columns; 100 samples and 90 uL are both refused with nothing moved. [`lessons/07`](lessons/07-input-at-the-start.md) |
-| 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | **Built 2026-12-29, runs not yet verified** -- blocked by an unsaved MM4 tab only a person can clear. Findings in [`lessons/08`](lessons/08-submethods.md) |
+| 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | **Done, 2026-12-29**. The parent runs both children in order; each child alone reproduces task 4 and task 5 exactly. [`lessons/08`](lessons/08-submethods.md) |
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | The variables the script sets appear in the log with the values the file gave |
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
