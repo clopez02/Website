@@ -508,6 +508,35 @@ moving one column has 8.
 only what you mean to change. `methodcheck.py` now checks both of the things
 that were actually missing.
 
+### Build the VI inside the method, and show the plate
+
+**Cyrus's answer, task 9.** Two defaults to follow, both corrections to what
+I first chose:
+
+- **Generate a VI string in C# and pass it in as Data In**, rather than
+  pushing one in with `SetVariable` from outside. The method then carries
+  its own worklist, and nothing has to be set up in the editor first -- which
+  matters because a workspace variable cannot be created from outside MM4.
+  The workspace's own `GenerateVIs.cs` does the same.
+- **Where no file or schema is supplied, show the operator the plate**, not a
+  number. A count assumes the samples fill the plate in order.
+  [`scripts/AGENT_PlateVI.cs`](scripts/AGENT_PlateVI.cs) shows A1-H12, returns
+  the picks as a 0/1 string, builds the VI and sets it -- cherry-picking and
+  sample-count assignment in one script.
+
+### Portrait and landscape, the silent one
+
+**Read from Cyrus, pinned in tests.** MM4 assigns **landscape**
+(A01, A02 ... A12, B01). Most scientists assign **portrait**
+(A01, B01 ... H01, A02). Position 2 of a 0/1 string is `A02` to MM4 and
+`B01` to a person.
+
+A portrait string used as a landscape one **is not an error**: it pipettes
+the wrong wells and reports success. Always say which a string is.
+`vistring.portrait_to_landscape` and `landscape_to_portrait` convert, and the
+picker logs both readings so the picks can be checked against a list someone
+brought with them.
+
 ### A zero volume turns a channel off
 
 **Ran, task 9.** A VI string entry of `0` does not move that channel at all:

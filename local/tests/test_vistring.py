@@ -148,3 +148,49 @@ class FromAPlatePickersBits(unittest.TestCase):
                                airgap_or_blowout=10, trailing_airgap=5),
             vistring.vi_string(by_hand, airgap_or_blowout=10,
                                trailing_airgap=5))
+
+
+class PortraitAndLandscape(unittest.TestCase):
+    """MM4 assigns landscape; most scientists assign portrait. A portrait
+    string handed to MM4 unchanged pipettes the wrong wells without erroring."""
+
+    def test_portrait_counts_down_the_column_first(self):
+        self.assertEqual(vistring.WELLS_96_PORTRAIT[:3], ["A01", "B01", "C01"])
+
+    def test_landscape_counts_across_the_row_first(self):
+        self.assertEqual(vistring.WELLS_96[:3], ["A01", "A02", "A03"])
+
+    def test_the_second_well_differs_between_the_two(self):
+        # Exactly the confusion: position 2 is B01 to a scientist, A02 to MM4.
+        self.assertNotEqual(vistring.WELLS_96[1], vistring.WELLS_96_PORTRAIT[1])
+
+    def test_a_portrait_pick_becomes_the_right_landscape_pick(self):
+        portrait = "".join("1" if w == "B01" else "0"
+                           for w in vistring.WELLS_96_PORTRAIT)
+        landscape = vistring.portrait_to_landscape(portrait)
+        picked = [w for w, b in zip(vistring.WELLS_96, landscape) if b == "1"]
+        self.assertEqual(picked, ["B01"])
+
+    def test_reading_a_portrait_string_as_landscape_moves_the_wrong_well(self):
+        # Not an error, just wrong: this is why the conversion has to be named.
+        portrait = "".join("1" if w == "B01" else "0"
+                           for w in vistring.WELLS_96_PORTRAIT)
+        wrong = [w for w, b in zip(vistring.WELLS_96, portrait) if b == "1"]
+        self.assertEqual(wrong, ["A02"])
+
+    def test_the_corners_are_the_same_in_both(self):
+        for well in ("A01", "H12"):
+            self.assertEqual(vistring.WELLS_96.index(well) == 0,
+                             vistring.WELLS_96_PORTRAIT.index(well) == 0)
+
+    def test_it_round_trips(self):
+        bits = vistring.bits_for(["A02", "B01", "H12"])
+        self.assertEqual(
+            vistring.portrait_to_landscape(vistring.landscape_to_portrait(bits)),
+            bits)
+
+    def test_a_short_string_is_refused_both_ways(self):
+        for convert in (vistring.portrait_to_landscape,
+                        vistring.landscape_to_portrait):
+            with self.assertRaises(ValueError):
+                convert("101")

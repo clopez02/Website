@@ -21,7 +21,7 @@ asked for.
 Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
 our generated method, let a step be edited and saved it.
 
-Task 8 is done. Next is **task 9**, where the agent picks the output format for itself.
+Task 9 is done, which finishes the training ladder. Next is **task 10**, the Protocol architecture, no longer deferred.
 
 The training deck's later exercises -- a daughter plate,
 several plates in one worklist, then a user interface over it -- are the right
@@ -64,7 +64,7 @@ same problem, the agent stops and reports.
 | 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | **Done, 2026-12-29**. 8/20/96 samples give 1/3/12 columns; 100 samples and 90 uL are both refused with nothing moved. [`lessons/07`](lessons/07-input-at-the-start.md) |
 | 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | **Done, 2026-12-29**. The parent runs both children in order; each child alone reproduces task 4 and task 5 exactly. [`lessons/08`](lessons/08-submethods.md) |
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | **Done, 2026-12-29**. A Run Script step clears the variables a run uses, proved by reading them back over the API. [`lessons/09`](lessons/09-a-script-step.md) |
-| 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
+| 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 
 ## Why task 0 is not a formality

@@ -52,7 +52,13 @@ public class MMScriptExecutor : IMMScriptExecutor
         }
 
         app.OutputMsg("AGENT_PlateVI: picked " + count + " well(s): " + Named(), false);
-        app.OutputMsg("AGENT_PlateVI: bits " + bits, false);
+        // Both readings, because MM4 assigns landscape and most scientists
+        // assign portrait. Position 2 is A02 to MM4 and B01 to a scientist.
+        // A portrait string used as a landscape one is not an error: it just
+        // pipettes the wrong wells. Saying which is which is the guard.
+        app.OutputMsg("AGENT_PlateVI: bits landscape (what MM4 uses) " + bits, false);
+        app.OutputMsg("AGENT_PlateVI: bits portrait  (how it reads down columns) "
+                      + PortraitBits(), false);
 
         string vi = BuildVI(volume);
         app.SetVariable("AspVI", vi);
@@ -137,6 +143,17 @@ public class MMScriptExecutor : IMMScriptExecutor
     {
         StringBuilder bits = new StringBuilder(picked.Length);
         foreach (bool on in picked) bits.Append(on ? '1' : '0');
+        return bits.ToString();
+    }
+
+    /* The same picks read down each column first, which is how most people
+    ** number a plate. For comparing against a list someone brought with them. */
+    string PortraitBits()
+    {
+        StringBuilder bits = new StringBuilder(picked.Length);
+        for (int col = 0; col < COLS; col++)
+            for (int row = 0; row < ROWS; row++)
+                bits.Append(picked[row * COLS + col] ? '1' : '0');
         return bits.ToString();
     }
 

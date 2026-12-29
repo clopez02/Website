@@ -154,3 +154,33 @@ def bits_for(picked, wells=None) -> str:
     if unknown:
         raise ValueError(f"no such well(s): {', '.join(unknown)}")
     return "".join("1" if well in chosen else "0" for well in order)
+
+
+#: The 96 wells read down each column first -- A01, B01 ... H01, A02 ...
+#: This is how most scientists number a plate, and how the run log reports
+#: channels. It is NOT the order a VI string is written in.
+WELLS_96_PORTRAIT = [f"{row}{col:02d}"
+                     for col in range(1, 13) for row in "ABCDEFGH"]
+
+
+def portrait_to_landscape(bits: str) -> str:
+    """Re-read a 0/1 string written down the columns as one written across.
+
+    MM4 assigns landscape; most scientists assign portrait. A portrait string
+    handed to MM4 unchanged is not an error -- it simply pipettes the wrong
+    wells. For three picks it moved A01 where A02 was meant.
+
+    Round trip: ``landscape_to_portrait(portrait_to_landscape(b)) == b``.
+    """
+    if len(bits) != 96:
+        raise ValueError(f"{len(bits)} characters for 96 wells")
+    chosen = {well for well, bit in zip(WELLS_96_PORTRAIT, bits) if bit == "1"}
+    return "".join("1" if well in chosen else "0" for well in WELLS_96)
+
+
+def landscape_to_portrait(bits: str) -> str:
+    """The other way round, for showing a scientist what was picked."""
+    if len(bits) != 96:
+        raise ValueError(f"{len(bits)} characters for 96 wells")
+    chosen = {well for well, bit in zip(WELLS_96, bits) if bit == "1"}
+    return "".join("1" if well in chosen else "0" for well in WELLS_96_PORTRAIT)
