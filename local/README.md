@@ -256,3 +256,7 @@ python run_worklist.py examples\mm4-worklist-multi-dispense.json
 
 Before publishing vendor screenshots, worklists or method files anywhere
 public, check the Method Manager licence terms.
+
+# Tecan Freedom EVOware
+
+The EVOware helper has its own page: [evo_helper/README.md](evo_helper/README.md).

@@ -1,0 +1,292 @@
+{
+  "method": "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T0X_Dilution_f400_w384.hsl",
+  "label": "T0X_Dilution_f400_w384",
+  "ran_at": "2026-12-28T18:44:39",
+  "venus_version": "6.4.0.1914",
+  "inputs": {},
+  "run_guid": "3a92861c462748d49e11b81afb1815d4",
+  "state": "Finished",
+  "ok": true,
+  "trace": [
+    {
+      "t": null,
+      "source": "",
+      "step": "",
+      "status": "",
+      "details": "2026-12-28 18:44:36.022 Venus software version: 6.4.0.1914"
+    },
+    {
+      "t": "2026-12-28T18:44:36.034000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "start",
+      "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T0X_Dilution_f400_w384.hsl"
+    },
+    {
+      "t": "2026-12-28T18:44:36.546000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Communication",
+      "status": "progress",
+      "details": "Connection to instrument is created."
+    },
+    {
+      "t": "2026-12-28T18:44:37.163000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:37.593000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:37.593000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "User name: cyrus"
+    },
+    {
+      "t": "2026-12-28T18:44:37.593000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Phoenix software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-28T18:44:37.596000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Database version: Standard"
+    },
+    {
+      "t": "2026-12-28T18:44:37.597000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Sample tracking: On"
+    },
+    {
+      "t": "2026-12-28T18:44:37.598000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database: On"
+    },
+    {
+      "t": "2026-12-28T18:44:37.598000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database connection: Database 'HamiltonVectorDB' on Microsoft SQL Server 'LOCALHOST\\HAMILTON' with user 'Hamilton'"
+    },
+    {
+      "t": "2026-12-28T18:44:37.985000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:37.985000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Microlab\u00ae STAR / VANTAGE software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Serial number of Instrument: \"1234\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of main module: \"X.0.00.00.0000 2013-10-01\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of arm controller: \"X.0.00.00.0000 2013-10-01 (XRP R0)\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of light controller: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of periphery box: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of 1000\u00b5l channels: \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of auto load: \"X.0.00.00.0000 2013-09-26 (XRP IX)\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of iSWAP: \"X.0.00.00.0000 2010-03-12 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-28T18:44:37.986000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of CO-RE 384 Head: \"X.0.00.00.0000 2011-05-17\""
+    },
+    {
+      "t": "2026-12-28T18:44:38.399000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.422000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.422000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "start",
+      "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T0X_Dilution_f400_w384.hsl"
+    },
+    {
+      "t": "2026-12-28T18:44:38.452000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "AGENT|START|method=T0X_Dilution_f400_w384|steps=0"
+    },
+    {
+      "t": "2026-12-28T18:44:38.453000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "AGENT|SETTINGS|volTotalUV=100|baseDF=40|volMin=2"
+    },
+    {
+      "t": "2026-12-28T18:44:38.453000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "AGENT|DILUTION|factor=400|steps=2|sample=10|buffer=90"
+    },
+    {
+      "t": "2026-12-28T18:44:38.453000",
+      "source": "USER",
+      "step": "Trace",
+      "status": "complete",
+      "details": "AGENT|END|method=T0X_Dilution_f400_w384|status=OK"
+    },
+    {
+      "t": "2026-12-28T18:44:38.458000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.458000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.483000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.521000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up 1000ul channels"
+    },
+    {
+      "t": "2026-12-28T18:44:38.527000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up CO-RE 384 Head"
+    },
+    {
+      "t": "2026-12-28T18:44:38.531000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move down auto load Y drive"
+    },
+    {
+      "t": "2026-12-28T18:44:38.537000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch off loading lights"
+    },
+    {
+      "t": "2026-12-28T18:44:38.540000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch status light to idle."
+    },
+    {
+      "t": "2026-12-28T18:44:38.643000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.686000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-28T18:44:38.731000",
+      "source": "SYSTEM",
+      "step": "File checksum",
+      "status": "written",
+      "details": "$$author=cyrus$$valid=0$$time=2026-12-28 18:44$$checksum=ddf7c0e5$$length=137$$"
+    }
+  ]
+}

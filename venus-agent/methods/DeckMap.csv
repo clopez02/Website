@@ -1,0 +1,12 @@
+LabwareId,Carrier,CarrierTrack,CarrierSite,Role,Labware,X,Y,Z
+VStarWaste_16Pos_0001,UniversalWaste,,10,tip waste (sequence Waste),ML_STAR\CORE\VStarWaste_16Pos.rck,790.1,389.1,187.5
+Tips1000_1,TIP_CAR_1,15,1,tips,ML_STAR\HT_L.rck,353.7,457,214.95
+Tips1000_2,TIP_CAR_1,15,2,tips,ML_STAR\HT_L.rck,353.7,361,214.95
+Tips1000_3,TIP_CAR_1,15,3,tips,ML_STAR\HT_L.rck,353.7,265,214.95
+Tips1000_4,TIP_CAR_1,15,4,tips,ML_STAR\HT_L.rck,353.7,169,214.95
+Tips1000_5,TIP_CAR_1,15,5,tips,ML_STAR\HT_L.rck,353.7,73,214.95
+PlateRear,PLT_CAR_1,22,1,plate/rear,CORNING-COSTAR\Cos_96_DW_1mL.rck,509,455.5,211.75
+Trough,PLT_CAR_1,22,3,reagent,NUNC\Nun_100ml_8C_Rgt_L.rck,509,263.5,211.75
+PlateFront,PLT_CAR_1,22,5,plate/front,CORNING-COSTAR\Cos_96_DW_1mL.rck,509,71.5,211.75
+PlateRear2,PLT_CAR_2,29,1,plate/rear,CORNING-COSTAR\Cos_96_DW_1mL.rck,666.5,455.5,211.75
+PlateFront2,PLT_CAR_2,29,5,plate/front,CORNING-COSTAR\Cos_96_DW_1mL.rck,666.5,71.5,211.75

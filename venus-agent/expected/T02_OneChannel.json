@@ -1,0 +1,63 @@
+{
+  "method": "T02_OneChannel",
+  "layout": "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\VenusAgentPractice.lay",
+  "steps": [
+    {
+      "seq": 1,
+      "op": "initialize",
+      "what": "instrument"
+    },
+    {
+      "seq": 2,
+      "op": "tip_pickup",
+      "labware": "Tips1000_1",
+      "channels": "10000000",
+      "position": 1,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "Tips1000_1",
+          "position": "1",
+          "volume_ul": null
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "op": "aspirate",
+      "labware": "PlateRear",
+      "channels": "10000000",
+      "volume_ul": 50.0,
+      "position": 1,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateRear",
+          "position": "A1",
+          "volume_ul": 50.0
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "op": "dispense",
+      "labware": "PlateFront",
+      "channels": "10000000",
+      "volume_ul": 50.0,
+      "position": 1,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateFront",
+          "position": "A1",
+          "volume_ul": 50.0
+        }
+      ]
+    },
+    {
+      "seq": 5,
+      "op": "tip_eject",
+      "channels": "10000000"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+labware,well,channel,pattern,reach,note,seq
+PlateRear,A1,1,10000000,yes,,3
+PlateRear,A1,2,01000000,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateRear,A1,7,00000010,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateRear,A1,8,00000001,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateRear,H1,1,10000000,yes,,7
+PlateRear,H1,2,01000000,yes,,11
+PlateRear,H1,7,00000010,yes,,15
+PlateRear,H1,8,00000001,yes,,19
+PlateRear,A12,1,10000000,yes,,23
+PlateRear,A12,2,01000000,yes,,27
+PlateRear,A12,7,00000010,yes,,31
+PlateRear,A12,8,00000001,yes,,35
+PlateRear,H12,1,10000000,yes,,39
+PlateRear,H12,2,01000000,yes,,43
+PlateRear,H12,7,00000010,yes,,47
+PlateRear,H12,8,00000001,yes,,51
+PlateRear,column 1 (A-H),all 8,11111111,yes,,55
+PlateRear,column 12 (A-H),all 8,11111111,yes,,59
+PlateFront,A1,1,10000000,yes,,63
+PlateFront,A1,2,01000000,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateFront,A1,7,00000010,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateFront,A1,8,00000001,not addressable,"a channel visits position + channel - 1, so this channel cannot be put on this well by any sequence position",
+PlateFront,H1,1,10000000,yes,,67
+PlateFront,H1,2,01000000,yes,,71
+PlateFront,H1,7,00000010,yes,,75
+PlateFront,H1,8,00000001,yes,,79
+PlateFront,A12,1,10000000,yes,,83
+PlateFront,A12,2,01000000,yes,,87
+PlateFront,A12,7,00000010,yes,,91
+PlateFront,A12,8,00000001,yes,,95
+PlateFront,H12,1,10000000,yes,,99
+PlateFront,H12,2,01000000,yes,,103
+PlateFront,H12,7,00000010,yes,,107
+PlateFront,H12,8,00000001,yes,,111
+PlateFront,column 1 (A-H),all 8,11111111,yes,,115
+PlateFront,column 12 (A-H),all 8,11111111,yes,,119

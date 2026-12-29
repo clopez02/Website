@@ -1,0 +1,123 @@
+[
+  {
+    "LabwareId": "VStarWaste_16Pos_0001",
+    "Carrier": "UniversalWaste",
+    "CarrierTrack": "",
+    "CarrierSite": "10",
+    "Role": "tip waste (sequence Waste)",
+    "Labware": "ML_STAR\\CORE\\VStarWaste_16Pos.rck",
+    "X": "790.1",
+    "Y": "389.1",
+    "Z": "187.5"
+  },
+  {
+    "LabwareId": "Tips1000_1",
+    "Carrier": "TIP_CAR_1",
+    "CarrierTrack": 15,
+    "CarrierSite": 1,
+    "Role": "tips",
+    "Labware": "ML_STAR\\HT_L.rck",
+    "X": "353.7",
+    "Y": "457",
+    "Z": "214.95"
+  },
+  {
+    "LabwareId": "Tips1000_2",
+    "Carrier": "TIP_CAR_1",
+    "CarrierTrack": 15,
+    "CarrierSite": 2,
+    "Role": "tips",
+    "Labware": "ML_STAR\\HT_L.rck",
+    "X": "353.7",
+    "Y": "361",
+    "Z": "214.95"
+  },
+  {
+    "LabwareId": "Tips1000_3",
+    "Carrier": "TIP_CAR_1",
+    "CarrierTrack": 15,
+    "CarrierSite": 3,
+    "Role": "tips",
+    "Labware": "ML_STAR\\HT_L.rck",
+    "X": "353.7",
+    "Y": "265",
+    "Z": "214.95"
+  },
+  {
+    "LabwareId": "Tips1000_4",
+    "Carrier": "TIP_CAR_1",
+    "CarrierTrack": 15,
+    "CarrierSite": 4,
+    "Role": "tips",
+    "Labware": "ML_STAR\\HT_L.rck",
+    "X": "353.7",
+    "Y": "169",
+    "Z": "214.95"
+  },
+  {
+    "LabwareId": "Tips1000_5",
+    "Carrier": "TIP_CAR_1",
+    "CarrierTrack": 15,
+    "CarrierSite": 5,
+    "Role": "tips",
+    "Labware": "ML_STAR\\HT_L.rck",
+    "X": "353.7",
+    "Y": "73",
+    "Z": "214.95"
+  },
+  {
+    "LabwareId": "PlateRear",
+    "Carrier": "PLT_CAR_1",
+    "CarrierTrack": 22,
+    "CarrierSite": 1,
+    "Role": "plate/rear",
+    "Labware": "CORNING-COSTAR\\Cos_96_DW_1mL.rck",
+    "X": "509",
+    "Y": "455.5",
+    "Z": "211.75"
+  },
+  {
+    "LabwareId": "Trough",
+    "Carrier": "PLT_CAR_1",
+    "CarrierTrack": 22,
+    "CarrierSite": 3,
+    "Role": "reagent",
+    "Labware": "NUNC\\Nun_100ml_8C_Rgt_L.rck",
+    "X": "509",
+    "Y": "263.5",
+    "Z": "211.75"
+  },
+  {
+    "LabwareId": "PlateFront",
+    "Carrier": "PLT_CAR_1",
+    "CarrierTrack": 22,
+    "CarrierSite": 5,
+    "Role": "plate/front",
+    "Labware": "CORNING-COSTAR\\Cos_96_DW_1mL.rck",
+    "X": "509",
+    "Y": "71.5",
+    "Z": "211.75"
+  },
+  {
+    "LabwareId": "PlateRear2",
+    "Carrier": "PLT_CAR_2",
+    "CarrierTrack": 29,
+    "CarrierSite": 1,
+    "Role": "plate/rear",
+    "Labware": "CORNING-COSTAR\\Cos_96_DW_1mL.rck",
+    "X": "666.5",
+    "Y": "455.5",
+    "Z": "211.75"
+  },
+  {
+    "LabwareId": "PlateFront2",
+    "Carrier": "PLT_CAR_2",
+    "CarrierTrack": 29,
+    "CarrierSite": 5,
+    "Role": "plate/front",
+    "Labware": "CORNING-COSTAR\\Cos_96_DW_1mL.rck",
+    "X": "666.5",
+    "Y": "71.5",
+    "Z": "211.75"
+  }
+]

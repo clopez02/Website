@@ -7,6 +7,7 @@
   <meta name="description" content="Lab automation consulting and an AI assistant that turns workflow descriptions into liquid-handler methods.">
   <link rel="stylesheet" href="/css/styles.css">
   <script src="/js/runs.js" defer></script>
+  <script src="/js/evo.js" defer></script>
   <script src="/js/main.js" defer></script>
 </head>
 <body>
@@ -103,6 +104,25 @@
       <p>A spec becomes a real method on the PC that runs the instrument software. A small local helper is the only part allowed to touch it, and it accepts a short, fixed list of actions: write a method, run it in simulation, read a run back. On the public site there is no connection to any PC, so these screens replay runs that already happened.</p>
       <p id="run-mode" class="agent-status" aria-live="polite" hidden></p>
       <p id="run-status" class="agent-status" aria-live="polite" hidden></p>
+
+      <div id="evo-dilution" class="agent-panel" hidden>
+        <h3>Tecan EVO: dilute samples by a factor</h3>
+        <p>The script keeps these as its start-up menu, so the operator can change them for each run. Open EVOsim and close EVOware first.</p>
+        <form id="evo-form" class="agent-form">
+          <div id="evo-fields" class="agent-form"></div>
+          <button class="button" type="submit" id="evo-run">Create script and simulate on this PC</button>
+        </form>
+        <p id="evo-status" class="agent-status" aria-live="polite" hidden></p>
+        <div id="evo-result" hidden>
+          <h4>Simulation</h4>
+          <p id="evo-outcome" class="agent-status"></p>
+          <p id="evo-files"></p>
+          <h4>EVOware's reports</h4>
+          <div id="evo-reports"></div>
+          <h4>What the script does</h4>
+          <pre id="evo-print" class="trace"></pre>
+        </div>
+      </div>
 
       <h3>Recorded runs</h3>
       <div id="replay-list" class="cards"></div>

@@ -1,0 +1,101 @@
+#include "DNA_Formulation_Workcell.res"
+global device ML_STAR ("DNA_Formulation_Workcell.lay", "ML_STAR", hslTrue);
+/* {{ 2 "LibraryInsertLine" "" */ // }} ""
+variable intCycle;
+/* {{ 2 "VariableInsertLine" "" */ // }} ""
+// {{ 2 "TemplateIncludeBlock" ""
+ namespace _Method { #include "HSLMETEDLib.hs_" } 
+ namespace _Method { #include "HSLMECCLib.hs_" } 
+ namespace _Method { #include "HSLPTLLib.hsl" } 
+ namespace _Method { #include "templates\\HSLPipetteWizard.hsl" } 
+ namespace _Method { #include "HSLSchedCCLib.hs_" } 
+// }} ""
+// {{{ 2 "LocalSubmethodInclude" ""
+ namespace _Method {  #include __filename__ ".sub"  } 
+// }} ""
+/* {{ 2 "ProcessInsertLine" "" */ // }} ""
+// {{{ 5 "main" "Begin"
+namespace _Method { method main(  ) void {
+// }} ""
+// {{ 5 "main" "InitLocals"
+// }} ""
+// {{ 2 "AutoInitBlock" ""
+PTL::SetWashingStateDefault("RinseTime1", 5);
+PTL::SetWashingStateDefault("SoakTime1", 5);
+PTL::SetWashingStateDefault("FlowRate1", 11);
+PTL::SetWashingStateDefault("RinseTime2", 0);
+PTL::SetWashingStateDefault("SoakTime2", 0);
+PTL::SetWashingStateDefault("FlowRate2", 11);
+PTL::SetWashingStateDefault("DrainingTime", 10);
+PTL::SetWashingStateDefault("StartWashLiquid", 0);
+PTL::SetLoadingStateDefault("RecoveryOptionContinue", hslTrue);
+PTL::SetLoadingStateDefault("RecoveryOptionExclude", hslTrue);
+PTL::SetLoadingStateDefault("RecoveryOptionDefault", 0);
+PTL::SetLoadingStateDefault("KitLotCheckEnabled", hslFalse);
+::RegisterAbortHandler( "OnAbort");
+// }} ""
+// {{ 1 1 0 "748bd089_1c85_45b1_bef4c720cc637d03" "ML_STAR:{1C0C0CB0-7C87-11D3-AD83-0004ACB1DCB2}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._1C0C0CB0_7C87_11D3_AD83_0004ACB1DCB2("748bd089_1c85_45b1_bef4c720cc637d03"); // Initialize
+}
+// }} ""
+// {{ 2 1 0 "331b29f9_d319_4266_89ec86aee3fc900a" "ML_STAR:{BAE15959-BFAF-451b-AEBC-25AE7E04EB82}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._BAE15959_BFAF_451b_AEBC_25AE7E04EB82("331b29f9_d319_4266_89ec86aee3fc900a"); // Head384TipPickUp
+}
+// }} ""
+// {{ 3 1 0 "62392c15_b373_4200_81d4240f7e979b13" "ML_STAR:{8A76E9A2-8053-4a32-B36F-AD9556B09C99}"
+{
+	ML_STAR._8A76E9A2_8053_4a32_B36F_AD9556B09C99("62392c15_b373_4200_81d4240f7e979b13"); // EasyiSWAPTransport
+}
+// }} ""
+// {{ 10 1 0 "11111111_1111_4111_a111111111111111" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+intCycle = 0;
+// }} ""
+// {{ 11 1 0 "22222222_2222_4222_a222222222222222" "{B31F3532-5D80-11d4-A5EB-0050DA737D89}"
+{
+for(intCycle = 0; intCycle < 2;)
+{
+intCycle = intCycle + 1;
+// }} ""
+// {{ 13 1 0 "33333333_3333_4333_a333333333333333" "{B31F353A-5D80-11d4-A5EB-0050DA737D89}"
+ML_STAR.MP01.SetCurrentPosition(1);
+// }} ""
+// {{ 14 1 0 "44444444_4444_4444_a444444444444444" "{B31F353A-5D80-11d4-A5EB-0050DA737D89}"
+ML_STAR.UV_OD_01.SetCurrentPosition(1);
+// }} ""
+// {{ 4 1 0 "5f1eab6d_20b8_47c9_99c47bfc231f6061" "ML_STAR:{149227F1-42F6-45d3-A8D9-5B97230BA8FF}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._149227F1_42F6_45d3_A8D9_5B97230BA8FF("5f1eab6d_20b8_47c9_99c47bfc231f6061"); // Head384Aspirate
+}
+// }} ""
+// {{ 5 1 0 "553d1817_831b_4b90_95b149ec005a08a2" "ML_STAR:{A755BA24-6FEB-4031-A672-BF3D7FC150C5}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._A755BA24_6FEB_4031_A672_BF3D7FC150C5("553d1817_831b_4b90_95b149ec005a08a2"); // Head384Dispense
+}
+// }} ""
+// {{ 12 1 0 "22222222_2222_4222_a222222222222222" "{B31F3532-5D80-11d4-A5EB-0050DA737D89}"
+}
+}
+// }} ""
+// {{ 6 1 0 "883e66e2_51fd_421f_b2c24bb94d6308e9" "ML_STAR:{F80572BC-ED64-4dc5-8D51-2BB7EA308DCD}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._F80572BC_ED64_4dc5_8D51_2BB7EA308DCD("883e66e2_51fd_421f_b2c24bb94d6308e9"); // Head384TipEject
+}
+// }} ""
+// {{ 7 1 0 "acd88521_8f64_4a14_9751e83f064075bc" "ML_STAR:{8A76E9A2-8053-4a32-B36F-AD9556B09C99}"
+{
+	ML_STAR._8A76E9A2_8053_4a32_B36F_AD9556B09C99("acd88521_8f64_4a14_9751e83f064075bc"); // EasyiSWAPTransport
+}
+// }} ""
+// {{ 2 "AutoExitBlock" ""
+// }} ""
+// {{{ 5 "main" "End"
+} }
+// }} ""
+// $$author=cyrus$$valid=1$$time=2026-12-28 18:35$$checksum=1e8db893$$length=084$$

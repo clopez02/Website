@@ -1,0 +1,720 @@
+"""Tests for the EVO helper.
+
+    python -m unittest discover -s local/tests
+
+Most use a small made-up worktable and need no EVOware. The Live tests read this
+PC's EVOware, and save one script through its API and delete it again. Nothing
+is ever run.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+import unittest
+from dataclasses import replace
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from evo_helper import actions, bridge, mca                                    # noqa: E402
+from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
+from evo_helper.checks import run_checks                                      # noqa: E402
+from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
+from evo_helper.concentrations import volumes as from_concentrations    # noqa: E402
+from evo_helper.dilution import math_steps, settings, volumes   # noqa: E402
+from evo_helper.runlog import _finished, compare, read_run    # noqa: E402
+from evo_helper.config import Config                                          # noqa: E402
+from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
+from evo_helper.method import EVEN_VBS, Question, build, one_script, parent, replay, set_var, stand_ins    # noqa: E402
+from evo_helper.recommend import FACTS, recommend                             # noqa: E402
+from evo_helper.script import loader_steps, read_selection, read_steps_back, selection, write_steps    # noqa: E402
+from evo_helper.server import HelperHandler                                   # noqa: E402
+from evo_helper.worklist import read_gwl, write_gwl                           # noqa: E402
+from evo_helper.worktable import (EvoError, LabwareType, checksum, checksum_ok, read_labware, read_tip_loads,  # noqa: E402
+                                  read_steps, read_worktable, well_index)
+from run_evo import load                                                      # noqa: E402
+
+PLATE = LabwareType("Plate", 12, 8, False, None)
+
+
+def labware(name, wells, access=1, flags=256, capacity=-1):
+    return f"15;{name};0;{wells};0/0/0/0/0;0/0/0/0;33;{access};1;0/10/10;100;{flags};{capacity};0;"
+
+
+def fake_database(root: Path) -> Config:
+    (root / "scripts").mkdir(parents=True)
+    rows = ["999;1;", labware("Plate", "12/8/8"), labware("Trough", "1/1/1", access=8),
+            labware("Tips 200", "12/8/8", flags=8388608, capacity="9;210"),
+            labware("DiTi Waste", "1/1/1", access=8, flags=128)]
+    (root / "Carrier.cfg").write_bytes("\r\n".join(rows).encode("latin-1"))
+    (root / "DefaultLCs.XML").write_text(
+        '<LiquidClass name="Water"><SubClass tipType="DiTi" all="False" min="3" max="200.01" />', encoding="utf-8")
+    body = "\r\n".join([
+        "x", "--{ CFG }--", "999;1;32;", "14;-1;5;5;5;",
+        "998;0;", "998;2;Tips 200;Tips 200;", "998;T1;T2;",
+        "998;3;Plate;;Plate;", "998;Source;;Dest;", "998;2;Trough;DiTi Waste;", "998;Buffer;Waste;",
+        "--{ RPG }--", ""]).encode("latin-1")
+    (root / "scripts" / "deck.esc").write_bytes(checksum(body).encode() + b"\r\n" + body)
+    return Config(install=root / "none", database=root, work_dir=root / "work", worklist_out=root / "work" / "out")
+
+
+def spec(transfers, **over):
+    return {"name": "t", "worktable": "deck.esc", "liquid_class": "Water", "waste": "Waste",
+            "tips": {"type": "Tips 200", "channels": 8}, "transfers": transfers, **over}
+
+
+def stamp(columns=12, volume=50.0, source="Source"):
+    return [{"source": source, "dest": "Dest", "dest_well": f"{r}{c}", "volume_ul": volume,
+             **({} if source == "Buffer" else {"source_well": f"{r}{c}"})}
+            for c in range(1, columns + 1) for r in "ABCDEFGH"]
+
+
+class Offline(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.config = fake_database(Path(tmp.name) / "db")
+        self.helper = Helper(self.config)
+
+    def plan(self, *a, **k):
+        return make_plan(spec(*a, **k), self.config)
+
+
+class Formats(Offline):
+    def test_well_selection_matches_the_examples_in_the_help(self):
+        for well, text in (("A1", "0C0810000000000000"), ("E1", "0C08@0000000000000"),
+                           ("G1", "0C08p0000000000000"), ("H1", "0C0801000000000000")):
+            self.assertEqual(selection(PLATE, [well_index(well, PLATE)]), text)
+        self.assertEqual(selection(PLATE, [1, 5]), "0C08A0000000000000")
+
+    def test_every_well_selection_reads_back(self):
+        for wells in ([1], [96], list(range(1, 97)), list(range(41, 49))):
+            self.assertEqual(read_selection(selection(PLATE, wells), PLATE), wells)
+
+    def test_worktable_skips_empty_sites_and_counts_from_zero(self):
+        found = {p.label: (p.type, p.grid, p.site) for p in read_worktable(self.config.scripts / "deck.esc")}
+        self.assertEqual(found["Dest"], ("Plate", 2, 2))
+        self.assertEqual(found["Waste"], ("DiTi Waste", 3, 1))
+        self.assertEqual(len(found), 6)
+
+    def test_checksum_notices_a_changed_byte(self):
+        data = (self.config.scripts / "deck.esc").read_bytes()
+        self.assertTrue(checksum_ok(data))
+        self.assertFalse(checksum_ok(data.replace(b"Source", b"Sourse")))
+
+    def test_worklist_records(self):
+        lines = write_gwl(self.plan(stamp(2)[:9])).split("\r\n")
+        self.assertEqual(lines[:3], ["A;Source;;Plate;1;;50;Water;;1", "D;Dest;;Plate;1;;50;Water;;1", "W;"])
+        self.assertEqual(lines[24], "A;Source;;Plate;9;;50;Water;;1")        # ninth transfer: A2, tip 1 again
+
+
+class Scripts(Offline):
+    def test_a_plate_is_one_loop(self):
+        plan = self.plan(stamp())
+        steps = write_steps(plan)
+        self.assertEqual([s.split("(")[0] for s in steps],
+                         ["Comment", "Comment", "BeginLoop", "GetDITI2", "Aspirate", "Dispense", "DropDITI", "EndLoop"])
+        self.assertIn('BeginLoop("12","columns1");', steps)
+        got, tips = read_steps_back(steps, plan)
+        self.assertEqual(sorted(got, key=str), sorted(plan.transfers, key=str))
+        self.assertEqual(tips, 96)
+
+    def test_a_trough_source_stays_put_in_the_loop(self):
+        plan = self.plan(stamp(source="Buffer"))
+        steps = write_steps(plan)
+        self.assertTrue(steps[4].endswith(",0,0);"))                          # aspirate: no loop option
+        self.assertTrue(steps[5].endswith(',1,"columns1",0,1,0);'))
+        self.assertEqual(read_steps_back(steps, plan)[0], plan.transfers)
+
+    def test_uneven_wells_are_split_into_passes(self):
+        rows = [r for r in stamp(1) if r["dest_well"] != "D1"]
+        plan = self.plan(rows)
+        steps = write_steps(plan)
+        self.assertEqual(sum(s.startswith("Aspirate") for s in steps), 2)
+        self.assertEqual(read_steps_back(steps, plan)[0], plan.transfers)
+
+    def test_fewer_channels(self):
+        plan = self.plan(stamp(3), tips={"type": "Tips 200", "channels": 4})
+        got, _ = read_steps_back(write_steps(plan), plan)
+        self.assertEqual(sorted(got, key=str), sorted(plan.transfers, key=str))
+
+    def test_one_wrong_volume_fails_the_checks(self):
+        plan = self.plan(stamp())
+        steps = [s.replace('"50"', '"49"', 1) if s.startswith("Dispense") else s for s in write_steps(plan)]
+        got, tips = read_steps_back(steps, plan)
+        self.assertEqual(run_checks(plan, got, tips)["problems"], 1)
+        text = write_gwl(plan).replace("D;Dest;;Plate;1;;50", "D;Dest;;Plate;1;;49", 1)
+        self.assertEqual(run_checks(plan, read_gwl(text, plan), 96)["problems"], 1)
+
+    def test_impossible_steps_are_refused(self):
+        plan = self.plan(stamp(1))
+        steps = write_steps(plan)
+        for broken in ([s for s in steps if not s.startswith("DropDITI")],
+                       [s for s in steps if not s.startswith("GetDITI2")],
+                       [s.replace('"50"', '"51"') if s.startswith("Dispense") else s for s in steps]):
+            with self.assertRaises(EvoError):
+                read_steps_back(broken, plan)
+
+
+class Requests(Offline):
+    def test_missing_answers_become_questions(self):
+        asked = self.helper.check_spec({"worktable": "deck.esc"})
+        self.assertEqual([q["field"] for q in asked["missing"]],
+                         ["tips.type", "tips.channels", "liquid_class", "waste", "transfers"])
+        self.assertEqual(asked["missing"][0]["suggestions"], ["Tips 200"])
+        self.assertEqual(asked["missing"][3]["suggestions"], ["Waste"])
+
+    def test_bad_requests_are_refused(self):
+        row = stamp(1)[0]
+        for over in ({"worktable": "..\\..\\x.esc"}, {"liquid_class": "Wine"}, {"waste": "Dest"},
+                     {"tips": {"type": "Plate", "channels": 8}}, {"tips": {"type": "Tips 200", "channels": 9}},
+                     {"transfers": [{**row, "source": "Nowhere"}]}, {"transfers": [{**row, "dest_well": "I1"}]},
+                     {"transfers": [{**row, "volume_ul": -1}]}, {"transfers": [{**row, "source_well": ""}]}):
+            with self.subTest(over), self.assertRaises(EvoError):
+                make_plan({**spec([row]), **over}, self.config)
+
+    def test_volumes_past_the_tip_and_liquid_class_are_problems(self):
+        done = self.helper.create_worklist(spec([{**stamp(1)[0], "volume_ul": 250}]))
+        bad = {c["name"] for c in done["checks"] if c["status"] == "problem"}
+        self.assertEqual(bad, {"tip_capacity", "liquid_class"})
+
+    def test_a_script_with_problems_is_never_saved(self):
+        with self.assertRaises(ActionError):
+            self.helper.create_script(spec([{**stamp(1)[0], "volume_ul": 250}]))
+        self.assertFalse((self.config.scripts / "EvoAgent").exists())
+
+    def test_a_worktable_running_out_of_tips_is_a_problem(self):
+        done = self.helper.create_worklist(spec(stamp() * 3))
+        self.assertIn("tips_on_deck", {c["name"] for c in done["checks"] if c["status"] == "problem"})
+
+    def test_outputs_survive_a_restart(self):
+        done = self.helper.create_worklist(spec(stamp(1)))
+        self.assertEqual(Helper(self.config).get_output(done["id"])["path"], done["path"])
+        self.assertFalse(done["simulated"])
+
+    def test_recommendation(self):
+        def pick(*yes):
+            r = recommend({k: k in yes for k in FACTS})
+            return r["output"], r["together_with"]
+        self.assertEqual(pick(), ("native", None))
+        self.assertEqual(pick("volumes_change_each_run"), ("worklist", None))
+        self.assertEqual(pick("volumes_change_each_run", "people_edit_it"), ("native", "worklist"))
+        self.assertEqual(pick("started_by_software"), ("api", None))
+        self.assertEqual(pick("started_by_software", "people_edit_it"), ("native", "api"))
+        self.assertEqual(len(recommend({})["questions"]), 3)
+
+
+class WorklistLoader(Offline):
+    def test_two_steps_and_plain_paths_only(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        steps = loader_steps(plan, Path("C:/lists/a.gwl"))
+        self.assertEqual([s.split("(")[0] for s in steps], ["Comment", "Worklist", "Worklist"])
+        self.assertIn("a.gwl,255,\"Water\",0,0);GetDITI2(255,\"Tips 200\"", steps[1])
+        self.assertTrue(steps[2].startswith('Worklist(1,,0,"",0,0);GetDITI2('))
+        with self.assertRaisesRegex(EvoError, "plainer"):
+            loader_steps(plan, Path("C:/lists/a,b.gwl"))
+
+    def test_api_run_counts_as_finished_only_when_idle_after(self):
+        end, idle, error = "[DEBUG] CScript::Execute finished @ Line", 'Pipe 2 Answer  "0;IDLE"', 'Pipe 2 Answer  "0;ERROR"'
+        self.assertTrue(_finished([idle, end, idle]))
+        for bad in ([idle], [idle, end], [error, end], [error, end, idle]):
+            self.assertFalse(_finished(bad), bad)
+
+    def test_log_checks_order_and_mixing(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        a, b = Transfer("Buffer", 0, "Source", 1, 10), Transfer("Source", 1, "Dest", 1, 10)
+        plan = replace(plan, transfers=[a, b])
+        run = {"transfers": [a, b], "tips": [1, 2], "wrong_tips": 0, "mixes": [("Dest", 1, 5.0, 3)]}
+        self.assertEqual(compare(plan, run, mixes=[("Dest", 1, 5.0, 3)]), [])
+        self.assertIn("mix differs", compare(plan, run)[0])
+        self.assertIn("order", compare(plan, {**run, "transfers": [b, a], "mixes": []})[0])
+
+
+class Methods(Offline):
+    DILUTE = {"do": "dilute", "plate": "Source", "diluent": "Buffer", "columns": 4, "transfer_ul": 50, "diluent_ul": 100}
+    STAMP = {"do": "stamp", "source": "Source", "dests": ["Dest"], "volume_ul": 40, "samples": 11}
+
+    def ready(self, *parts, **answers):
+        plan = make_plan(spec(stamp(1)), self.config)
+        folder = Path("C:/EvoAgent")
+        made = build({"parts": list(parts)}, plan, folder)
+        files = [folder / f"{n}.esc" for n in range(len(made))]
+        steps = one_script(made) if len(made) == 1 else parent(made, files)
+        flat, stopped = replay(steps, plan, stand_ins(folder, made, plan),
+                               {str(f): p.steps for f, p in zip(files, made)}, answers)
+        return plan, made, (*read_steps_back(flat, plan), stopped)
+
+    def key(self, transfers):
+        return sorted((t.source, t.source_pos, t.dest, t.dest_pos, t.volume_ul) for t in transfers)
+
+    def test_each_part_moves_what_it_says(self):
+        csv = Path(self.config.database) / "v.csv"
+        csv.write_text("well,volume_ul\nA1,50\nB1,0\nC1,20.5\n")
+        for part in (self.DILUTE, self.STAMP, {"do": "normalize", "csv": str(csv), "source": "Buffer", "dest": "Dest"}):
+            _, made, (got, tips, stopped) = self.ready(part)
+            self.assertEqual(self.key(got), self.key(t for t in made[0].transfers if t.volume_ul), part["do"])
+            self.assertEqual((tips, stopped), (made[0].tips, False))
+
+    def test_parent_runs_the_parts_in_order(self):
+        _, made, (got, _, stopped) = self.ready(self.DILUTE, {**self.STAMP, "columns_from_dilution": True})
+        self.assertFalse(stopped)
+        self.assertEqual(len(got), 24 + 24 + 32)
+        self.assertEqual({t.dest for t in got[:48]}, {"Source"})
+        self.assertEqual({t.dest for t in got[48:]}, {"Dest"})
+
+    def test_answers_change_the_run_and_bad_ones_stop_it(self):
+        _, _, (got, _, _) = self.ready(self.STAMP, nSamples=3, volUl=20)
+        self.assertEqual([(t.dest_pos, t.volume_ul) for t in got], [(1, 20), (2, 20), (3, 20)])
+        self.assertEqual(self.ready(self.STAMP, nSamples=97)[2], ([], 0, True))
+
+    def test_unattended_asks_nothing(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        for unattended, asked in ((False, 3), (True, 0)):
+            made = build({"parts": [self.STAMP], "unattended": unattended}, plan, Path("C:/x"))
+            steps = one_script(made)
+            self.assertEqual(sum(',1,"' in s for s in steps if s.startswith("Variable(")), asked)
+        self.assertIn('Variable(nSamples,"11",0', "".join(steps))
+        with self.assertRaisesRegex(EvoError, "outside"):
+            build({"parts": [{**self.STAMP, "samples": 97}], "unattended": True}, plan, Path("C:/x"))
+
+    def test_refused_file_stops_the_parent(self):
+        csv = Path(self.config.database) / "v.csv"
+        csv.write_text("well,volume_ul\nA1,50\n")
+        plan = make_plan(spec(stamp(1)), self.config)
+        folder = Path("C:/EvoAgent")
+        made = build({"parts": [{"do": "normalize", "csv": str(csv), "source": "Buffer", "dest": "Source"}, self.STAMP]}, plan, folder)
+        csv.write_text("well,volume_ul\nA1,5000\n")
+        files = [folder / "a.esc", folder / "b.esc"]
+        got = replay(parent(made, files), plan, stand_ins(folder, made, plan), {str(f): p.steps for f, p in zip(files, made)})
+        self.assertEqual(got, ([], True))
+
+    def test_gaps_are_named(self):
+        for part, words in (({"do": "mix"}, "dilute_samples or stamp"), ({"do": "dilute", "plate": "Source"}, "diluent"),
+                            ({**self.DILUTE, "transfer_ul": 900}, "outside"), ({**self.STAMP, "dests": ["Nope"]}, "Nope")):
+            with self.assertRaisesRegex(EvoError, words):
+                self.ready(part)
+
+    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+    def test_even_volumes_script_agrees_with_the_stand_in(self):
+        even = stand_ins(Path("x"), [], None)[str(Path("x") / EVEN_VBS.name)]
+        for total, column in ((1, 0), (96, 0), (20, 3), (8, 1), (9, 2)):
+            values = {"nSamples": total, "column": column, "volUl": 12.5, "nCols": 1, "csvOk": 0}
+            want = dict(values)
+            even(want)
+            self.assertEqual(run_even(values), want)
+
+
+def run_even(values):
+    """even_volumes.vbs with a stand-in for EVOware's own object."""
+    import subprocess
+    shim = "\n".join(["Class E", "Private d", "Sub Class_Initialize: Set d = CreateObject(\"Scripting.Dictionary\"): End Sub",
+                      "Function GetDoubleVariable(n): GetDoubleVariable = d(n): End Function",
+                      "Sub SetDoubleVariable(n, v): d(n) = v: End Sub",
+                      "Sub Show: Dim k: For Each k In d.Keys: WScript.Echo k & \"=\" & d(k): Next: End Sub", "End Class",
+                      "Dim Evoware: Set Evoware = New E",
+                      *(f'Evoware.SetDoubleVariable "{k}", {v}' for k, v in values.items())])
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "t.vbs"
+        path.write_text(EVEN_VBS.read_text().replace("Option Explicit", shim) + "\nEvoware.Show\n")
+        done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
+    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+
+
+class Tubes(Offline):
+    def moves(self, csv_text=None, **extra):
+        from evo_helper.tubes import transfers
+        plan = make_plan(spec(stamp(1)), self.config)
+        plan.types["Rack"] = LabwareType("Rack", 1, 16, False, None)
+        plan.placed.update({x: replace(plan.placed["Source"], label=x, type="Rack") for x in ("R1", "R2")})
+        request = {"racks": ["R1", "R2"], "dest": "Dest", **extra}
+        if csv_text is not None:
+            request["tubes_csv"] = str(self.config.database / "tubes.csv")
+            Path(request["tubes_csv"]).write_text(csv_text)
+        return [(t["source"], t["source_well"], t["dest_well"], float(t["volume_ul"])) for t in transfers(request, plan)]
+
+    def test_one_to_one_without_a_file(self):
+        got = self.moves(samples=17, volume_ul=50)
+        self.assertEqual((got[0], got[1], got[16]), (("R1", 1, 1, 50), ("R1", 2, 2, 50), ("R2", 1, 17, 50)))
+        for bad in ({"samples": 33, "volume_ul": 50}, {"samples": 0, "volume_ul": 50}, {"samples": 5}):
+            with self.assertRaises(EvoError, msg=bad):
+                self.moves(**bad)
+
+    def test_file(self):
+        head = "tube,well,volume_ul\n"
+        self.assertEqual(self.moves(head + "17,H12,20\n1,A1,5.5\n"), [("R2", 1, 96, 20), ("R1", 1, 1, 5.5)])
+        for bad in ("", head, "well,tube\n", head + "33,A1,5\n", head + "0,A1,5\n", head + "1,A13,5\n", head + "1,A1,0\n",
+                    head + "1,A1\n", head + "1,A1,nan\n", head + "1,A1,5\n2,A1,5\n"):
+            with self.assertRaises(EvoError, msg=bad):
+                self.moves(bad)
+
+
+class Reports(Offline):
+    HEAD = ('"Position","TubeID","ScanError","SRCRack","SRCPos","SRCTubeID","Volume","Error","SRCRackID","GridPos",'
+            '"SiteOnGrid","TipNumber","DetectVol","Time"\n,"Version 2","1","Plate",12,8,14.00,0,"Dest",1,1,"x",,"12/28/2026"\n')
+
+    def test_reports_are_held_against_the_plan(self):
+        from evo_helper.report import compare_exports, export_step, read_export
+        plan = replace(make_plan(spec(stamp(1)), self.config), transfers=[Transfer("Source", 1, "Dest", 3, 50)])
+        path = self.config.database / "Dest.CSV"
+        path.write_text(self.HEAD + '3,"",0,"Plate",1,"",50.00,0,"Source",1,1,1,66,"16:45:53"\n')
+        self.assertEqual(compare_exports(plan, [read_export(path)]), [])
+        self.assertEqual(len(compare_exports(plan, [])), 1)
+        self.assertRegex(export_step(write_steps(plan), plan), r"^Export\(0,32,1,0,2,\d+,\d+,\d+,\d+,1\);$")
+        path.write_text("nothing")
+        with self.assertRaises(EvoError):
+            read_export(path)
+
+
+def run_volume_script(script, script_values):
+    import subprocess
+    lines = [f'  d("{k}") = {v}' for k, v in script_values.items()]
+    shim = "\n".join(["Option Explicit", "Class Host", "Public d", "Sub Class_Initialize", '  Set d = CreateObject("Scripting.Dictionary")',
+                      *lines, "End Sub", "Function GetDoubleVariable(n)", "  GetDoubleVariable = CDbl(d(n))", "End Function",
+                      "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Sub Show", "  Dim k", "  For Each k In d.Keys",
+                      '    WScript.Echo k & "=" & d(k)', "  Next", "End Sub", "End Class", "Dim Evoware", "Set Evoware = New Host"])
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "t.vbs"
+        path.write_text(script.read_text().replace("Option Explicit", shim, 1) + "\nEvoware.Show\n")
+        done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
+    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+
+
+@unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+class FactorVolumes(unittest.TestCase):
+    def test_vbscript_agrees_with_the_stand_in(self):
+        from evo_helper.factor import FACTOR_VBS, stand_in
+        base = dict(nSteps=1, volSampleR=2, smallTipMax=50, smallTips=96, bigTips=288, plateCount=2, samplesP1=20, samplesP2=0,
+                    column=-1, nSamples=20, volSampleNow=78.437, volBufferNow=99, volMix=50)
+        for change in ({}, {"nSteps": 2}, {"nSteps": 2, "volSampleR": 78.4}, {"column": 0}, {"column": 1}, {"column": 3}):
+            values = {**base, **change}
+            got = run_volume_script(FACTOR_VBS, values)
+            stand_in(values)
+            self.assertEqual(got, {k: float(v) for k, v in values.items()}, change)
+        for change in ({"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97}, {"nSteps": 2, "samplesP1": 96}, {"bigTips": 10, "nSteps": 2}):
+            values = {**base, **change}
+            self.assertEqual(run_volume_script(FACTOR_VBS, values), {}, change)      # the script raised
+            stand_in(values)
+            self.assertEqual(values["csvOk"], 0, change)
+
+
+class DilutionMath(unittest.TestCase):
+    def test_cyrus_example(self):
+        v = volumes(200, 200)
+        self.assertEqual([v[k] for k in ("nSteps", "volSampleInt", "volBufferInt", "volSampleR", "volBufferR")], [2, 5, 195, 40, 160])
+        self.assertEqual([volumes(100, 200)[k] for k in ("nSteps", "volSampleR", "volBufferR")], [1, 2, 198])
+
+    def test_steps_multiply_to_the_factor(self):
+        for total in (200, 100):
+            for factor in (10, 50, 51, 100, 101, 200, 777, 1600):
+                v = volumes(factor, total)
+                made = total / v["volSampleR"] * (total / v["volSampleInt"] if v["nSteps"] == 2 else 1)
+                self.assertAlmostEqual(made, factor)
+                self.assertAlmostEqual(v["volSampleR"] + v["volBufferR"], total)
+
+    def test_impossible_settings_are_refused(self):
+        for factor, total, base in ((1, 200, 40), (4001, 200, 40), (101, 200, 101), (1600, 200, 150), (1.005, 200, 40)):
+            with self.assertRaises(EvoError):
+                volumes(factor, total, base)
+
+    def script(self, **change):
+        """The Set Variable steps, worked out line by line, with settings changed as a scientist would."""
+        values = {}
+        steps = settings(Question("dilutionFactor", 100, "Dilution factor", 10, 1600), [], 96, 200, 40, 2, 200) + math_steps()
+        steps = [set_var(m[1], change[m[1]]) if (m := re.match(r"Variable\((\w+),", s)) and m[1] in change else s for s in steps]
+        stopped = replay([*steps, 'Execute_VBscript("look",0);'], None, {"look": values.update}, {})[1]
+        return values, stopped
+
+    def test_the_script_does_the_same_math(self):
+        for change in ({}, {"dilutionFactor": 200}, {"dilutionFactor": 1600}, {"baseDF": 20, "dilutionFactor": 400}, {"volTotal96": 150, "dilutionFactor": 75}):
+            values, stopped = self.script(**change)
+            want = volumes(change.get("dilutionFactor", 100), change.get("volTotal96", 200), change.get("baseDF", 40))
+            self.assertFalse(stopped)
+            for key, value in want.items():
+                self.assertAlmostEqual(values[key], value, msg=f"{key} {change}")
+        for change in ({"dilutionFactor": 5000}, {"baseDF": 101, "dilutionFactor": 101}, {"baseDF": 150, "dilutionFactor": 1600}):
+            self.assertTrue(self.script(**change)[1], change)
+
+
+MCA_KINDS = {"96 Well Microplate": LabwareType("96 Well Microplate", 12, 8, False, None), "384 Well Plate": LabwareType("384 Well Plate", 24, 16, False, None),
+             "Trough 250ml MCA96": LabwareType("Trough 250ml MCA96", 1, 96, True, None)}
+
+
+class Mca96(unittest.TestCase):
+    folder = Path("C:/scripts")
+
+    def moved(self, change=lambda steps: steps, **spec):
+        spec = {"roma": True, **spec}
+        steps, tips = change(mca.dilution_steps(spec, MCA_KINDS, self.folder)), mca.tips_for(spec)
+        return mca.wanted(spec), mca.follow(mca.play(steps, self.folder, tips), MCA_KINDS, tips)
+
+    def test_nested_tips_need_a_confirmed_roma(self):
+        self.assertEqual(mca.tips_for({"roma": True}).kind, "nested")
+        self.assertEqual(mca.tips_for({"roma": False}).kind, "boxed")
+        for bad in ({}, {"roma": None}, {"roma": "maybe"}, {"tip_supply": "nested"}, {"roma": False, "tip_supply": "nested"}):
+            with self.assertRaises(EvoError):
+                mca.tips_for(bad)
+        self.assertEqual([q["field"] for q in mca.missing({"format": 384})], ["roma"])
+        for spec in ({"roma": True}, {"roma": False}):
+            tips = mca.tips_for(spec)
+            wafers = [x for x in mca.tips_off_steps(tips) if x.startswith("Transfer_Rack")]
+            self.assertEqual(len(wafers), spec["roma"])
+
+    def test_quadrants_cover_a_384_plate_once(self):
+        self.assertEqual([mca.quadrant(n)[0] for n in (1, 2, 3, 4)], [1, 2, 17, 18])         # A1, B1, A2, B2
+        self.assertEqual(sorted(w for n in (1, 2, 3, 4) for w in mca.quadrant(n)), list(range(1, 385)))
+
+    def test_steps_do_what_was_asked(self):
+        for form, factor, plates, layer in ((384, 10, 1, 1), (384, 100, 4, 1), (384, 1600, 4, 2), (96, 100, 2, 8), (96, 101, 3, 4)):
+            for roma in (True, False):
+                want, got = self.moved(format=form, factor=factor, plates=plates, first_tips=layer, roma=roma)
+                self.assertEqual(mca.differences(want, got), [], (form, factor, roma))
+                for t in want["transfers"]:
+                    self.assertTrue(2 <= t.volume_ul <= 200)
+
+    def test_every_well_ends_at_its_total(self):
+        for form, total in ((96, 200), (384, 100)):
+            want, _ = self.moved(format=form, factor=100, plates=4)
+            wells = {}
+            for t in want["transfers"]:
+                wells[t.dest, t.dest_pos] = wells.get((t.dest, t.dest_pos), 0) + t.volume_ul
+            self.assertEqual({round(v, 2) for v in wells.values()}, {total})
+
+    def test_print_names_plates_and_wells(self):
+        words = "\n".join(mca.contents(mca.dilution_steps({"format": 384, "plates": 4, "roma": True}, MCA_KINDS, self.folder), MCA_KINDS))
+        for expected in ("Aspirate volBufferR uL from Buffer\n", "to Read Plate 384, head's A1 on B2", "Mix volMix uL in Read Plate 384, head's A1 on A2, 3 times"):
+            self.assertIn(expected, words)
+        self.assertNotIn("MCAAspirate", words)
+
+    def test_layers_run_down_stack_a_and_then_b(self):
+        self.assertEqual(self.moved(format=384, factor=100, plates=4)[1]["tips"],
+                         [(mca.NEST, n) for n in (0, 3, 6, 9, 12, 15, 18, 21, 1)])
+        self.assertEqual([g for g, _ in self.moved(format=384, factor=100, plates=4, roma=False)[1]["tips"]], [9] * 2 + [52] * 4 + [58] * 3)
+
+    def test_mistakes_are_caught(self):
+        want, got = self.moved(lambda s: [x.replace(",volBufferR,", ",volBufferInt,") for x in s], format=96, factor=10)
+        self.assertTrue(mca.differences(want, got))
+        with self.assertRaises(EvoError):         # more picked up than dispensed
+            self.moved(lambda s: [x.replace("volSampleR,22", "volBufferR,22") for x in s], format=96, factor=10)
+        with self.assertRaises(EvoError):         # tips never dropped
+            self.moved(lambda s: [x for x in s if "tips-off" not in x], format=96, factor=10)
+        for bad in ({"factor": 5000}, {"plates": 5}, {"format": 1536}, {"first_tips": 17}, {"factor": {"default": 5}}):
+            with self.assertRaises(EvoError):
+                mca.dilution_steps({"format": 96, "roma": True, **bad}, MCA_KINDS, self.folder)
+
+    def test_log_is_read(self):
+        text = """E 17:19:18  0 Line    2 : Get DiTis
+              MCA96: Get tips DiTi 200ul Nested MCA96 [8,1] [431]
+E 17:19:23  0 Line    4 : Dispense
+              MCA96: Dispense 82.90\xb5l  1, 2 384 Well Plate [44,1]
+                                        50.00\xb5l "Water free dispense" MCA96 DiTi <20.01 - 200.01\xb5l> Single 
+              MCA96: Mix 50.00\xb5l 3x  2, 1 384 Well Plate [44,1]
+                                  50.00\xb5l "Water free dispense" MCA96 DiTi <20.01 - 200.01\xb5l> Single 
+              MCA96: Drop tips DiTi Nested Waste [8,17]
+              Transfer Labware 'DiTi 200ul Nested MCA96' from Grid 52, Site 1 (DiTi Nest 3 Pos MCA96 200) to Grid 58, Site 11 (DiTi Nest 2+W LiHa 350)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.log"
+            path.write_text(text, encoding="cp1252")
+            got = mca.read_log(path)
+        self.assertEqual(got["moves"], [("Get", 8, 0), ("Dispense", 44, 0, (1, 2), 50.0, 1, "Water free dispense"),
+                                        ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 52, 0, 58, 10, "RoMa")])
+        self.assertFalse(got["finished"])
+
+
+@unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+class CsvScripts(Offline):
+    def file(self, text):
+        path = Path(self.config.database) / "volumes.csv"
+        path.write_text(text)
+        return path
+
+    def wells(self, count, volume=lambda n: 10 + n):
+        return "well,volume_ul\n" + "".join(
+            f"{'ABCDEFGH'[n % 8]}{n // 8 + 1},{volume(n)}\n" for n in range(count))
+
+    def test_vbscript_reads_what_python_reads(self):
+        for count in (1, 8, 20, 96):
+            path = self.file(self.wells(count, lambda n: 0 if n == 5 else 3 + n * 1.25))
+            columns = run_vbs(path, count, 3, 200)
+            self.assertEqual(len(columns), -(-count // 8))
+            got = {n + 1: v for n, v in enumerate(sum(columns, [])) if v}
+            _, rows = read_csv(path, count, PLATE)
+            self.assertEqual(got, {r["dest_well"]: r["volume_ul"] for r in rows})
+
+    def test_fewer_samples_than_lines(self):
+        self.assertEqual(run_vbs(self.file(self.wells(20)), 9, 3, 200)[1], [18, 0, 0, 0, 0, 0, 0, 0])
+
+    def test_vbscript_refuses_bad_files(self):
+        good = self.wells(8)
+        for name, text in {"header": good.replace("volume_ul", "vol"), "empty": "", "repeat": good + "A1,50\n",
+                           "too small": good.replace("A1,10", "A1,2.9"), "too big": good.replace("A1,10", "A1,201"),
+                           "negative": good.replace("A1,10", "A1,-5"), "no well": good.replace("A1,", "I1,"),
+                           "comma decimal": good.replace("A1,10", "A1,10,5"),
+                           "missing": good.replace("C1,12\n", "")}.items():
+            with self.subTest(name), self.assertRaisesRegex(EvoError, "Volume file"):
+                run_vbs(self.file(text), 8, 3, 200)
+
+    def test_steps_move_the_file_volumes(self):
+        path = self.file(self.wells(20))
+        samples, rows = read_csv(path, None, PLATE)
+        plan = self.plan([{"source": "Buffer", "dest": "Dest", **r} for r in rows])
+        steps = write_csv_steps(plan, "Buffer", "Dest", path, Path("C:/x/csv_volumes.vbs"), samples)
+        self.assertEqual(sum(s.startswith("Aspirate") for s in steps), 1)
+        got = []
+        for turn, volumes in enumerate(run_vbs(path, samples, 3, 200)):
+            got += read_steps_back(play(steps, volumes), plan, {"columns1": turn})[0]
+        self.assertEqual(run_checks(plan, got, 24)["problems"], 0)
+
+
+class Concentrations(unittest.TestCase):
+    def made(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "c.csv"
+            path.write_text(text, encoding="ascii")
+            return from_concentrations(path, target=10, final=100)
+
+    def test_sums_and_flags(self):
+        made, flagged = self.made("well,conc\nA1,50\nB1,10\nC1,8\nD1,400\nE1,10.1\nF1,0\n")
+        self.assertEqual(made, [("A1", 20.0, 80.0), ("B1", 100.0, 0.0)])
+        self.assertEqual([f[:2] for f in flagged], ["C1", "D1", "E1", "F1"])
+
+    def test_bad_files_are_refused(self):
+        for text in ("", "well,volume_ul\nA1,5\n", "well,conc\nA1,nan\n", "well,conc\nA1,-4\n", "well,conc\nA1,x\n",
+                     "well,conc\nA1,50\na1,60\n", "well,conc\nI1,50\n", "well,conc\nA1\n", "well,conc\nA1,2\n"):
+            with self.assertRaises(EvoError, msg=text):
+                self.made(text)
+
+
+class TipLoads(unittest.TestCase):
+    def test_extra_liquid_and_air_are_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "DefaultLCs.XML").write_text(
+                '<LiquidClass name="W"><SubClass tipType="Standard" all="True"></SubClass>'
+                '<SubClass tipType="DiTi" all="False" min="15.01" max="200.01"><Aspirate><Single speed="1">'
+                '<STAG volume="20" /><LAG volume="5" /><TAG volume="10" /></Single></Aspirate>'
+                '<Calibration><Single offset="0.9" factor="1.034" /></Calibration></SubClass></LiquidClass>'
+                '<LiquidClass name="W2"><SubClass tipType="DiTi" all="True"></SubClass></LiquidClass>', encoding="utf-8")
+            self.assertEqual(read_tip_loads(Path(folder), "W"), [(15.01, 200.01, 0.9, 1.034, 10.0)])
+
+
+class RunLogs(Offline):
+    """The log lines are in the form EVOware 2.8 wrote on 2026-12-28."""
+
+    def run_of(self, plan, change=lambda t: t, rack="Tips 200"):
+        lines = ['D 15:18:26    Starting program "Test" (lines 1 to 6)']
+        for n, t in enumerate(map(change, plan.transfers)):
+            lines.append(f"              tip 1 : fetch DiTis  {n // 8 + 1}, {n % 8 + 1} {rack} [7,1] (x)")
+            for verb, label, pos in (("aspirate", t.source, t.source_pos), ("dispense", t.dest, t.dest_pos)):
+                place, kind = plan.placed[label], plan.kind(label)
+                col, row = divmod((pos or 1) - 1, kind.rows)
+                lines += [f"              tip 1 : {verb} {t.volume_ul + 2.6:.2f}\xb5l  {col + 1}, {row + 1} "
+                          f"{kind.name} [{place.grid},{place.site + 1}]",
+                          f'{"":31}{t.volume_ul:.2f}\xb5l "{plan.liquid_class}" DiTi <3.00 - 15.00\xb5l> Single ']
+        path = Path(self.config.database) / "run.LOG"
+        path.write_text("\n".join([*lines, "Script finished."]), encoding="cp1252")
+        return read_run(path, plan)
+
+    def test_match_and_mismatch(self):
+        plan = self.plan([{"source": "Buffer", "dest": "Dest", "dest_well": n, "volume_ul": 10 + n}
+                          for n in range(1, 13)])
+        run = self.run_of(plan)
+        self.assertTrue(run["finished"])
+        self.assertEqual(compare(plan, run), [])
+        self.assertIn("does not go with", " ".join(compare(plan, self.run_of(plan, rack="Tips 50"))))
+        for change in ({"volume_ul": 11.5}, {"dest_pos": 40}):
+            wrong = self.run_of(plan, lambda t: replace(t, **change) if t.dest_pos == 3 else t)
+            self.assertEqual(len(compare(plan, wrong)), 2, change)
+
+
+class Http(Offline):
+    def setUp(self):
+        super().setUp()
+        HelperHandler.helper = self.helper
+        self.addCleanup(setattr, HelperHandler, "log_message", HelperHandler.log_message)
+        HelperHandler.log_message = lambda *a: None
+        server = ThreadingHTTPServer(("127.0.0.1", 0), HelperHandler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = f"http://127.0.0.1:{server.server_port}"
+
+    def call(self, path, body=None, origin=None):
+        request = urllib.request.Request(self.base + path, json.dumps(body).encode() if body is not None else None,
+                                         {"Origin": origin} if origin else {})
+        try:
+            with urllib.request.urlopen(request) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as exc:
+            with exc:
+                return exc.code, json.load(exc)
+
+    def test_routes(self):
+        self.assertEqual(self.call("/health")[1]["can_simulate"], False)
+        status, done = self.call("/actions/create_worklist", {"spec": spec(stamp(1))})
+        self.assertEqual((status, done["problems"]), (200, 0))
+        self.assertEqual(self.call(f"/outputs/{done['id']}")[0], 200)
+        self.assertEqual(len(self.call("/worktables/deck.esc")[1]["labware"]), 6)
+        self.assertEqual(self.call("/actions/create_worklist", {"spec": {}})[0], 400)
+        self.assertEqual(self.call("/health", origin="https://example.com")[0], 403)
+
+    def test_template(self):
+        self.assertEqual([self.call("/templates/dilution")[1][k] for k in ("total_ul", "base_df")], [200, 40])
+        self.assertEqual(self.call("/templates/other")[0], 404)
+
+    def test_nothing_runs_a_script(self):
+        for name in ("run", "simulate", "start", "logon"):
+            self.assertEqual(self.call(f"/actions/{name}", {})[0], 404)
+            self.assertFalse(any(name in a for a in ACTIONS if a != "simulate_method"))    # EVOsim only
+        code = [l for l in Path(bridge.__file__).with_name("script_api.ps1").read_text().splitlines()
+                if not l.startswith("#")]
+        self.assertNotRegex("\n".join(code), r"(?i)logon|StartScript|PrepareScript|SystemClass|ExecuteScript")
+
+
+LIVE = Config()
+
+
+@unittest.skipUnless(LIVE.api_dll.is_file() and (LIVE.scripts / "NewScript1.esc").is_file(),
+                     "needs EVOware 2.8 and Cyrus's NewScript1 worktable")
+class Live(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.helper = Helper(Config(work_dir=Path(tmp.name), worklist_out=Path(tmp.name)))
+
+    def test_our_checksum_agrees_with_files_evoware_wrote(self):
+        for path in (LIVE.scripts / "NewScript1.esc", LIVE.database / "Carrier.cfg"):
+            self.assertTrue(checksum_ok(path.read_bytes()), path.name)
+
+    def test_labware_list_has_the_tips(self):
+        self.assertEqual(read_labware(LIVE.database)["DiTi 200ul Filter LiHa"].tip_capacity_ul, 210)
+
+    def test_native_script_through_evowares_api(self):
+        original = (LIVE.scripts / "NewScript1.esc").read_bytes()
+        for example in ("evo-stamp-plate.json", "evo-normalize.json"):
+            done = self.helper.create_script(load(Path(__file__).parents[1] / "examples" / example))
+            path = Path(done["path"])
+            self.addCleanup(path.unlink)
+            self.assertEqual(done["problems"], 0, done["checks"])
+            self.assertEqual(done["checks"][0]["status"], "ok")
+            self.assertEqual(read_steps(path), done["lines"])
+        done = self.helper.create_csv_script(load(Path(__file__).parents[1] / "examples" / "evo-normalize-csv.json"))
+        self.addCleanup(Path(done["path"]).unlink)
+        self.assertEqual((done["problems"], read_steps(Path(done["path"]))), (0, done["lines"]), done["checks"])
+        self.assertEqual((LIVE.scripts / "NewScript1.esc").read_bytes(), original)
+
+    @unittest.skipUnless((LIVE.database / "wt_templates" / "Empty.ewt").is_file(), "needs EVOware's empty worktable")
+    def test_mca_dilution_through_evowares_api(self):
+        done = self.helper.create_mca_dilution(load(Path(__file__).parents[1] / "examples" / "evo-mca-384-dilution.json"))
+        path = Path(done["path"])
+        self.addCleanup(path.unlink)
+        self.assertEqual((checksum_ok(path.read_bytes()), read_steps(path), done["tip_sets"]), (True, done["lines"], 9))
+
+
+if __name__ == "__main__":
+    unittest.main()
