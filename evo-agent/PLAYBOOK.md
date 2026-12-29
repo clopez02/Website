@@ -187,11 +187,17 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 
 - **One menu at the start.** *Ran.* The last number of a `Variable(...)` line is "User Query at Script
   Start". With 1, all those questions come in one table with their limits. Its text column is narrow.
-- **Export Data.** *Ran* (`Export(1,1,1,1,1);` wrote one Lotus file for each labware). Its numbers are
-  in the help, Appendix A: all labware, format bits (4 Excel, 32 text), skip already exported, one
-  record per well, count, then grid, site and step for each labware. Files go to EVOware's `output`.
-- **Dilution by a factor** (`dilute_samples`), **tubes to a plate** (`create_tube_worklist`) and
-  **`simulate_method`**. *Untested in EVOware.* They pass the helper's own checks and tests only.
-  Next: run `run_evo.py simulate examples\evo-dilution-factor.json` with EVOsim open and EVOware
-  closed, and check that the text export has the columns `report.py` expects.
-- **MCA96.** *Untested.* The simulated instrument has only one 8-channel arm.
+- **Export Data.** *Ran.* `Export(0,32,1,0,n,grid,site,...,1);` writes one file for each of n labware to
+  EVOware's `output`, named by its label. In order: all labware (1) or a list (0), format bits (32 is text
+  and comes out as .CSV, 4 is Excel), skip what was already exported, one record per well, n, then a grid
+  and site (from 0) for each, and one "significant step" at the very end. With a step after each labware,
+  only some of the files appear and there is no error.
+- **Plate reading dilutions** (Cyrus): 200 uL total in a 96 well plate, 100 uL in a 384. They are
+  `total96Ul` and `total384Ul`, base settings near the top of the script. 1 in 100 is 2 uL and 198 uL.
+- **Two tips.** *Ran.* `Water free dispense` starts at 3 uL, so samples go with `DiTi 50ul CL Filter LiHa` and
+  `Water free dispense DiTi 50 filter` (1 to 50 uL). 198 uL is over the 200 uL tip's 192.55, so diluent
+  goes in as 2 x 99. The worktable holds one rack of 96 small tips: 96 samples in one step, or 48 in two.
+- **384 well plates.** *Not built.* The setting is there, but the 8 channel pattern is for 96 wells, and
+  `NewScript1.esc` has no 384 plate.
+- **MCA96.** *Untested.* The simulated instrument has only one 8 channel arm.
+- **The log's script name has no `.esc`.** *Ran.*

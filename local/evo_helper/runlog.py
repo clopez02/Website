@@ -31,7 +31,8 @@ def read_run(path: Path, plan: Plan) -> dict:
     places = {(p.grid, p.site + 1): p.label for p in plan.placed.values()}
     held: dict[int, tuple[str, int, float]] = {}
     moved: list[Transfer] = []
-    classes: set[str] = set()
+    racks: dict[int, str] = {}
+    wrong_tips = 0
     tips, mixes = [], []
     names = [m[1] for line in lines if (m := START.search(line))]
     if len(names) != 1:
@@ -39,6 +40,7 @@ def read_run(path: Path, plan: Plan) -> dict:
     for n, line in enumerate(lines):
         if m := FETCH.search(line):
             tips.append((int(m[5]), int(m[6]), int(m[2]), int(m[3])))
+            racks[int(m[1])] = m[4]
         if m := MIX.search(line):
             label = places.get((int(m[5]), int(m[6])))
             if not label:
@@ -53,16 +55,16 @@ def read_run(path: Path, plan: Plan) -> dict:
             raise EvoError(f"Log line {n + 1} cannot be read: {line.strip()}")
         kind, tip, volume = plan.kind(label), int(m[1]), float(amount[1])
         well = 0 if kind.is_trough else (int(m[3]) - 1) * kind.rows + int(m[4])
-        classes.add(amount[2])
+        wrong_tips += amount[2] not in plan.tools or racks.get(tip) != plan.tools[amount[2]].tip_type
         if m[2] == "aspirate":
             held[tip] = (label, well, volume)
         elif tip not in held or volume > held[tip][2] + 0.006:
             raise EvoError(f"Log line {n + 1}: tip {tip} dispenses more than it took up.")
         else:
             source, source_well, left = held[tip]
-            moved.append(Transfer(source, source_well, label, well, volume))
+            moved.append(Transfer(source, source_well, label, well, volume, amount[2]))
             held[tip] = (source, source_well, left - volume)
-    return {"script": names[0], "transfers": moved, "tips": tips, "mixes": mixes, "liquid_classes": classes,
+    return {"script": names[0], "transfers": moved, "tips": tips, "mixes": mixes, "wrong_tips": wrong_tips,
             "finished": _finished(lines)}
 
 
@@ -95,7 +97,7 @@ def compare(plan: Plan, run: dict, tips: int | None = None, mixes: list = ()) ->
     transfer: the CSV script picks up a full row of tips for every column.
     """
     def key(t: Transfer):
-        return t.source, t.source_pos, t.dest, t.dest_pos, round(t.volume_ul, 2)
+        return t.source, t.source_pos, t.dest, t.dest_pos, round(t.volume_ul, 2), t.liquid_class or plan.liquid_class
 
     want, got = Counter(map(key, plan.transfers)), Counter(map(key, run["transfers"]))
     out = [f"missing: {k}" for k in (want - got).elements()] + [f"not asked for: {k}" for k in (got - want).elements()]
@@ -103,8 +105,8 @@ def compare(plan: Plan, run: dict, tips: int | None = None, mixes: list = ()) ->
         out.append("order: a well is drawn from before, or after, it should have been filled")
     wrong = (Counter(mixes) - Counter(run["mixes"])) + (Counter(run["mixes"]) - Counter(mixes))
     out += [f"mix differs: {m}" for m in wrong.elements()]
-    if run["liquid_classes"] - {plan.liquid_class}:
-        out.append(f"liquid class: {sorted(run['liquid_classes'])}")
+    if run["wrong_tips"]:
+        out.append(f"{run['wrong_tips']} moves used a tip that does not go with their liquid class")
     if len(set(run["tips"])) != len(run["tips"]):
         out.append("a tip position was used twice")
     expected = len(plan.transfers) if tips is None else tips

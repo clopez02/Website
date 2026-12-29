@@ -30,10 +30,11 @@
     "request": "The scheduler has to start this at 2 am with the sample count it is given. The steps never change.",
     "facts": {
       "volumes_change_each_run": false,
-      "people_edit_it": false,
+      "people_edit_it": true,
       "started_by_software": true
     },
-    "proposed": "api"
+    "proposed": "native",
+    "agreed": true
   },
   {
     "request": "1 to 4 serial dilution across six columns, and let me choose the volumes when it starts.",
@@ -70,8 +71,11 @@
   },
   {
     "request": "Move samples from tubes to a plate.",
-    "facts": {},
-    "proposed": "ask"
+    "facts": {
+      "volumes_change_each_run": true
+    },
+    "proposed": "worklist",
+    "agreed": true
   },
   {
     "request": "The robot server gets a fresh pick list from the database and has to run it with nobody there.",

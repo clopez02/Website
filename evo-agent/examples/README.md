@@ -13,7 +13,7 @@ The runs behind these are in [TASKS.md](../TASKS.md). The requests are in
 | `evo-stamp-unattended.json` | The same with its values written in, for the API | Ran through the API, match |
 | `evo-serial-dilution.json` | 1 to 4 across six columns, with mixing | Ran, match |
 | `evo-workcell.json` | Normalize, dilute, stamp 2 plates, as subroutines of one method | Ran, match |
-| [let-us-decide.md](let-us-decide.md) | Ten requests with proposed outputs | Waiting for Cyrus |
+| [let-us-decide.md](let-us-decide.md) | Ten requests and their outputs | 4 and 9 settled by Cyrus |
 
 "Reads back" means the helper parsed its own output again and compared every
 transfer. That is our reading of Tecan's format, not EVOware's.

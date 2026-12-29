@@ -14,7 +14,7 @@ def _check(name: str, ok: bool | None, detail: str) -> dict:
 
 def compare(plan: Plan, got: list[Transfer]) -> dict:
     def key(t: Transfer):
-        return (t.source, t.source_pos, t.dest, t.dest_pos, round(t.volume_ul, 3))
+        return (t.source, t.source_pos, t.dest, t.dest_pos, round(t.volume_ul, 3), t.liquid_class or plan.liquid_class)
 
     want, have = Counter(map(key, plan.transfers)), Counter(map(key, got))
     if want == have:
@@ -24,29 +24,30 @@ def compare(plan: Plan, got: list[Transfer]) -> dict:
                                        f"first: {(lost or extra)[0]}.")
 
 
-def run_checks(plan: Plan, got: list[Transfer], tips_used: int) -> dict:
-    volumes = [t.volume_ul for t in plan.transfers]
-    capacity = plan.types[plan.tip_type].tip_capacity_ul
+def run_checks(plan: Plan, got: list[Transfer], tips_used: int, by_type: dict | None = None) -> dict:
     checks = [compare(plan, got)]
 
-    over = [v for v in volumes if round(plan.tip_load(v), 2) > capacity]
+    capacity = lambda p: p.types[p.tip_type].tip_capacity_ul
+    names = " and ".join(f"{capacity(p):g} uL" for p in plan.tools.values())
+    over = [t.volume_ul for t in plan.transfers if round(plan.tool(t).tip_load(t.volume_ul), 2) > capacity(plan.tool(t))]
     checks.append(_check("tip_capacity", not over,
-                         f"{len(over)} transfers do not fit the {capacity:g} uL tip with their extra liquid and air gap, "
+                         f"{len(over)} transfers do not fit the {names} tip with their extra liquid and air gap, "
                          f"largest {max(over):g} uL." if over
-                         else f"Every transfer fits the {capacity:g} uL tip, with its extra liquid and air gap."))
+                         else f"Every transfer fits the {names} tip, with its extra liquid and air gap."))
 
-    ranges = [(lo, hi) for kind, lo, hi in plan.liquid_ranges if kind == "DiTi"]
-    outside = sorted({v for v in volumes if not any(lo <= v < hi for lo, hi in ranges)})
+    ranges = {name: [(lo, hi) for kind, lo, hi in p.liquid_ranges if kind == "DiTi"] for name, p in plan.tools.items()}
+    outside = sorted({(t.volume_ul, plan.tool(t).liquid_class) for t in plan.transfers
+                      if not any(lo <= t.volume_ul < hi for lo, hi in ranges[plan.tool(t).liquid_class])})
     checks.append(_check(
         "liquid_class", not outside,
-        f"{plan.liquid_class} has no settings for disposable tips." if not ranges
-        else f"{plan.liquid_class} has no settings for {outside[0]:g} uL." if outside
-        else f"{plan.liquid_class} covers every volume with disposable tips."))
+        f"{plan.liquid_class} has no settings for disposable tips." if not ranges[plan.liquid_class]
+        else f"{outside[0][1]} has no settings for {outside[0][0]:g} uL." if outside
+        else f"{' and '.join(plan.tools)} cover{'' if plan.second else 's'} every volume with disposable tips."))
 
-    racks = sum(p.type == plan.tip_type for p in plan.placed.values())
-    there = racks * plan.types[plan.tip_type].positions
-    checks.append(_check("tips_on_deck", tips_used <= there,
-                         f"{tips_used} tips used, {there} on the worktable if its {racks} racks start full."))
+    need = by_type or {plan.tip_type: tips_used}
+    there = {p.tip_type: p.tips_there() for p in plan.tools.values()}
+    checks.append(_check("tips_on_deck", all(n <= there.get(tip, 0) for tip, n in need.items()), " ".join(
+        f"{tip}: {n} tips used, {there.get(tip, 0)} on the worktable if its racks start full." for tip, n in need.items())))
 
     both = {(t.source, t.source_pos) for t in plan.transfers} & {(t.dest, t.dest_pos) for t in plan.transfers}
     checks.append(_check("order", None if both else True,

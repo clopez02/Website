@@ -228,7 +228,7 @@ class WorklistLoader(Offline):
         plan = make_plan(spec(stamp(1)), self.config)
         a, b = Transfer("Buffer", 0, "Source", 1, 10), Transfer("Source", 1, "Dest", 1, 10)
         plan = replace(plan, transfers=[a, b])
-        run = {"transfers": [a, b], "tips": [1, 2], "liquid_classes": {"Water"}, "mixes": [("Dest", 1, 5.0, 3)]}
+        run = {"transfers": [a, b], "tips": [1, 2], "wrong_tips": 0, "mixes": [("Dest", 1, 5.0, 3)]}
         self.assertEqual(compare(plan, run, mixes=[("Dest", 1, 5.0, 3)]), [])
         self.assertIn("mix differs", compare(plan, run)[0])
         self.assertIn("order", compare(plan, {**run, "transfers": [b, a], "mixes": []})[0])
@@ -324,6 +324,51 @@ def run_even(values):
     return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
 
 
+class Tubes(Offline):
+    def moves(self, csv_text=None, **extra):
+        from evo_helper.tubes import transfers
+        plan = make_plan(spec(stamp(1)), self.config)
+        plan.types["Rack"] = LabwareType("Rack", 1, 16, False, None)
+        plan.placed.update({x: replace(plan.placed["Source"], label=x, type="Rack") for x in ("R1", "R2")})
+        request = {"racks": ["R1", "R2"], "dest": "Dest", **extra}
+        if csv_text is not None:
+            request["tubes_csv"] = str(self.config.database / "tubes.csv")
+            Path(request["tubes_csv"]).write_text(csv_text)
+        return [(t["source"], t["source_well"], t["dest_well"], float(t["volume_ul"])) for t in transfers(request, plan)]
+
+    def test_one_to_one_without_a_file(self):
+        got = self.moves(samples=17, volume_ul=50)
+        self.assertEqual((got[0], got[1], got[16]), (("R1", 1, 1, 50), ("R1", 2, 2, 50), ("R2", 1, 17, 50)))
+        for bad in ({"samples": 33, "volume_ul": 50}, {"samples": 0, "volume_ul": 50}, {"samples": 5}):
+            with self.assertRaises(EvoError, msg=bad):
+                self.moves(**bad)
+
+    def test_file(self):
+        head = "tube,well,volume_ul\n"
+        self.assertEqual(self.moves(head + "17,H12,20\n1,A1,5.5\n"), [("R2", 1, 96, 20), ("R1", 1, 1, 5.5)])
+        for bad in ("", head, "well,tube\n", head + "33,A1,5\n", head + "0,A1,5\n", head + "1,A13,5\n", head + "1,A1,0\n",
+                    head + "1,A1\n", head + "1,A1,nan\n", head + "1,A1,5\n2,A1,5\n"):
+            with self.assertRaises(EvoError, msg=bad):
+                self.moves(bad)
+
+
+class Reports(Offline):
+    HEAD = ('"Position","TubeID","ScanError","SRCRack","SRCPos","SRCTubeID","Volume","Error","SRCRackID","GridPos",'
+            '"SiteOnGrid","TipNumber","DetectVol","Time"\n,"Version 2","1","Plate",12,8,14.00,0,"Dest",1,1,"x",,"12/28/2026"\n')
+
+    def test_reports_are_held_against_the_plan(self):
+        from evo_helper.report import compare_exports, export_step, read_export
+        plan = replace(make_plan(spec(stamp(1)), self.config), transfers=[Transfer("Source", 1, "Dest", 3, 50)])
+        path = self.config.database / "Dest.CSV"
+        path.write_text(self.HEAD + '3,"",0,"Plate",1,"",50.00,0,"Source",1,1,1,66,"16:45:53"\n')
+        self.assertEqual(compare_exports(plan, [read_export(path)]), [])
+        self.assertEqual(len(compare_exports(plan, [])), 1)
+        self.assertRegex(export_step(plan), r"^Export\(0,32,1,0,2,\d+,\d+,\d+,\d+,1\);$")
+        path.write_text("nothing")
+        with self.assertRaises(EvoError):
+            read_export(path)
+
+
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
 class FactorVolumes(unittest.TestCase):
     def volumes(self, script_values):
@@ -342,14 +387,15 @@ class FactorVolumes(unittest.TestCase):
 
     def test_vbscript_agrees_with_the_stand_in(self):
         from evo_helper.factor import stand_in
-        base = dict(finalUl=190, oneStepMax=40, minUl=3, maxUl=192.55, tipsThere=288, plateCount=2, samplesP1=20, samplesP2=0,
-                    dilFactor=10, column=-1, nSamples=20, sampleUl=4.75, diluentUl=185.25, mixUl=95)
-        for change in ({}, {"dilFactor": 40}, {"dilFactor": 41}, {"dilFactor": 1600}, {"column": 0}, {"column": 1}, {"column": 3}):
+        base = dict(finalUl=200, oneStepMax=100, sampleMin=1, sampleMax=50, diluentMin=3, diluentMax=192.55, sampleTips=96,
+                    diluentTips=288, plateCount=2, loads=1, samplesP1=20, samplesP2=0,
+                    dilFactor=10, column=-1, nSamples=20, sampleUl=2, diluentUl=99, mixUl=50)
+        for change in ({}, {"dilFactor": 100}, {"dilFactor": 101}, {"dilFactor": 1600}, {"finalUl": 100, "dilFactor": 100}, {"column": 0}, {"column": 1}, {"column": 3}):
             values = {**base, **change}
             got = self.volumes(values)
             stand_in(values)
             self.assertEqual(got, {k: float(v) for k, v in values.items()}, change)
-        for change in ({"dilFactor": 1}, {"dilFactor": 5000}, {"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97},
+        for change in ({"dilFactor": 1}, {"dilFactor": 50000}, {"dilFactor": 3}, {"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97},
                        {"dilFactor": 1600, "samplesP1": 96, "samplesP2": 96}):
             values = {**base, **change}
             self.assertEqual(self.volumes(values), {}, change)      # the script raised
@@ -436,10 +482,10 @@ class TipLoads(unittest.TestCase):
 class RunLogs(Offline):
     """The log lines are in the form EVOware 2.8 wrote on 2026-12-28."""
 
-    def run_of(self, plan, change=lambda t: t):
+    def run_of(self, plan, change=lambda t: t, rack="Tips 200"):
         lines = ['D 15:18:26    Starting program "Test" (lines 1 to 6)']
         for n, t in enumerate(map(change, plan.transfers)):
-            lines.append(f"              tip 1 : fetch DiTis  {n // 8 + 1}, {n % 8 + 1} Tips [7,1] (x)")
+            lines.append(f"              tip 1 : fetch DiTis  {n // 8 + 1}, {n % 8 + 1} {rack} [7,1] (x)")
             for verb, label, pos in (("aspirate", t.source, t.source_pos), ("dispense", t.dest, t.dest_pos)):
                 place, kind = plan.placed[label], plan.kind(label)
                 col, row = divmod((pos or 1) - 1, kind.rows)
@@ -456,6 +502,7 @@ class RunLogs(Offline):
         run = self.run_of(plan)
         self.assertTrue(run["finished"])
         self.assertEqual(compare(plan, run), [])
+        self.assertIn("does not go with", " ".join(compare(plan, self.run_of(plan, rack="Tips 50"))))
         for change in ({"volume_ul": 11.5}, {"dest_pos": 40}):
             wrong = self.run_of(plan, lambda t: replace(t, **change) if t.dest_pos == 3 else t)
             self.assertEqual(len(compare(plan, wrong)), 2, change)
@@ -491,6 +538,10 @@ class Http(Offline):
         self.assertEqual(len(self.call("/worktables/deck.esc")[1]["labware"]), 6)
         self.assertEqual(self.call("/actions/create_worklist", {"spec": {}})[0], 400)
         self.assertEqual(self.call("/health", origin="https://example.com")[0], 403)
+
+    def test_template(self):
+        self.assertEqual(self.call("/templates/dilution")[1]["total_ul"], 200)
+        self.assertEqual(self.call("/templates/other")[0], 404)
 
     def test_nothing_runs_a_script(self):
         for name in ("run", "simulate", "start", "logon"):

@@ -1,7 +1,7 @@
 """Turns a request into checked transfers. Both outputs start from this."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .config import Config
@@ -16,6 +16,7 @@ class Transfer:
     dest: str
     dest_pos: int
     volume_ul: float
+    liquid_class: str = field(default="", compare=False)     # empty: the plan's own
 
 
 @dataclass
@@ -31,6 +32,18 @@ class Plan:
     types: dict[str, LabwareType]
     liquid_ranges: list[tuple[str, float, float]]
     tip_loads: list[tuple[float, float, float, float, float]]
+    second: Plan | None = None       # the same deck with another tip and liquid class, for some of the transfers
+
+    @property
+    def tools(self) -> dict[str, Plan]:
+        """Liquid class -> the plan whose tip goes with it."""
+        return {p.liquid_class: p for p in (self, self.second) if p}
+
+    def tool(self, transfer: Transfer) -> Plan:
+        return self.tools[transfer.liquid_class or self.liquid_class]
+
+    def tips_there(self) -> int:
+        return sum(p.type == self.tip_type for p in self.placed.values()) * self.types[self.tip_type].positions
 
     def tip_load(self, volume: float) -> float:
         """What is really in the tip, extra liquid and air gap included."""
@@ -96,6 +109,19 @@ def questions(spec: dict, config: Config) -> list[dict]:
                     "A gap here would otherwise become a guess.")
                 break
     return out
+
+
+def add_tool(plan: Plan, tip: str, liquid_class: str, config: Config) -> Plan:
+    """The plan with a second tip and liquid class beside its own."""
+    if not plan.types.get(tip) or not plan.types[tip].tip_capacity_ul or not any(p.type == tip for p in plan.placed.values()):
+        raise EvoError(f"There is no rack of {tip} on {plan.worktable.name}.")
+    classes = read_liquid_classes(config.database)
+    if liquid_class not in classes:
+        raise EvoError(f"There is no liquid class called {liquid_class!r} on this PC.")
+    if liquid_class == plan.liquid_class:
+        raise EvoError("The two tips need two different liquid classes.")
+    return replace(plan, second=replace(plan, tip_type=tip, liquid_class=liquid_class, liquid_ranges=classes[liquid_class],
+                                        tip_loads=read_tip_loads(config.database, liquid_class), second=None))
 
 
 def make_plan(spec: dict, config: Config) -> Plan:

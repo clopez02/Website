@@ -146,6 +146,7 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
     at_place = {(p.grid, p.site): p.label for p in plan.placed.values()}
     out: list[Transfer] = []
     held: dict[int, tuple[str, int, float] | None] = {}      # tip -> what is in it
+    types: dict[int, str] = {}                               # tip -> its type
     used = 0
 
     def play(block: list[str], loops: dict[str, int]) -> None:
@@ -167,7 +168,7 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
                 for tip in _tips(a[0]):
                     if tip in held:
                         raise EvoError(f"Tip {tip + 1} is picked up twice.")
-                    held[tip], used = None, used + 1
+                    held[tip], types[tip], used = None, a[1], used + 1
             elif name == "DropDITI":
                 for tip in _tips(a[0]):
                     if tip not in held:
@@ -185,6 +186,8 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
     def move(name: str, a: list[str], loops: dict[str, int]) -> None:
         label = at_place[(int(a[14]), int(a[15]))]
         kind, tips = plan.kind(label), _tips(a[0])
+        if a[1] not in plan.tools or any(types.get(t, plan.tools[a[1]].tip_type) != plan.tools[a[1]].tip_type for t in tips):
+            raise EvoError(f"{name} on {label} uses {a[1]!r} with the wrong tip.")
         wells = read_selection(a[17], kind)
         shift = 0
         for k in range(int(a[18])):
@@ -206,7 +209,7 @@ def read_steps_back(lines: list[str], plan: Plan, turn: dict[str, int] | None = 
                 have = held[tip]
                 if have is None or volume > have[2] + 1e-6:
                     raise EvoError(f"Channel {tip + 1} dispenses more than it holds.")
-                out.append(Transfer(have[0], have[1], label, well, volume))
+                out.append(Transfer(have[0], have[1], label, well, volume, a[1]))
                 held[tip] = (have[0], have[1], have[2] - volume)
 
     play(lines, turn or {})

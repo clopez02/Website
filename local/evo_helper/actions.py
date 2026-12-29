@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import uuid
+from base64 import b64encode
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,9 +17,9 @@ from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
 from .concentrations import expand
 from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
-from .factor import FACTOR_VBS
+from .factor import FACTOR_VBS, SAMPLE_TIP, TOTAL_UL
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
-from .plan import make_plan, questions, worktable_path
+from .plan import add_tool, make_plan, questions, worktable_path
 from .recommend import recommend
 from .report import compare_exports, export_step, in_words, printout, read_export
 from .runlog import START, compare, read_run
@@ -168,6 +170,9 @@ class Helper:
                                                   "volume_ul": 1}]}, self.config)
         if probe.channels != 8:
             raise ActionError("A method script needs 8 channels.")
+        if any(p.get("do") == "dilute_samples" for p in spec["parts"]):
+            small = {**SAMPLE_TIP, **(spec.get("sample_tips") or {})}
+            probe = add_tool(probe, small["type"], small["liquid_class"], self.config)
         parts = build(spec, probe, self.config.scripts / SCRIPT_SUBFOLDER)
         return parts, replace(probe, transfers=[t for p in parts for t in p.transfers])
 
@@ -178,7 +183,8 @@ class Helper:
         steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
         steps += [export_step(plan)]
         flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
-        report = run_checks(plan, *read_steps_back(flat, plan))
+        fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(8))
+        report = run_checks(plan, *read_steps_back(flat, plan), fetched)
         if report["problems"] or stopped:
             raise ActionError("Not written: " + (" ".join(
                 c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
@@ -219,10 +225,19 @@ class Helper:
              "-User", self.config.sim_user, "-NoPassword"], capture_output=True, text=True, timeout=2400, stdin=subprocess.DEVNULL)
         if done.returncode:
             raise ActionError(f"The simulation did not finish. {(done.stderr or done.stdout).strip()[:300]}", 502)
-        run = self._results(parts, plan, Path(twin["path"]).name, began)
+        run = self._results(parts, plan, Path(twin["path"]).stem, began)
         script.update(simulated=True, run=run, simulated_script=twin["path"])
         self._keep()
-        return script
+        # Sent back, not kept in the index: the script itself, and its print.
+        return {**script, "file": b64encode(Path(script["path"]).read_bytes()).decode("ascii"),
+                "print_text": Path(script["print"]).read_text(encoding="utf-8")}
+
+    def template(self, name: str) -> dict:
+        """A request to start from, so the page does not have to know the deck."""
+        if name != "dilution":
+            raise ActionError("There is no such template.", 404)
+        path = STARTER.parent / "examples" / "evo-dilution-factor.json"
+        return {**json.loads(path.read_text(encoding="utf-8")), "total_ul": TOTAL_UL[96]}
 
     def _results(self, parts, plan, script_name: str, began: float) -> dict:
         logs = self.config.database.parent / "AuditTrail" / "log"

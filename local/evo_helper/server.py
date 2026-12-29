@@ -2,7 +2,7 @@
 
     python -m evo_helper.server             # http://127.0.0.1:8767
 
-    GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>
+    GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>   /templates/dilution
     POST /actions/check_spec  /create_worklist  /create_script
                   /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
@@ -118,6 +118,8 @@ class HelperHandler(BaseHTTPRequestHandler):
                 return h.list_outputs()
             if path.startswith("/outputs/"):
                 return h.get_output(path.split("/", 2)[2])
+            if path.startswith("/templates/"):
+                return h.template(path.split("/", 2)[2])
             if path.startswith("/worktables/"):
                 return h.read_worktable(unquote(path.split("/", 2)[2]))
         elif verb == "POST" and path.startswith("/actions/"):

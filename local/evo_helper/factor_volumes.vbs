@@ -1,13 +1,13 @@
 ' Called by a native EVOware script that dilutes samples by a factor.
 ' column -1: checks every answer from the start-up menu, before a tip is picked up.
-'            Sets nSteps, sampleUl, diluentUl and mixUl.
+'            Sets nSteps, sampleUl, diluentUl (one load), loads and mixUl.
 ' column 0:  sets nCols for the plate whose sample count is in nSamples.
 ' column 1+: sets s1 to s8 (sample), d1 to d8 (diluent) and m1 to m8 (mix) for that column.
 '            Rows past the last sample get 0 uL.
 ' csvOk is 1 only when nothing was refused.
 Option Explicit
 
-Dim column, row, plate, total, tips, count, stepFactor, on1
+Dim column, row, plate, total, sampleTips, diluentTips, count, stepFactor, on1
 SetLocale 1033
 Evoware.SetDoubleVariable "csvOk", 0
 column = CLng(Evoware.GetDoubleVariable("column"))
@@ -27,11 +27,9 @@ End If
 Evoware.SetDoubleVariable "csvOk", 1
 
 Sub CheckAnswers()
-    Dim factor, final, sample, diluent, low, high, steps, mix
+    Dim factor, final, sample, diluent, loads, steps, mix
     factor = Evoware.GetDoubleVariable("dilFactor")
     final = Evoware.GetDoubleVariable("finalUl")
-    low = Evoware.GetDoubleVariable("minUl")
-    high = Evoware.GetDoubleVariable("maxUl")
     If factor <= 1 Then Refuse "The dilution factor must be more than 1."
     steps = 1
     stepFactor = factor
@@ -41,21 +39,29 @@ Sub CheckAnswers()
     End If
     sample = Int(final / stepFactor * 100 + 0.5) / 100
     diluent = Int((final - sample) * 100 + 0.5) / 100
-    If sample < low Or sample > high Or diluent < low Or diluent > high Then Refuse "That factor needs a volume the tip cannot do."
+    loads = -Int(-diluent / Evoware.GetDoubleVariable("diluentMax"))
+    If loads < 1 Then loads = 1
+    diluent = Int(diluent / loads * 100 + 0.5) / 100
+    If sample < Evoware.GetDoubleVariable("sampleMin") Or sample > Evoware.GetDoubleVariable("sampleMax") Then Refuse "That factor needs " & sample & " uL of sample."
+    If diluent < Evoware.GetDoubleVariable("diluentMin") Then Refuse "That factor needs " & diluent & " uL of diluent."
     total = 0
-    tips = 0
+    sampleTips = 0
+    diluentTips = 0
     For plate = 1 To CLng(Evoware.GetDoubleVariable("plateCount"))
         count = Whole(Evoware.GetDoubleVariable("samplesP" & plate))
         total = total + count
-        If count > 0 Then tips = tips + steps * (8 + 8 * ((count + 7) \ 8))
+        sampleTips = sampleTips + steps * 8 * ((count + 7) \ 8)
+        If count > 0 Then diluentTips = diluentTips + steps * 8
     Next
     If total = 0 Then Refuse "Every plate is set to 0 samples."
-    If tips > Evoware.GetDoubleVariable("tipsThere") Then Refuse "This needs " & tips & " tips."
+    If sampleTips > Evoware.GetDoubleVariable("sampleTips") Then Refuse "This needs " & sampleTips & " sample tips."
+    If diluentTips > Evoware.GetDoubleVariable("diluentTips") Then Refuse "This needs " & diluentTips & " diluent tips."
     mix = Int(final / 2 * 100 + 0.5) / 100
-    If mix > high Then mix = high
+    If mix > Evoware.GetDoubleVariable("sampleMax") Then mix = Evoware.GetDoubleVariable("sampleMax")
     Evoware.SetDoubleVariable "nSteps", steps
     Evoware.SetDoubleVariable "sampleUl", sample
     Evoware.SetDoubleVariable "diluentUl", diluent
+    Evoware.SetDoubleVariable "loads", loads
     Evoware.SetDoubleVariable "mixUl", mix
 End Sub
 

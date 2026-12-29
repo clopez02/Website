@@ -1,7 +1,7 @@
 """What goes back with a script: a readable print of it, and EVOware's own reports of a run.
 
 The reports come from an Export Data step at the end of the script. EVOware writes one
-tab-separated file for each labware, named by its label, with a line for every move.
+comma-separated file for each labware, named by its label, with a line for every move.
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ COMPARE = {"0": "=", "1": "is not", "2": ">", "3": "<"}
 def export_step(plan: Plan) -> str:
     """Reports for the labware the request uses. Moves already reported are not reported again."""
     used = [plan.placed[x] for x in dict.fromkeys(x for t in plan.transfers for x in (t.source, t.dest))]
-    places = "".join(f",{p.grid},{p.site},1" for p in used)
-    return f"Export(0,{TEXT_FORMAT},1,0,{len(used)}{places});"
+    places = "".join(f",{p.grid},{p.site}" for p in used)
+    return f"Export(0,{TEXT_FORMAT},1,0,{len(used)}{places},1);"
 
 
 def _cells(volumes: list[str]) -> str:
@@ -68,14 +68,15 @@ def printout(name: str, path: Path, plan: Plan, steps: list[str]) -> str:
     used = dict.fromkeys(x for t in plan.transfers for x in (t.source, t.dest))
     deck = [f"  {x:22}{plan.placed[x].type:28}grid {plan.placed[x].grid}, site {plan.placed[x].site + 1}" for x in used]
     return "\n".join([name, "=" * len(name), "", f"Script:        {path}", f"Worktable:     {plan.worktable.name}",
-                      f"Liquid class:  {plan.liquid_class}", f"Tips:          {plan.tip_type}, {plan.channels} channels", "",
+                      *(f"Tip:           {p.tip_type}, with {p.liquid_class}" for p in plan.tools.values()),
+                      f"Channels:      {plan.channels}", "",
                       "Labware used", *deck, "", "Steps",
                       *(f"{n:4}  {x}" for n, x in enumerate(in_words(steps, plan), 1)), ""])
 
 
 def read_export(path: Path) -> dict:
     """One labware report. Volumes are + for a dispense and - for an aspirate."""
-    rows = list(csv.reader(path.read_text(encoding="cp1252").splitlines(), delimiter="\t"))
+    rows = list(csv.reader(path.read_text(encoding="cp1252").splitlines()))
     if len(rows) < 2 or rows[0][:1] != ["Position"]:
         raise EvoError(f"{path.name} is not an EVOware labware report.")
     head = rows[0]
@@ -88,7 +89,7 @@ def read_export(path: Path) -> dict:
 
 def compare_exports(plan: Plan, reports: list[dict]) -> list[str]:
     """EVOware's reports of what each plate received, held against the plan."""
-    want = Counter((t.dest, t.dest_pos, round(t.volume_ul, 2)) for t in plan.transfers)
-    got = Counter((r["labware"], m["position"], round(m["volume_ul"], 2)) for r in reports for m in r["moves"] if m["volume_ul"] > 0)
+    want = Counter((t.source, t.dest, t.dest_pos, round(t.volume_ul, 2)) for t in plan.transfers)
+    got = Counter((m["from"], r["labware"], m["position"], round(m["volume_ul"], 2)) for r in reports for m in r["moves"] if m["volume_ul"] > 0)
     return [f"not in the reports: {k}" for k in (want - got).elements()] + \
            [f"only in the reports: {k}" for k in (got - want).elements()]
