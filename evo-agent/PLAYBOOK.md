@@ -125,6 +125,22 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 - The CSV separator is a comma unless `Csv_With_Semicolon=1` in `evoware.opt`. That
   setting is for Import Variable; our VBScript always expects commas. *Read.*
 
+## Sample count, dropouts and split volumes
+
+From Cyrus (2026-12-29), from their own EVO methods. *Untested here*, so test each one against the log or EVOware's
+exported reports before relying on it.
+
+- **EVOware's sample count goes down the columns (portrait).** That is fine, because reformatting and cherry picking go
+  in worklists.
+- **A dropout stays in the count, with a volume of 0.** With A2 missing from a full plate, a count of 95 skips H12, not
+  A2. Keep n = 96 and write 0 uL for A2.
+- **A split volume can use the count up early.** When a volume is over one transfer, the inner loop runs
+  `ceiling(volume / volMaxTransfer)` times. With n = 96 and two passes, the script may stop after 48 samples.
+- **Cyrus's fix:** set the count inside the plate loop only. It is 8, except in the last column when that is partial:
+  then it is n % 8 (n = 12 gives 4). Set it again after the split volume loop. When n % 8 is 0, the last column is a full 8.
+- EVOware's expressions have no ceiling, so the number of passes needs a VBScript.
+- **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume.
+
 ## Liquid classes and tips
 
 - A liquid class covers certain tip types and volume ranges. `Water free
