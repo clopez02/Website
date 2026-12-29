@@ -33,6 +33,8 @@ The script keeps the CSV's full path, in its `csvPath` step.
 | `create_worklist` | Writes a `.gwl` into `.local-helper/evo-worklists/` |
 | `create_script` | Writes an `.esc` into `database\scripts\EvoAgent\` through EVOware's own API, on a copy of a worktable that has no steps |
 | `create_csv_script` | The same, but the script reads its volumes from a CSV when it runs, through `csv_volumes.vbs`, and asks for the number of samples |
+| `create_worklist_script` | Writes a worklist and the script that loads and runs it |
+| `create_method_script` | Builds a method from parts (normalize from a CSV, serial dilution, stamp), with every question at the start. Several parts become subroutines of one parent script |
 | `list_outputs`, `get_output` | What this helper wrote |
 
 - It binds to `127.0.0.1` and refuses web origins other than the local site.
@@ -40,8 +42,13 @@ The script keeps the CSV's full path, in its `csvPath` step.
 - Every check is the helper's own reading of the file, and says so. Well volumes
   are always reported as not checked.
 
-One tip per transfer, one LiHa, disposable tips. Not covered: fixed tips, washing,
-multi-dispense, mixing, the RoMa and MCA arms, and devices.
+Mixing is covered only in the serial dilution, which also adds its diluent with one
+set of tips. Otherwise one tip per transfer. One LiHa, disposable tips. Not covered: fixed tips, washing,
+multi-dispense, the RoMa and MCA arms, and devices.
+
+After a person has run a script in simulation, `python check_evo_run.py <request> <log>`
+compares EVOware's log with the request. `start_evo_script.ps1` starts a script through
+the API and asks the person for the password; it has not been run yet.
 
 Settings: `EVOWARE_DIR`, `EVOWARE_DATABASE`, `EVO_WORKLIST_OUT`, `EVO_HELPER_WORK_DIR`.
 

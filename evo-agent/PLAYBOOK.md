@@ -75,7 +75,7 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
   where 0 is "equals". *Ran.*
 - `EndScript(0);` ends as "completed successfully", `EndScript(3);` (Loss of
   Peripheral) as "completed with errors". The editor offers only No Error, Loss
-  of Sample and Loss of Peripheral. *Ran for 0 and 1; 3 was saved by the editor.*
+  of Sample and Loss of Peripheral. *Ran.*
 - IfThen codes: 0 equals, 2 bigger than. *Ran.* By their order in the help, 1 is not
   equal and 3 is less than. *Read, help 15.48.*
 - **Subroutines**: `Subroutine("<full path>",0);` runs another script and waits for

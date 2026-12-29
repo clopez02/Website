@@ -8,7 +8,7 @@ works the same way as `venus-agent/`.
 | Path | What it holds |
 | --- | --- |
 | [PLAYBOOK.md](PLAYBOOK.md) | Rules, facts about EVOware and how each is known, open questions |
-| [TASKS.md](TASKS.md) | The practice tasks, their pass criteria and status. **Waiting for Cyrus's review** |
+| [TASKS.md](TASKS.md) | The practice tasks, their pass criteria and status. Run on 2026-12-28, with results |
 | [MACHINE.md](MACHINE.md) | Everything tied to this PC |
 | [examples/](examples/README.md) | Outputs written so far, and what has been checked |
 | [lessons/](lessons/README.md) | One note per task: what failed and why |
@@ -26,5 +26,5 @@ The code is `local/evo_helper/`, described in
 5. Simulate only, and let a script compare the log with the expected results.
 6. Save the example and the lesson. Move anything general into the playbook.
 
-Nothing has been simulated yet. There are no `expected/` or `runs/` folders
-because there are no runs to put in them.
+The expected result is worked out from the request each time, so there is no
+`expected/` folder. EVOware keeps the run logs itself; TASKS.md names them.

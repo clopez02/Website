@@ -1,6 +1,33 @@
 # Practice tasks
 
-Status: **draft, waiting for Cyrus's review. No task has been run.**
+Status: **approved by Cyrus and run on 2026-12-28, in EVOware 2.8 with EVOsim.**
+Two items wait for Cyrus: a sign-in for task 7, and the answers in task 10.
+
+## Results
+
+"Match" means `local/check_evo_run.py` found every well, volume, liquid class and tip
+in EVOware's log as asked, and nothing extra.
+
+| # | Result | Log or detail |
+| --- | --- | --- |
+| 0 | Passed | The log records the tip, well, plate, volume and class of every move |
+| 1 | Passed | No red steps, steps unchanged by a save |
+| 2 | Match, 1 transfer | `EVO_20261228_151826` |
+| 3 | Match, 96 transfers in 12 passes | `EVO_20261228_151932`. A copy with one wrong volume failed the check, as it should |
+| 4 | Match, 96 transfers | `EVO_20261228_154215` |
+| 5a | Match for 8, 20 and 96 samples | 96: `EVO_20261228_153458`. A refused file picks up no tips |
+| 5b | Match, 41 transfers | `EVO_20261228_153956`. Three wells were flagged and left out |
+| 6 | Match for 8, 20 and 96 samples | 20 samples to 2 plates: `EVO_20261228_154625`. 250 uL and 4 plates were refused |
+| 7 | **Waiting** | EVOware's API answers "No Logon" until a person signs in through it. `local/start_evo_script.ps1` asks for that, *Untested* |
+| 8 | Match, 80 transfers and 40 mixes, in order | `EVO_20261228_154848` |
+| 9 | Passed, with a limit | Task 11 calls three parts as subroutines. A part's own file has no questions, so to run it alone the helper writes a separate script from the same part |
+| 10 | **Waiting** | Proposed answers written, not agreed. Not tried on local Qwen |
+| 11 | Match, 183 transfers and 152 tips, in order | `EVO_20261228_155150`. A wrong volume in the file stopped it with no tip picked up: `EVO_20261228_155624`. It is native only: the native script reads the file itself, so it needs no worklist |
+
+Rule 5 (save in the editor, run again) was done on the task 6 script, and the run
+still matched. The task 1 and 11 scripts were saved and their steps compared, not run
+again. The others have not had this check.
+Rule 7 was not done for each task. `recommend_output` was tried on the task 10 requests.
 
 The tasks go from "does EVOware accept one generated step" to a method an
 operator can run from a file. They cover all three outputs, plus the fourth
