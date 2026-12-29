@@ -1,7 +1,12 @@
 # Practice tasks
 
-Status: **proposed, 2026-12-29. Nothing has been run in MM4 yet.** Task 0 has to
-go first, because it decides whether the later tasks can be checked at all.
+Status: **task 0 run on 2026-12-29; tasks 1-10 proposed.** Test mode runs with
+no instrument, and the run log carries named locations, mm coordinates and
+motion profiles per step, so the later tasks can be checked --
+[`lessons/00-simulation-route.md`](lessons/00-simulation-route.md). Practice
+happens in LO5042. One part of task 0 is unfinished: whether anything outside
+the GUI can start a Test-mode run, which needs Cyrus's word before the TCP
+server is turned on.
 
 The tasks go from "can MM4 even open what we write" to a method an operator can
 run from a file. They deliberately do not start from the LO5042 methods: those
@@ -31,7 +36,7 @@ same problem, the agent stops and reports.
 
 | # | Task | Output | Passes when |
 | --- | --- | --- | --- |
-| 0 | **Simulation route.** Open MM4 with no instrument on the network. Find out whether a workspace loads, whether a method opens, whether Test mode runs, what the log records per step, and whether anything outside the GUI can start a Test-mode run | - | We know what the log records, and whether a run can be started without clicking |
+| 0 | **Simulation route.** Open MM4 with no instrument on the network. Find out whether a workspace loads, whether a method opens, whether Test mode runs, what the log records per step, and whether anything outside the GUI can start a Test-mode run | - | **Done, except the last part.** Test mode runs with nothing connected and the log is detailed enough to check against. Starting a run from outside the GUI is still open |
 | 1 | **Does MM4 open what we write?** Read `Reagent Drain.met` with `tools/met.py`, write it back under a new name, open it in MM4, save it there, and compare all three files | Native | MM4 opens it, and the save changes nothing that matters |
 | 2 | **One step from nothing.** A method of a single `Comment` with `OutputLog` set, built by `tools/met.py` with no source file | Native | The comment appears in the run log |
 | 3 | **One column, one transfer.** Aspirate from a reservoir and dispense into column 1 of a plate, one volume, channels A01-H01 enabled and the rest off | Native | The log shows one aspirate and one dispense at the asked volume, and no other channel moved |

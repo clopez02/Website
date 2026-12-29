@@ -123,7 +123,12 @@ plus a loaded workspace, initialized devices, user level, a clear E-stop and the
 method's own permission flag.
 
 **Ran.** The server is off here: `TcpServerEnabled` is `False` in
-`C:\ProgramData\MethodManager4\methodmanager.server.config`.
+`C:\ProgramData\MethodManager4\methodmanager.server.config`, and MM4 logs
+*"The remote server is not configured"* at startup. The same file holds
+`EnableAllUserLevels` (`False` here), which decides whether the remote API
+accepts user levels other than its default -- the per-login setting Cyrus
+pointed at on 2026-12-29. Turning either on edits a vendor file and opens a
+listening socket, so both wait for his word.
 
 **Ran.** The December 2022 document is out of date for this build. MM4 ships its
 own client, `MethodMgr4Client.dll`, next to the executable, and its
@@ -156,7 +161,7 @@ agree, carrying it as a literal beside *"Skipped user lookup, password"*. **The
 value is deliberately not written in this repo.** Ask Cyrus, or read it from the
 password box in `MethodMgr4Client.dll`.
 
-**Untested, and still the question task 0 has to answer:** whether a method can
+**Untested, and the one question task 0 could not answer:** whether a method can
 actually be started in Test mode from outside the GUI. `SetExecuteMode` is the
 obvious lead and did not exist in the document; `GetApplicationState` has a
 `SimulationMode` flag, and `MM4RemoteError.NotExecutionMode` is the error for
@@ -201,15 +206,61 @@ is `volume;lead air gap;trail air gap;residual`; a Multi-Dispense channel is
 1.4.7545. `local/mm4_helper/` writes and checks this format, and its checks are
 its own arithmetic, never an MM4 simulation.
 
+## Running a method
+
+**Ran, 2026-12-29.** Full detail in
+[`lessons/00-simulation-route.md`](lessons/00-simulation-route.md); the short
+version an agent needs before it touches the Runtime buttons:
+
+- Opening a workspace raises **Initialize Workspace Hardware**. Close it. Test
+  mode needs nothing connected, and the status bar may sit on `Devices: Error(s)`
+  the whole time.
+- `To Test Mode` toggles the mode; the status bar is the thing to read
+  (`Mode: Test` / `Mode: Execute`), not the button.
+- The run log is `Output\<workspace>_<date>_<time>.log`, one per MM4 session.
+  Assert on `N of M method(s) completed successfully`, never on `MethodCompleted`
+  -- that line carries the failure text too -- and never on `CommandCompleted`,
+  which is logged for a step that then fails.
+- **`Run Script` steps execute for real in Test mode.** Test mode suppresses
+  motion, not C#. A script can block on its own dialog, so a Test-mode run is
+  not automatically unattended, and a script's file and network effects happen.
+  Read every `Run Script` step before running a method that has one.
+- An error raises a **Method Error** window with the method name, the step's
+  line number, a stack trace and whatever Continue options the method declared.
+  `Quit All` ends the run cleanly.
+
+## Dynamic Devices' own material
+
+**Ran.** `C:\MethodManager4\Help\Training Slides & Help Documents\` holds the
+`MM4 User Manual` and `Lynx User Manual` PDFs, command help in
+`Core.chm`, `Gripper.chm`, `VVP-Pipettor.chm` and `MMScriptObjects_Help.chm`,
+and ten training decks -- `Day 1 - System Overview` through
+`Day 4 - VVP Diagnostics`, plus `C# Data Management` and `Workspace Archive`.
+Cyrus pointed at these on 2026-12-29. Read the relevant one before guessing at a
+command's parameters; they are the only vendor documentation on this PC.
+
 ## Open questions
+
+Task 0 ran on 2026-12-29 and settled three of these; see
+[`lessons/00-simulation-route.md`](lessons/00-simulation-route.md).
 
 1. Does MM4 open a method written by `tools/met.py` from nothing? (Task 1.)
 2. Does MM4's own save give that file back unchanged? (Task 1.)
-3. Does Test mode run with no instrument on the network? (Task 0.)
-4. What does the run log record per step -- enough to check wells and volumes
-   against an expected result, or only step names? (Task 0.)
-5. Can anything outside the GUI start a method in Test mode? (Task 0.)
-6. Should practice happen in LO5042 or in a workspace made for it? LO5042 points
-   at a real machine and carries a full deck; a practice workspace would be
-   smaller but needs its own labware, which is the thing in short supply.
+3. ~~Does Test mode run with no instrument on the network?~~ **Answered: yes.**
+   Nothing has to be initialized; closing the hardware dialog is enough.
+4. ~~What does the run log record per step?~~ **Answered: enough.** Step index,
+   command name, start/complete pair, and the device's own detail lines with the
+   named location, resolved mm coordinates, tool offsets and motion profile.
+   Still unseen: whether a pipetting step logs per-channel volumes to the same
+   depth. Task 3 settles that.
+5. Can anything outside the GUI start a method in Test mode? **Still open.** The
+   TCP server is off and `EnableAllUserLevels` is `False`; turning either on
+   edits a vendor file and opens a socket, so it needs Cyrus's word.
+6. ~~Should practice happen in LO5042 or in a workspace made for it?~~
+   **Decided: LO5042**, because it opens, runs and has a complete deck, and a new
+   workspace would need labware we do not have. Revisit if practice methods start
+   getting in the way of real ones.
 7. Does MM4 read the `type` attribute on a parameter value, or infer it?
+8. Does a `Run Sub` error name both files in the stack trace? (Task 7.)
+9. What does the per-component `Sim` column in the hardware dialog do, and is it
+   different from Test mode?
