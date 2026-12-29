@@ -75,7 +75,7 @@ in HSL in the meantime.
 | Task | State | Evidence |
 | --- | --- | --- |
 | 0 Practice worktable | **passed**, except the iSWAP reach column | `examples/00-practice-deck/`, `lessons/00-practice-deck.md` |
-| 1 Native file test | **not started**, and no longer blocking: see the note below | - |
+| 1 Native file test | **passed**: the agent can write editor-native methods | `examples/01-editor-native/`, `lessons/01-editor-native.md` |
 | 2 One channel, one well | **passed** | `examples/02-one-channel/` |
 | 3 One column, 8 channels | **passed**, 16 tip positions | `examples/03-one-column/` |
 | 4 Loop instead of blocks | **passed**, 5 step calls against 49 | `examples/04-loop/` |
@@ -84,11 +84,22 @@ in HSL in the meantime.
 | 7 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
-13 would be built. Tasks 2 to 6 answered the question a different way: methods are written
-as signed `.hsl` that call `MlStar::Step*`, with no hand-written step parameters, and they
-run. So task 1 is now only needed for the day a method has to go back into the Method
-Editor for a person to read or change, and it should be run before that day, not before
-task 7.
+13 would be built. The answer is the first route: **the agent writes complete native
+methods.** Changing a volume, adding an instrument step, and adding a variable, a loop and
+sequence steps all held, the editor drew them properly, and saving from the editor wrote
+the hand-written code back unchanged. A method is three files that have to agree: the
+`.hsl` holds the code and the step order, the `.stp` the instrument steps' parameters, the
+`.med` the picture and the general steps' parameters. The agent writes the `.hsl` itself
+and clones step sections for the binaries, because every parameter name in them is a
+number like `-534183924`. See `lessons/01-editor-native.md`.
+
+One piece is open: a native **Custom Dialog** step. No installed method has one to copy,
+so somebody has to drag one in once in the Method Editor and the agent can clone its
+`.med` section from then on. Until then task 6's menus run through `InputBox` in
+hand-written HSL, which works but shows the editor nothing.
+
+Tasks 2 to 6 are written as signed `.hsl` that call `MlStar::Step*`. They run, but they
+are the API form, not the editor form, so converting them is still work to do.
 
 Still open from task 0: the iSWAP part of the reach map. No task so far has moved a plate,
 so there was nothing to probe it with; it belongs with task 9.

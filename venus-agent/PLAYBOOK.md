@@ -22,24 +22,61 @@ here when a task proves it wrong.
    to do, so checking is a comparison rather than a reading.
 8. Thresholds live in variables, not in steps. A minimum transfer volume or a
    plate volume written into a step is a failure.
+9. Volumes come from the settings block at the top of the method, never from
+   arithmetic buried in a step. A scientist changes the settings and nothing
+   else. `tools/dilution.py` holds the formulas and the names, the same ones
+   the EVO and MM4 agents use.
 
 ## Method files
 
 - A native method is a set of files with one name: `.med` (what the Method
-  Editor opens), `.hsl` (generated code), `.stp` (step settings), `.sub`
-  (submethods), `.res` and `.lay` (deck). *Read.*
-- Each step has an ID. It appears in the `.med`, in an `.hsl` comment marker
-  (`// {{ 4 1 0 "<id>" "<step type>"`) and, for instrument steps, as the key of
-  its settings in the `.stp`. In `Demo_Movements` the `.med` and `.hsl` lists
-  match, 7 of 7. *Read.*
-- The `.med` also holds a flowchart block. It is the same size in the empty
-  `WorkCell` method and in `Demo_Movements` (7,707 bytes, 23 differ), so it does
-  not seem to list steps. *Read.*
-- An added step surviving an editor save: *Untested, task 1.*
+  Editor opens), `.hsl` (the code), `.stp` (instrument step parameters), `.sub`
+  (submethods), `.res` and `.lay` (deck). *Ran.*
+- **The `.hsl` is what the editor reads.** Drop a step's marker block from the
+  `.hsl` and the editor lists one step fewer, with the `.med` untouched. *Ran.*
+- Each step has a guid. It appears in an `.hsl` marker
+  (`// {{ 4 1 0 "<guid>" "ML_STAR:{<CLSID>}"`), and as the key of its parameters
+  in the `.stp` for an instrument step or in the `.med` for a general one (set
+  variable, loop, sequence position). All three have to agree: rename it in two
+  of them and the editor says "Unable to find a Data Definition whose name and
+  instance match HxPars and ...". *Ran.*
+- A general step carries its code inline in the `.hsl` and has no `.stp` entry
+  at all. A loop is two marker blocks sharing one guid, one opening
+  `for(...) {` and one closing it. *Ran.*
+- A `.med` is required to open a method in the editor, but its contents do not
+  decide the steps: a `.med` from a 7-step method opened a 6-step one. Clone a
+  `.med` rather than writing its diagram block. *Ran.*
+- Every parameter name in the binaries is a number, such as `-534183924` for the
+  CO-RE 384 head's aspirate volume. There is no table of names on disk, so build
+  a new step by **cloning a section VENUS wrote** and changing values, never from
+  nothing. `tools/hxbin.py` does the reading and patching. *Ran.*
+- A step section ends where its own token count says, not at the next
+  `HxPars,`: a method file also holds `HxPars,HxMetEdData`,
+  `HxPars,HxMetEd_MainDefinition`, `HxPars,HxMetEd_Outlining` and
+  `HxPars,HxMetEd_Submethods`. *Ran.*
+- A new section goes in front of the last one, not at the end of the file, and
+  the uint32 just before the first section counts them. *Ran.*
+- Hand-written code survives the editor: saving a hand-built method from the
+  Method Editor wrote back the same `.hsl` byte for byte, footer aside. *Ran.*
+- `execution/analyze` takes the `.hsl` path. Give it the `.med` and it fails the
+  `.med` checksum. It also runs a method whose general steps have no `.med`
+  entries, which the editor will not open, so a method that runs is not yet a
+  method a scientist can open. *Ran.*
 - An `.hsl` + `.stp` pair with no `.med` runs from the API. *Ran.* That is how
   the current helper works, and those methods are not native.
 - VENUS rejects a file whose checksum footer is wrong. The rule is CRC-32 up to
   and including `checksum=`; PyBridge's `hsl_sign.py` implements it. *Ran.*
+
+## Dilutions
+
+- The settings are `volTotalUV`, `baseDF` and `volMin`, with `volTotal96` 200 uL
+  and `volTotal384` 100 uL as the defaults for plate reading. *Read, from Cyrus.*
+- One step while the sample is at least `volMin`, otherwise two: 1 in `baseDF`
+  into a middle plate, then the rest of the factor into the read plate. With
+  `baseDF` 40, 1 in 200 in 200 uL is 5 + 195 and then 40 + 160. *Ran*, in
+  `check_dilution.py`, at factors 10, 100, 200 in 96 wells and 400 in 384.
+- The highest factor a setting allows is `volTotalUV * baseDF / volMin`, which
+  is 4000 at the defaults. Above it the method must refuse, not round. *Read.*
 
 ## Decks
 

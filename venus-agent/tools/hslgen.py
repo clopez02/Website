@@ -27,6 +27,7 @@ sys.path.insert(0, str(HAM / "PyBridge"))
 from venus_bridge.hsl_sign import sign_bytes  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dilution                                 # noqa: E402
 import hxcfg                                    # noqa: E402
 
 #: VENUS wants an .stp beside every .hsl, even when no step keeps parameters here.
@@ -125,6 +126,28 @@ class Method:
     arrays: list[str] = field(default_factory=list)
     _loop: '_Loop | None' = None
     _skip: int = 0
+
+    # ------------------------------------------------------------ settings
+    def dilution_settings(self, wells: int = 96, factor: str = "dilutionFactor") -> None:
+        """Put the shared dilution settings and math at the top of the method.
+
+        Settings first, then the lines that follow from them, so a scientist
+        changes a number and never the logic. Same names and same formulas as
+        the EVO agent's `local/evo_helper/dilution.py`; see `tools/dilution.py`.
+        `factor` is the variable the method fills from a menu, a file or an
+        input, and it has to exist before this runs.
+        """
+        for name in dilution.NAMES:
+            if name != factor and f"variable {name};" not in self.decls:
+                self.decls.append(f"variable {name};")
+        self.lines += dilution.settings_hsl(wells)
+        self.lines.append(
+            f'Trace("AGENT|SETTINGS|volTotalUV=", volTotalUV_, "|baseDF=", baseDF_, "|volMin=", volMin_);'
+            .replace("volTotalUV_", "volTotalUV").replace("baseDF_", "baseDF").replace("volMin_", "volMin"))
+        self.lines += dilution.math_hsl()
+        self.lines.append(
+            'Trace("AGENT|DILUTION|factor=", dilutionFactor, "|steps=", nSteps, '
+            '"|sample=", volSampleR, "|buffer=", volBufferR);'.replace("dilutionFactor", factor))
 
     # ------------------------------------------------------------ plumbing
     def sequence(self, labware: str) -> str:

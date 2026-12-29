@@ -37,11 +37,16 @@ the VENUS licence terms before publishing them.
   `hxcfg.py` reads Hamilton's key/value files, text or binary;
   `build_practice_deck.py` writes the practice layout;
   `hslgen.py` writes signed methods that call `MlStar::Step*`, with the expected results
-  beside them; `venusrun.py` runs one in simulation and keeps the trace;
-  `check_trace.py` reconciles the two; `t00_` to `t06_` build each task's method.
+  beside them; `hxbin.py` reads and patches a method's binary `.stp` and `.med`, which is
+  how editor-native methods are built; `dilution.py` holds the dilution formulas and the
+  settings a scientist changes; `venusrun.py` runs a method in simulation and keeps the
+  trace; `check_trace.py` reconciles the two; `check_dilution.py` checks the dilution math
+  against a real run; `t00_` to `t06_` build each task's method.
 - `expected/` - what each method said it would do, written before its run.
 - `runs/` - the trace of every run, as it came back.
 - `examples/`, `lessons/` - what each task produced, and what it cost to learn.
+- `methods/T01_Native/` - the editor-native methods from task 1, written by hand and
+  opened in the Method Editor.
 - `methods/` - a copy of everything the generator wrote into
   `C:\Program Files (x86)\Hamilton\Methods\VenusAgent\`: the practice layout, the
   deck map, and each task's signed `.hsl`. The methods run from the Hamilton folder,
