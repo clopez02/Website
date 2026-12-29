@@ -14,11 +14,37 @@ Used so far: `OutputMsg`, `GetVariableValue`, `SetVariable`, `IsExecuteMode`,
 | `OutputMsg(message, isError)` | **Ran.** Writes into the run log, which is what makes a script checkable from outside. |
 | `IsExecuteMode` | **Ran.** Test mode or the real instrument. Use it in anything that moves. |
 | `IsStopSignal`, `QuitOnStopSignal` | **Untested.** Cooperative stop for a long script. |
-| `AddPlateToWorktable`, `RemovePlateFromWorktable`, `MovePlate`, `SetBarcode` | **Untested.** The worktable can be built and changed from code at run time. This is what the four-plate design needs. |
+| `AddPlateToWorktable`, `RemovePlateFromWorktable`, `SetBarcode`, `GetBarcode`, `QueryPlateName` | **Ran**, all five. **The worktable can be built from code at run time.** See below. `MovePlate` is still **Untested** -- it moves a plate with the gripper, so it is not a simulation-safe probe. |
 | `GetMMServerVariable`, `GetMMServerMethodState`, `GetMMServerApplicationState`, `GetMMServerInput`, `QueryMMServerWorktable*` | **Untested.** A script can drive *another* MM4 instrument over the same remote API this agent uses. |
 | `ExecuteMM4Script(path)` | **Untested.** A script can call another script. |
 | `GetVariableValue(name)` | **Ran.** **Throws** for a name the workspace does not have; catch it. |
 | `SetVariable(name, value)` | **Ran.** Three overloads: `String`, `Int32`, and `Double` with a format. Cannot create a variable that does not exist. |
+
+## Building the worktable from code
+
+**Ran, 2026-12-29**, by `scripts/AGENT_Probe_Worktable.cs` against device
+`Lynx`, worktable `Left`. The probe added a plate, named it, gave it a
+barcode, read both back, then removed it, leaving the worktable as found:
+
+```
+PROBE: AddPlateToWorktable returned 'AgentProbePlate'
+PROBE: SetBarcode ok
+PROBE: GetBarcode -> 'AGENTBC001'
+PROBE: QueryPlateName returned 1 row(s)
+PROBE:    AgentProbePlate;AGENTBC001;Loc_10;0;True
+PROBE: RemovePlateFromWorktable ok -- worktable left as found
+```
+
+So a deck does **not** have to be drawn in the editor first. A script can
+place labware by location and type, name it, and attach the barcode -- which
+is what the four-plate design needs, and what would let the website accept an
+uploaded worktable and build it.
+
+`QueryPlateName` answers `name;barcode;location;?;True`. What the fourth
+field counts is **Untested**.
+
+The device and worktable names are not guessable: they are `Lynx` and `Left`
+here, and they appear in a method's worktable map and in the run log.
 
 ## Everything, as declared
 

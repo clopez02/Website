@@ -537,9 +537,14 @@ visible on disk, so there is no reason to spend a run finding it.
   own say-so, and `runlog.py --contains` can check it.
 - **`app.IsExecuteMode`** tells Test from the real instrument. Use it in
   anything that moves.
-- A script can **build the worktable at run time**
-  (`AddPlateToWorktable`, `MovePlate`, `SetBarcode`) and **drive another MM4
-  instrument** (`GetMMServer*`). Both **Untested**.
+- **A script can build the worktable at run time.** `AddPlateToWorktable`,
+  `SetBarcode`, `GetBarcode`, `QueryPlateName` and
+  `RemovePlateFromWorktable` all **Ran** against device `Lynx`, worktable
+  `Left`. A deck does not have to be drawn in the editor first, which is what
+  the four-plate design needs and what would let a user upload one. See
+  [`reference/script-api.md`](reference/script-api.md).
+- A script can **drive another MM4 instrument** (`GetMMServer*`).
+  **Untested.**
 - **A workspace variable cannot be created from outside MM4.** `SetVariable`
   answers `UnknownVariable`, and editing `WorkspaceVariables.config` by hand
   does nothing while the workspace is loaded. So **pass data to a script in a
