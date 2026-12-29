@@ -1,0 +1,183 @@
+# MM4 playbook
+
+Every fact is tagged with how it is known:
+
+- **Ran** -- seen on this PC, in MM4 or in a script that reads MM4's own files.
+- **Read** -- from a Dynamic Devices document or from MM4's own binaries.
+- **Untested** -- believed, with nothing behind it yet. Treat as a question.
+
+Started 2026-12-29, the day MM4 was installed here.
+
+## A method is plain XML
+
+**Ran.** A `.met` is a SharpSerializer document -- `Polenter.SharpSerializer.dll`
+ships with MM4 -- whose root is a `MethodManager.Data.Dto.MethodDto, MethodManager.Data`.
+It has two collections, `Steps` and `WorktableResourceMaps`, and a flat list of
+simple properties (`Name`, `UserPermission`, `SubMethodOnly`, `Description`,
+`PlateIndex`, the SMTP and notification settings, `UsesLinks`, `HasCompleteWT`).
+
+Nothing is packed, checksummed or signed. This is the single biggest difference
+from VENUS, where a method is three files that have to agree and the editor
+refuses files the runtime accepts. **The agent can write an MM4 method as text.**
+
+**Ran.** `tools/met.py` reads all 51 `.met` files in the LO5042 workspace and
+writes every one of them back with identical steps, parameters and properties,
+the largest being 620 steps. So the reader and writer are faithful to what MM4
+wrote. What is still **Untested** is the other direction: whether MM4 opens a
+file this writer produced, and whether MM4's own save gives it back unchanged.
+
+**Ran.** Older methods have no `UsesLinks` or `HasCompleteWT` property. The
+writer therefore does not invent properties a file did not have; a method built
+from nothing gets the full set. Inventing them was the one round-trip failure,
+and it is worth remembering that MM4 may treat an absent property and a `False`
+property differently.
+
+## A step
+
+```xml
+<Complex>
+  <Properties>
+    <Simple name="DeviceId" value="05fb9ae8-0bef-44ae-939d-9bcda4238c84" />
+    <Simple name="CommandId" value="565c02ef-0d8e-40bd-8906-4cc50e02fcb7" />
+    <Simple name="CommandName" value="Begin Loop" />
+    <Simple name="Enabled" value="True" />
+    <Simple name="EstimateTime" value="0" />
+    <Dictionary name="Parameters">
+      <Items>
+        <Item>
+          <Simple value="VariableName" />
+          <Simple type="System.String, mscorlib" value="AutoFillVar" />
+        </Item>
+```
+
+**Ran.** `DeviceId` is a device in the workspace's own `Workspace.config`, so it
+differs per workspace. `CommandId` identifies the command; `CommandName` is the
+label. Each value carries a .NET type, and the types vary by parameter
+(`System.String`, `System.Boolean`, `System.Int32`, `System.Double`,
+`System.Guid`). **Untested:** whether MM4 reads the type attribute or infers it.
+Until that is known, copy the type the reference gives.
+
+**Ran.** Channel commands repeat their parameters per well: `A01.volume`,
+`A01.enable`, `A01.flags`, ... through `H12`. A 96-channel aspirate therefore
+carries several hundred parameters, which is exactly the kind of thing a
+generator should produce and a person should not type.
+
+**Ran.** 48 commands across three devices are catalogued with their ids and
+parameter names in [`reference/commands.md`](reference/commands.md), harvested
+from the workspace's own methods. The vocabulary is not listed anywhere on this
+PC otherwise; it lives inside the DLLs under `Libraries\Devices`.
+
+## Control flow is steps, not nesting
+
+**Ran.** `If` / `Else` / `Else If` / `End If`, `Begin Loop` / `Loop Until`,
+`Section` / `End Section` and `Label` / `Go To Label` are ordinary steps in a
+flat list. Depth is implied by their order. So a generator has to balance them
+itself; nothing in the file format will catch an unclosed `If`.
+
+`Begin Loop` sets a variable, `Loop Until` compares it and carries `StepSize`.
+`Run Sub` calls another `.met` by filename, with `InheritWorktable` and
+`WaitForExecution`. `Run Script` runs a C# file from the workspace's `Scripts`
+folder -- that is where Cyrus's own Protocol class lives.
+
+## Labware, and why methods fail to load
+
+**Ran.** Labware is per workspace, never global:
+`User.Labware.config` (plates), `User.TipboxType.config`, `User.TipType.config`,
+`User.WasteType.config`, all in the workspace root.
+`C:\ProgramData\MethodManager4\` holds only the TCP server settings and runtime
+state; MM4's own app settings are per user, in
+`%LOCALAPPDATA%\MethodManager4\methodmanager.config`, not where the paths
+compiled into the exe suggest.
+
+**Ran.** A method carries a `WorktableResourceMaps` collection naming labware by
+Id. If the workspace has no definition for one of those Ids, MM4 refuses the
+whole method:
+
+> There were errors creating the worktable resource map(s) for method '...'
+> due to unknown labware resources, and it can not be loaded.
+
+It names the category, the name and the Id of each one, in the workspace's
+`Output\<workspace>_<date>.log`. That log is the first place to look when a
+method will not open. This is not a hypothetical: it is what happened on
+2026-12-29, with one missing tip box.
+
+**Ran.** The MM4 installer carries no labware at all -- the MSI's File and
+Directory tables put binaries in Program Files and nothing in ProgramData -- so a
+repair or reinstall can never restore a missing definition. It has to come from
+the instrument PC or from Dynamic Devices.
+
+**Ran.** Every tip box's `TipTypeId` must resolve to an `MMTipType` in
+`User.TipType.config`, and that tip type's `LoadingDepths` must list the
+pipette tool's mandrel type, or the tool cannot load those tips. The VVP96 here
+is mandrel `LV`. MM4 writes the list it worked out into the run log, which is a
+free check: *"The pipette tool 'VVP96' has mandrel type 'LV' and can load the
+following tip types: ..."*.
+
+## What the API can and cannot do
+
+**Read** (from "MM4 Raw TCP/IP Socket Communication API", December 2022, and
+unchanged from the earlier thread): JSON over TCP, one object each way per
+connection, default port 47000, 16 commands. **None of them creates or edits a
+method.** Starting, stopping and setting variables need MM4's remote password
+plus a loaded workspace, initialized devices, user level, a clear E-stop and the
+method's own permission flag.
+
+**Ran.** The server is off here: `TcpServerEnabled` is `False` in
+`C:\ProgramData\MethodManager4\methodmanager.server.config`.
+
+**Untested, and the question task 0 has to answer:** whether a method can be
+started in Test mode at all from outside the GUI. `GetApplicationState` has a
+`SimulationMode` flag, and `NotExecutionMode` is the error for being in Test
+mode; the two community clients read this differently. Until it is settled,
+nothing here starts a method.
+
+**Ran.** MM4 ships no `MethodManager.DX.exe.config` and its executable carries no
+command-line switches. The nearest thing to an unattended start is three
+properties in `methodmanager.config`: `StartupUser`, `StartupMethod` and
+`StartupInitialize`. Whether they can open and start a method, and whether they
+can do it in Test mode, is **Untested** and belongs to task 0.
+
+## C# scripts
+
+**Read.** A `Run Script` step runs a C# file from the workspace's `Scripts`
+folder. The entry point is a single
+`MMScriptExecutor.Execute(IMMApp app)`, and `IMMApp` is the whole surface the
+script can reach: variables (`GetVariableValue`, `SetVariable`,
+`GetVariableAsDouble`), the worktable (`AddPlateToWorktable`, `MovePlate`,
+`QueryLocationStack`, `QueryBarcode`, `QueryPlateName`,
+`GetLocationCoordinates`), I/O (`GetInputState`, `SetOutputState`), axes
+(`AxisMoveTo`, `QueryAxisPosition`), the output window (`OutputMsg`) and other
+MM4 servers over the network.
+
+All 325 documented members are in
+[`reference/scripting.md`](reference/scripting.md), generated from
+`MMScriptObjects.xml` and `MethodManager.Interop.xml`, which Dynamic Devices
+ships beside the executable. Nothing in it has been called from a script here
+yet.
+
+`OutputMsg` is the logging to prefer, the way `Trace` is on VENUS: it puts a
+line in the Output window, and so into the run log, which is what a check reads.
+
+## Worklists
+
+**Read.** A VVP step's "Data In" tab takes per-channel volumes from a CSV file
+or from a method variable, overriding the step's Pipettor tab. Cell A1 is
+`code;columns;rows` -- `VI;12;8` for Aspirate, Dispense, Mix and LLD, `VMDI;12;8`
+for Multi-Dispense. Row 1 and column A are human labels MM4 ignores. A channel
+is `volume;lead air gap;trail air gap;residual`; a Multi-Dispense channel is
+`Well;Volume`, several joined by `|`, optionally `Plate:Well;Volume` from build
+1.4.7545. `local/mm4_helper/` writes and checks this format, and its checks are
+its own arithmetic, never an MM4 simulation.
+
+## Open questions
+
+1. Does MM4 open a method written by `tools/met.py` from nothing? (Task 1.)
+2. Does MM4's own save give that file back unchanged? (Task 1.)
+3. Does Test mode run with no instrument on the network? (Task 0.)
+4. What does the run log record per step -- enough to check wells and volumes
+   against an expected result, or only step names? (Task 0.)
+5. Can anything outside the GUI start a method in Test mode? (Task 0.)
+6. Should practice happen in LO5042 or in a workspace made for it? LO5042 points
+   at a real machine and carries a full deck; a practice workspace would be
+   smaller but needs its own labware, which is the thing in short supply.
+7. Does MM4 read the `type` attribute on a parameter value, or infer it?

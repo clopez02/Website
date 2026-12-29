@@ -1,0 +1,64 @@
+# Practice tasks
+
+Status: **proposed, 2026-12-29. Nothing has been run in MM4 yet.** Task 0 has to
+go first, because it decides whether the later tasks can be checked at all.
+
+The tasks go from "can MM4 even open what we write" to a method an operator can
+run from a file. They deliberately do not start from the LO5042 methods: those
+are reference for the command vocabulary, not for how a method should be built
+(Cyrus, 2026-12-29).
+
+## Checks that apply to every task
+
+1. The expected steps, wells and volumes are written down before the run.
+2. MM4 opens the method with no resource-validation error, and the workspace log
+   records no unknown labware.
+3. The method runs to the end in Test mode, and a script compares MM4's run log
+   with the expected results. The agent does not judge its own log by eye.
+4. A copy with one wrong volume must fail that comparison. A check that cannot
+   fail has not been shown to work.
+5. The method is opened in MM4, saved there, and run again. It must still pass,
+   because end users will edit these.
+6. From task 4 on, a repeated block where a loop would do is a failure.
+7. Each task records which output it chose -- native `.met`, worklist, or both --
+   and whether that turned out right.
+
+Check 5 is the one most likely to bite, because MM4 rewrites a method on save
+and nothing yet says our file survives that. After three failed attempts at the
+same problem, the agent stops and reports.
+
+## The list
+
+| # | Task | Output | Passes when |
+| --- | --- | --- | --- |
+| 0 | **Simulation route.** Open MM4 with no instrument on the network. Find out whether a workspace loads, whether a method opens, whether Test mode runs, what the log records per step, and whether anything outside the GUI can start a Test-mode run | - | We know what the log records, and whether a run can be started without clicking |
+| 1 | **Does MM4 open what we write?** Read `Reagent Drain.met` with `tools/met.py`, write it back under a new name, open it in MM4, save it there, and compare all three files | Native | MM4 opens it, and the save changes nothing that matters |
+| 2 | **One step from nothing.** A method of a single `Comment` with `OutputLog` set, built by `tools/met.py` with no source file | Native | The comment appears in the run log |
+| 3 | **One column, one transfer.** Aspirate from a reservoir and dispense into column 1 of a plate, one volume, channels A01-H01 enabled and the rest off | Native | The log shows one aspirate and one dispense at the asked volume, and no other channel moved |
+| 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | 12 passes in the log from one loop, and the method has one transfer block, not twelve |
+| 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | The log's volumes match the worklist, including a deliberately uneven row |
+| 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | 8, 20 and 96 samples pass, and an out-of-range answer is refused before anything moves |
+| 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | A parent method runs both, and each runs on its own |
+| 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | The variables the script sets appear in the log with the values the file gave |
+| 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
+| 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred. To be designed with Cyrus, across every platform agent, not here |
+
+## Why task 0 is not a formality
+
+On VENUS and EVOware, simulation is a documented offline mode. MM4's Test mode
+is a button in the GUI, the TCP server is off by default, and the two community
+clients disagree about whether a remote start runs for real. The whole ladder
+rests on being able to run a method without an instrument and read back what it
+did, so that question gets answered before anything else is written.
+
+The instrument this workspace belongs to is not on this network -- the Warp3 axes
+answer at 10.0.0.161-163 and the VVP96 at 10.0.0.178, and none of them is here --
+so every run attempt will fail hardware initialization. Whether Test mode steps
+past that is exactly the unknown.
+
+## A thing to settle early
+
+Whether practice happens in LO5042 or in a workspace made for it. LO5042 carries
+a real machine's deck and one placeholder tip box; a practice workspace would be
+simpler to reason about but needs labware definitions of its own, which is the
+thing currently in short supply. Decide it as part of task 0.
