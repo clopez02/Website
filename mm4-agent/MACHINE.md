@@ -87,6 +87,20 @@ say so in their `Manufacturer`, `PartNumber` and `Notes` fields.
 replaces it. Cyrus is getting it from the LO5042 instrument PC or from Dynamic
 Devices.
 
+**Ran, 2026-12-29.** The placeholder works as far as MM4 is concerned: the run
+log lists it among the tip types the VVP96 can load, and
+`NGS Multiple Column Types_GN.met` now opens with no resource-validation error.
+That says the definition is well formed, not that the geometry is right.
+
+### A second missing tip box
+
+`DDX-96-1250NF`, Id `f56a45c8-bc7a-4a3e-82af-2cfecebea2f7` -- the non-filtered
+version of the same box. Found on 2026-12-29 when `Archive\test 2.met` failed to
+load for it at `Loc_02`. Only that archived method references it, which is why
+the sweep over live methods and worktables came back clean, so nothing in use is
+blocked by it. **No placeholder has been made for it.** It belongs on the list
+Cyrus is sourcing.
+
 ## Other platforms on this PC
 
 Hamilton VENUS 6.4.0.1914 and Tecan EVOware 2.8 SP4 are installed too, with

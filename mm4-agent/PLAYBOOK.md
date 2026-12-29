@@ -161,8 +161,36 @@ agree, carrying it as a literal beside *"Skipped user lookup, password"*. **The
 value is deliberately not written in this repo.** Ask Cyrus, or read it from the
 password box in `MethodMgr4Client.dll`.
 
-**Untested, and the one question task 0 could not answer:** whether a method can
-actually be started in Test mode from outside the GUI. `SetExecuteMode` is the
+**Ran, 2026-12-29.** The server was turned on with Cyrus's approval, bound to
+`127.0.0.1`, and MM4 was driven from PowerShell through its own
+`MethodMgr4Client.dll` -- do not hand-roll the JSON, load that assembly and call
+`MM4Client`. The real command numbers, the four conditions a remote start has to
+meet, and the modal-dialog deadlock are in
+[`lessons/01-remote-control.md`](lessons/01-remote-control.md). The two facts
+that matter most here:
+
+**`SetExecuteMode(false)` puts MM4 into Test mode remotely**, and
+`GetApplicationState` then reports `SimulationMode` in its flags. So a script
+can set the mode and confirm it from a different field. **Every script in this
+repo must read `GetApplicationState`, refuse to call `StartMethod` unless
+`SimulationMode` is present, and never call `SetExecuteMode(true)`** -- `true`
+is Execute mode, the real instrument.
+
+**A modal dialog on the PC deadlocks the remote API.** A `StartMethod` whose
+method fails resource validation raised a dialog and never returned, for
+minutes, until someone clicked OK. Check `GetApplicationState` for
+`ApplicationBlocked` before starting, put a timeout on every call, and validate
+a method's labware with `tools/met.py` before asking MM4 to load it.
+
+**Ran.** `UserPermission` in a `.met` is a **boolean**, not a level name, and a
+remote start is refused with `MethodPermissionLevelNotUser` unless it is `True`.
+Fifty of the 51 methods in LO5042 have it `False`. A method the agent means to
+drive remotely has to be written with it set.
+
+**Untested, and the last piece:** an actual remote start. MM4's own login level
+must be `User`, and it auto-grants Administrator from the Windows account here,
+so `StartMethod` returns `PermissionLevelNotUser`. `EnableAllUserLevels` in
+`methodmanager.server.config` is the switch, and it is still `False`. `SetExecuteMode` is the
 obvious lead and did not exist in the document; `GetApplicationState` has a
 `SimulationMode` flag, and `MM4RemoteError.NotExecutionMode` is the error for
 being in Test mode. Until someone has seen it work, nothing here starts a
@@ -253,9 +281,12 @@ Task 0 ran on 2026-12-29 and settled three of these; see
    named location, resolved mm coordinates, tool offsets and motion profile.
    Still unseen: whether a pipetting step logs per-channel volumes to the same
    depth. Task 3 settles that.
-5. Can anything outside the GUI start a method in Test mode? **Still open.** The
-   TCP server is off and `EnableAllUserLevels` is `False`; turning either on
-   edits a vendor file and opens a socket, so it needs Cyrus's word.
+5. ~~Can anything outside the GUI start a method in Test mode?~~ **Answered:
+   yes, in all but one setting.** The server is on and bound to `127.0.0.1`,
+   Test mode can be set and verified remotely, and the conditions a start has to
+   meet are known. `EnableAllUserLevels` is still `False`, so no method has
+   actually been started remotely yet.
+   See [`lessons/01-remote-control.md`](lessons/01-remote-control.md).
 6. ~~Should practice happen in LO5042 or in a workspace made for it?~~
    **Decided: LO5042**, because it opens, runs and has a complete deck, and a new
    workspace would need labware we do not have. Revisit if practice methods start
