@@ -114,3 +114,43 @@ def check_capacity(volumes: dict[str, float], *, tip_max_ul: float,
             f"tip has left after a {airgap_or_blowout:g} uL leading and "
             f"{trailing_airgap:g} uL trailing air gap: {worst}"
         )
+
+
+def from_bits(bits: str, volume: float, *, airgap_or_blowout: float,
+              trailing_airgap: float, wells=None) -> str:
+    """A VI string from a 96-character 0/1 string and one volume.
+
+    This is the Python side of what ``AGENT_PlateVI.cs`` does in C#. The
+    string is what a plate picker returns: one character per well, '1' for a
+    well the operator chose.
+
+    **The order is landscape** -- A01..A12, then B01..B12 -- which is the
+    order a VI string is written in, and the order ``GenerateVIs.cs`` uses in
+    this workspace. It is *not* the order the run log reports channels in,
+    which is column by column; building a VI in log order misplaces 88 of 96
+    wells with no error at all. See lesson 06.
+
+    A well that was not picked gets 0, which turns that channel off: MM4
+    reported 24 channels for a 24-well pick, not 96 with 72 zeros.
+    """
+    order = WELLS_96 if wells is None else list(wells)
+    if len(bits) != len(order):
+        raise ValueError(
+            f"{len(bits)} characters for {len(order)} wells")
+    bad = set(bits) - {"0", "1"}
+    if bad:
+        raise ValueError(f"not 0 or 1: {''.join(sorted(bad))!r}")
+    volumes = {well: (volume if bit == "1" else 0.0)
+               for well, bit in zip(order, bits)}
+    return vi_string(volumes, airgap_or_blowout=airgap_or_blowout,
+                     trailing_airgap=trailing_airgap, wells=order)
+
+
+def bits_for(picked, wells=None) -> str:
+    """The 0/1 string for a set of well names, in landscape order."""
+    order = WELLS_96 if wells is None else list(wells)
+    chosen = set(picked)
+    unknown = sorted(chosen - set(order))
+    if unknown:
+        raise ValueError(f"no such well(s): {', '.join(unknown)}")
+    return "".join("1" if well in chosen else "0" for well in order)

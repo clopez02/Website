@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..",
                                 "mm4-agent", "tools"))
 
+import vistring  # noqa: E402
 from vistring import vi_string, check_capacity, check_order, WELLS_96  # noqa: E402
 
 
@@ -93,3 +94,57 @@ class ComparingARunWithAWorklist(unittest.TestCase):
         asked = {w: float(i) for i, w in enumerate(WELLS_96)}
         shifted = {w: float(i + 1) for i, w in enumerate(WELLS_96)}
         self.assertEqual(len(check_order(shifted, asked)), 96)
+
+
+class FromAPlatePickersBits(unittest.TestCase):
+    """The plate picker returns one character per well. Getting the order
+    wrong here is the silent 88-of-96 error from lesson 06."""
+
+    def test_the_second_character_is_a02_not_b01(self):
+        # Landscape: A01, A02 ... A12, B01. Cyrus's example, "0100...0" for A2.
+        self.assertEqual(vistring.bits_for(["A02"])[:3], "010")
+
+    def test_b01_is_the_thirteenth_character(self):
+        bits = vistring.bits_for(["B01"])
+        self.assertEqual(bits.index("1"), 12)
+
+    def test_bits_and_names_round_trip(self):
+        picked = ["A01", "A12", "B01", "H12"]
+        bits = vistring.bits_for(picked)
+        back = [w for w, b in zip(vistring.WELLS_96, bits) if b == "1"]
+        self.assertEqual(back, picked)
+
+    def test_an_unknown_well_is_refused(self):
+        with self.assertRaises(ValueError) as caught:
+            vistring.bits_for(["A13"])
+        self.assertIn("A13", str(caught.exception))
+
+    def test_a_picked_well_carries_the_volume_and_the_rest_are_zero(self):
+        bits = vistring.bits_for(["A02"])
+        vi = vistring.from_bits(bits, 40, airgap_or_blowout=10,
+                                trailing_airgap=5)
+        groups = vi.split(",")
+        self.assertEqual(groups[0], "VI;12;8")
+        self.assertEqual(groups[2], "40;10;5")      # A02
+        self.assertEqual(groups[1], "0;10;5")       # A01
+        self.assertEqual(len(groups), 97)
+
+    def test_the_wrong_number_of_characters_is_refused(self):
+        with self.assertRaises(ValueError) as caught:
+            vistring.from_bits("101", 40, airgap_or_blowout=10,
+                               trailing_airgap=5)
+        self.assertIn("3 characters for 96 wells", str(caught.exception))
+
+    def test_a_character_that_is_not_0_or_1_is_refused(self):
+        with self.assertRaises(ValueError):
+            vistring.from_bits("x" + "0" * 95, 40, airgap_or_blowout=10,
+                               trailing_airgap=5)
+
+    def test_it_agrees_with_building_the_volumes_by_hand(self):
+        picked = ["A01", "C05", "H12"]
+        by_hand = {w: (25.0 if w in picked else 0.0) for w in vistring.WELLS_96}
+        self.assertEqual(
+            vistring.from_bits(vistring.bits_for(picked), 25,
+                               airgap_or_blowout=10, trailing_airgap=5),
+            vistring.vi_string(by_hand, airgap_or_blowout=10,
+                               trailing_airgap=5))
