@@ -1,0 +1,44 @@
+global device ML_STAR ("C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\VenusAgentPractice.lay", "ML_STAR", hslTrue);
+namespace _Method { #include "HSLMETEDLib.hs_" }
+namespace _Method { #include "HSLMlStarStepLib.hs_" }
+variable samples;
+variable columns;
+variable left;
+variable channels;
+variable pat;
+variable k;
+variable col;
+namespace _Method { method main( ) void {
+  Trace("AGENT|START|method=T05_Plate|steps=5");
+  if (samples <= 0) { samples = 96; }
+  columns = 0;
+  left = samples;
+  while (left > 0) { columns = columns + 1; left = left - 8; }
+  Trace("AGENT|MOVE|seq=1|op=initialize|what=instrument");
+  MlStar::StepInitialize2(ML_STAR, 0, 1, 60);
+  Trace("AGENT|DONE|seq=1");
+  Trace("AGENT|LOOP|var=col|count=12|start=0");
+  for (col = 0; col < columns; col++)
+  {
+  left = samples - col * 8;
+  channels = left; if (channels > 8) { channels = 8; }
+  pat = "";
+  for (k = 0; k < 8; k++) { if (k < channels) { pat = pat + "1"; } else { pat = pat + "0"; } }
+  Trace("AGENT|MOVE|seq=2|op=tip_pickup|labware=Tips1000_1|channels=", pat);
+  MlStar::StepTipPickup(ML_STAR, ML_STAR.Tips1000_1, 1, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=2");
+  Trace("AGENT|MOVE|seq=3|op=aspirate|labware=PlateRear|channels=", pat, "|volume_ul=50.0|position=", col*8+1);
+  ML_STAR.PlateRear.SetCurrentPosition(col*8+1);
+  MlStar::StepAspirate(ML_STAR, ML_STAR.PlateRear, 0, 50.0, 0, 0, 0, 0, 2.0, 0, pat, 2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=3");
+  Trace("AGENT|MOVE|seq=4|op=dispense|labware=PlateFront|channels=", pat, "|volume_ul=50.0|position=", col*8+1);
+  ML_STAR.PlateFront.SetCurrentPosition(col*8+1);
+  MlStar::StepDispense(ML_STAR, ML_STAR.PlateFront, 0, 50.0, 1, 0, 0, 2.0, pat, 2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+  Trace("AGENT|DONE|seq=4");
+  Trace("AGENT|MOVE|seq=5|op=tip_eject|channels=", pat);
+  MlStar::StepTipEject(ML_STAR, 1, ML_STAR.Waste, 0, pat, 2, 1, 60);
+  Trace("AGENT|DONE|seq=5");
+  }
+  Trace("AGENT|END|method=T05_Plate|status=OK");
+} }
+// $$author=cyrus$$valid=1$$time=2026-12-28 13:37$$checksum=46568653$$length=084$$

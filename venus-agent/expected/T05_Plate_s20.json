@@ -1,0 +1,359 @@
+{
+  "method": "T05_Plate",
+  "layout": "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\VenusAgentPractice.lay",
+  "steps": [
+    {
+      "seq": 1,
+      "op": "initialize",
+      "what": "instrument"
+    },
+    {
+      "seq": 2,
+      "op": "tip_pickup",
+      "labware": "Tips1000_1",
+      "channels": "11111111",
+      "position": "",
+      "col": 0
+    },
+    {
+      "seq": 3,
+      "op": "aspirate",
+      "labware": "PlateRear",
+      "channels": "11111111",
+      "volume_ul": 50.0,
+      "position": 1,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateRear",
+          "position": "A1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateRear",
+          "position": "B1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateRear",
+          "position": "C1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateRear",
+          "position": "D1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 5,
+          "labware": "PlateRear",
+          "position": "E1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 6,
+          "labware": "PlateRear",
+          "position": "F1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 7,
+          "labware": "PlateRear",
+          "position": "G1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 8,
+          "labware": "PlateRear",
+          "position": "H1",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 0
+    },
+    {
+      "seq": 4,
+      "op": "dispense",
+      "labware": "PlateFront",
+      "channels": "11111111",
+      "volume_ul": 50.0,
+      "position": 1,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateFront",
+          "position": "A1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateFront",
+          "position": "B1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateFront",
+          "position": "C1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateFront",
+          "position": "D1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 5,
+          "labware": "PlateFront",
+          "position": "E1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 6,
+          "labware": "PlateFront",
+          "position": "F1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 7,
+          "labware": "PlateFront",
+          "position": "G1",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 8,
+          "labware": "PlateFront",
+          "position": "H1",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 0
+    },
+    {
+      "seq": 5,
+      "op": "tip_eject",
+      "channels": "11111111",
+      "col": 0
+    },
+    {
+      "seq": 2,
+      "op": "tip_pickup",
+      "labware": "Tips1000_1",
+      "channels": "11111111",
+      "position": "",
+      "col": 1
+    },
+    {
+      "seq": 3,
+      "op": "aspirate",
+      "labware": "PlateRear",
+      "channels": "11111111",
+      "volume_ul": 50.0,
+      "position": 9,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateRear",
+          "position": "A2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateRear",
+          "position": "B2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateRear",
+          "position": "C2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateRear",
+          "position": "D2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 5,
+          "labware": "PlateRear",
+          "position": "E2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 6,
+          "labware": "PlateRear",
+          "position": "F2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 7,
+          "labware": "PlateRear",
+          "position": "G2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 8,
+          "labware": "PlateRear",
+          "position": "H2",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 1
+    },
+    {
+      "seq": 4,
+      "op": "dispense",
+      "labware": "PlateFront",
+      "channels": "11111111",
+      "volume_ul": 50.0,
+      "position": 9,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateFront",
+          "position": "A2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateFront",
+          "position": "B2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateFront",
+          "position": "C2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateFront",
+          "position": "D2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 5,
+          "labware": "PlateFront",
+          "position": "E2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 6,
+          "labware": "PlateFront",
+          "position": "F2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 7,
+          "labware": "PlateFront",
+          "position": "G2",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 8,
+          "labware": "PlateFront",
+          "position": "H2",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 1
+    },
+    {
+      "seq": 5,
+      "op": "tip_eject",
+      "channels": "11111111",
+      "col": 1
+    },
+    {
+      "seq": 2,
+      "op": "tip_pickup",
+      "labware": "Tips1000_1",
+      "channels": "11110000",
+      "position": "",
+      "col": 2
+    },
+    {
+      "seq": 3,
+      "op": "aspirate",
+      "labware": "PlateRear",
+      "channels": "11110000",
+      "volume_ul": 50.0,
+      "position": 17,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateRear",
+          "position": "A3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateRear",
+          "position": "B3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateRear",
+          "position": "C3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateRear",
+          "position": "D3",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 2
+    },
+    {
+      "seq": 4,
+      "op": "dispense",
+      "labware": "PlateFront",
+      "channels": "11110000",
+      "volume_ul": 50.0,
+      "position": 17,
+      "per_channel": [
+        {
+          "channel": 1,
+          "labware": "PlateFront",
+          "position": "A3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 2,
+          "labware": "PlateFront",
+          "position": "B3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 3,
+          "labware": "PlateFront",
+          "position": "C3",
+          "volume_ul": 50.0
+        },
+        {
+          "channel": 4,
+          "labware": "PlateFront",
+          "position": "D3",
+          "volume_ul": 50.0
+        }
+      ],
+      "col": 2
+    },
+    {
+      "seq": 5,
+      "op": "tip_eject",
+      "channels": "11110000",
+      "col": 2
+    }
+  ]
+}

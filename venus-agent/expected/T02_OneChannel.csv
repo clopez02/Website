@@ -1,0 +1,4 @@
+seq,op,channel,labware,position,volume_ul
+2,tip_pickup,1,Tips1000_1,1,
+3,aspirate,1,PlateRear,A1,50.0
+4,dispense,1,PlateFront,A1,50.0
