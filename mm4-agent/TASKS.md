@@ -21,7 +21,31 @@ asked for.
 Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
 our generated method, let a step be edited and saved it.
 
-Task 9 is done, which finishes the training ladder. Next is **task 10**, the Protocol architecture, no longer deferred.
+Task 9 is done, which finishes the original ladder. **Task 11** was added by
+Cyrus on 2026-12-29 and comes before the architecture, since the architecture
+will need it.
+
+### What task 11 has to get right
+
+Two things Cyrus has seen go wrong on EVO. Neither is MM4-specific as a
+*principle*, so both are worth checking here even where the mechanism differs.
+
+**A dropout is a zero, not a smaller n.** Norming 96 wells with A2 flagged
+missing: looping 12 times with a sample count of 95 **skips H12**, because the
+count runs out before the last position. Write **0 for A2 and keep n = 96**.
+This platform already agrees -- a 0 in a VI string turns that channel off
+entirely, and MM4 reported 24 channels for a 24-well pick rather than 96 with
+72 zeros (lesson 10).
+
+**Splitting interacts with the loop count.** When a volume needs two passes,
+a run can **stop after 48 of 96 samples** unless the count is re-initialised
+at the right point of the double loop. Cyrus's remedy on EVO: declare the
+count *inside* the plate loop, set it to the span (8) except on the last pass
+where it is the partial span (`n % span`; n = 12 gives 4), and re-initialise
+it after the split-volume loop. Prove it with the log, not by reasoning about
+it.
+
+**Reuse tips** where the source and destination are the same sample.
 
 The training deck's later exercises -- a daughter plate,
 several plates in one worklist, then a user interface over it -- are the right
@@ -66,6 +90,7 @@ same problem, the agent stops and reports.
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | **Done, 2026-12-29**. A Run Script step clears the variables a run uses, proved by reading them back over the API. [`lessons/09`](lessons/09-a-script-step.md) |
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
+| 11 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one |
 
 ## Why task 0 is not a formality
 
