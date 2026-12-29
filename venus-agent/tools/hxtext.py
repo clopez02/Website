@@ -105,12 +105,35 @@ def build(parts: list[bytes]) -> bytes:
 _TOK = re.compile(rb'(?m)^"((?:[^"\\]|\\.)*)",?\r?$')
 
 
+def _unescape(t: str) -> str:
+    """Take off the escaping these files use inside a quoted value."""
+    out, i = [], 0
+    while i < len(t):
+        if t[i] == '\\' and i + 1 < len(t):
+            out.append({'n': chr(10), 'r': chr(13), 't': chr(9)}.get(t[i + 1], t[i + 1]))
+            i += 2
+        else:
+            out.append(t[i])
+            i += 1
+    return ''.join(out)
+
+
+def _escape(t: str) -> str:
+    """Put it back. A real newline would split the line and lose the value."""
+    out = t.replace('\\', '\\\\').replace('"', '\\' + '"')
+    return out.replace(chr(13), chr(92) + 'r').replace(chr(10), chr(92) + 'n')
+
+
 def tokens(block: bytes) -> list[str]:
-    return [m.group(1).decode("cp1252") for m in _TOK.finditer(block)]
+    """The block's values, with the file's own escaping taken off."""
+    return [_unescape(m.group(1).decode('cp1252')) for m in _TOK.finditer(block)]
 
 
 def emit(kind: str, version: int, name: str, toks: list[str]) -> bytes:
-    lines = [f'"{t}"' for t in toks]
+    # One token to a line, so a real newline inside a value would split it in
+    # two and the value would be lost: VENUS then reports the whole file as a
+    # failed checksum. These files spell a newline inside a value as \n.
+    lines = ['"' + _escape(t) + '"' for t in toks]
     inner = ",\r\n".join(lines)
     return (f"DataDef,{kind},{version},{name},\r\n[\r\n{inner}\r\n];\r\n").encode("cp1252")
 
@@ -171,6 +194,33 @@ def subgroups(toks: list[str], name: str) -> dict[str, tuple[int, int]]:
         else:
             i += 1
     return out
+
+
+def variables_group(deck: dict[str, str],
+                    bound: dict[str, list[list[str]]] | None = None) -> list[str]:
+    """The Variables group of a step: what its values are tied to.
+
+    `deck` maps a sequence, such as ``ML_STAR.PlateRear``, to the parameter
+    that uses it. `bound` maps an HSL variable to the places in the step that
+    read it, each a path of tokens; a value tied to a variable keeps the text
+    tag and VENUS fills it in at run time. Without the entry it reads the
+    variable's name as text and the run stops, or quietly pipettes 0 uL.
+    """
+    body: list[str] = []
+    if bound:
+        body.append("(-534118398")
+        for var, paths in bound.items():
+            body.append(f"({var}")
+            for path in paths:
+                body += ["(" + path[0]] + path[1:] + [")"]
+            body.append(")")
+        body.append(")")
+    if deck:
+        body.append("(-534118399")
+        for seq, param in deck.items():
+            body += [f"({seq}", "(0", "10", param, ")", ")"]
+        body.append(")")
+    return body
 
 
 def deck_variables(bindings: dict[str, str]) -> list[str]:

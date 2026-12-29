@@ -71,6 +71,39 @@ here when a task proves it wrong.
   `<handle>.InitCustomDialog("<guid>"); <handle>.ShowCustomDialog();`. Its
   defaults and XAML are in `Config\HxCustomDialogCompCmd.cfg`, and
   `dialog-test-method` is a working example to copy. *Ran.*
+- Every step needs an entry in the `.med`, even one whose parameters are all in
+  the `.stp`. VENUS writes `"33","1","(1","10","",")",")"` for a plain one, and
+  without it the editor refuses to open the method. *Ran.*
+- **Where the 1000 uL channel steps come from.** The only real blocks on this
+  machine are in `Library\SmartStepCustomizedErrorHandling\SmartStepCustomErrorHandling.stp`,
+  a text HxCfgFile. Copy one, change the guid and the values. *Ran.*
+- **A key's tag has to match its value**: `1` text, `3` integer, `5` float. The
+  library's blocks tie every value to a variable, which is always `1`, so a
+  literal needs the key retagged or the run stops with "Integer value expected:
+  '0' found in key AlwaysInitialize". *Ran.*
+- **A variable as a value needs a line in the step's Variables group.** Keeping
+  the tag at `1` is not enough: VENUS reads the name as text and stops, or reads
+  it as zero and pipettes 0.0 uL in silence. Under `-534118398` goes one entry
+  per variable with a path to each place that reads it; under `-534118399` go the
+  deck sequences. *Ran.*
+- All sixteen channel rows of an aspirate or a dispense need a value, whatever
+  the channel pattern says. The rows are the group `-534183936`, named `1` to
+  `16`; the volume key is `-534183924` on an aspirate and `-534183908` on a
+  dispense. *Ran.*
+- A channel pattern is read one letter at a time, so one left as a variable name
+  gives "ArgumentOutOfRangeException ... Actual value was t". Give every step a
+  pattern even where the channel use ignores it. *Ran.*
+- A real newline inside a value destroys the file: one value to a line means it
+  splits in two and the value is lost, and VENUS blames the checksum. These files
+  spell it `\n`. *Ran.*
+- **The editor is stricter than the runtime.** A `.med` with a stray newline ran
+  perfectly and the Method Editor refused it. A method that runs has not been
+  shown to open: open it. *Ran.*
+- A dialog's boxes are not yet tied to variables. An `HxVariableBinding` written
+  into the XAML by hand does nothing, for a control or for the dialog's return
+  value, whether the operator presses OK or the autoclose fires. What else VENUS
+  records for a bound control is still unknown; bind one in the Method Editor's
+  dialog editor and read the file. *Ran, and still open.*
 - Hand-written code survives the editor: saving a hand-built method from the
   Method Editor wrote back the same `.hsl` byte for byte, footer aside. *Ran.*
 - `execution/analyze` takes the `.hsl` path. Give it the `.med` and it fails the

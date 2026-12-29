@@ -76,11 +76,11 @@ in HSL in the meantime.
 | --- | --- | --- |
 | 0 Practice worktable | **passed**, except the iSWAP reach column | `examples/00-practice-deck/`, `lessons/00-practice-deck.md` |
 | 1 Native file test | **passed**: the agent can write editor-native methods | `examples/01-editor-native/`, `lessons/01-editor-native.md` |
-| 2 One channel, one well | **passed** | `examples/02-one-channel/` |
-| 3 One column, 8 channels | **passed**, 16 tip positions | `examples/03-one-column/` |
-| 4 Loop instead of blocks | **passed**, 5 step calls against 49 | `examples/04-loop/` |
-| 5 Whole plate from a count | **passed** at 8, 20 and 96 | `examples/05-plate/` |
-| 6 Start-up menus | **passed**, by menu and by input, limits and Cancel | `examples/06-menus/` |
+| 2 One channel, one well | **passed**, as HSL and editor-native | `examples/02-one-channel/`, `lessons/02-06-editor-native.md` |
+| 3 One column, 8 channels | **passed**, 16 tip positions, editor-native too | `examples/03-one-column/` |
+| 4 Loop instead of blocks | **passed**, 5 step calls against 49, editor-native too | `examples/04-loop/` |
+| 5 Whole plate from a count | **passed** at 8, 20 and 96, editor-native too | `examples/05-plate/` |
+| 6 Start-up menus | **passed** as HSL; editor-native dialog draws and runs, its boxes not yet tied to variables | `examples/06-menus/` |
 | 7 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
