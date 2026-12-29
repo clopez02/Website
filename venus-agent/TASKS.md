@@ -125,6 +125,7 @@ so there was nothing to probe it with; it belongs with task 9.
 | 11 | Submethods that take parameters | not started |
 | 12 | A library of callable modules, chained end to end | not started |
 | 13 | Workcell method, parameters from a file or the workcell database | not started |
+| 14 | Volumes bigger than one transfer, and keeping the tip when the wells repeat | not started |
 
 ### 0. Practice worktable
 
@@ -266,3 +267,28 @@ workcell database (`wc` schema on `localhost\HAMILTON`), not from an operator
 menu. Abstracting them into menus is a later job, if it is wanted at all.
 **Passes when** three parameter sets, each read from a file, give three runs
 whose traces match their expected results, with no dialog in the way.
+
+### 14. Volumes bigger than one transfer, and keeping the tip
+
+Asked for by Cyrus on 2026-12-29, for every platform, not only VENUS.
+
+A row may ask for more than a tip can hold, and the method has to break it
+into as many aspirate-dispense cycles as it takes rather than refuse it or
+silently pipette the tip's capacity. The other half is the opposite saving:
+when consecutive transfers share the same source and the same destination,
+or the same source on its own, the tip does not need changing, and a method
+that ejects and picks up again burns a rack for nothing.
+
+Both decisions belong to the method, not to whoever writes the worklist.
+
+**Passes when**, for a worklist that mixes ordinary rows with oversized ones:
+
+- a volume above the tip's working capacity comes out as several transfers
+  whose volumes add back to the row's figure, none of them above capacity
+  and none below `minTransferVol`,
+- the split is visible in the trace as repeated aspirate-dispense pairs on
+  the same pair of wells,
+- consecutive rows that share a source and a destination keep one tip, and
+  the tip count in the trace matches what the rule predicts,
+- a row that changes either well takes a fresh tip, and the carry-over rule
+  is written down where an operator can read it.
