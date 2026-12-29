@@ -491,6 +491,37 @@ it lists only parameters somebody has used; the step's own dialog is fuller.
 plate a child needs that the parent does not place. The failure above is
 visible on disk, so there is no reason to spend a run finding it.
 
+## C# scripts
+
+**Ran, task 8.** See [`lessons/09`](lessons/09-a-script-step.md) and
+[`reference/script-api.md`](reference/script-api.md).
+
+- `Run Script` (CommandId `d0c5a4f4-d8f0-496c-a957-3231fec42ea9`) takes one
+  `Filename`, relative to the workspace's `Scripts` folder. The file holds a
+  `public class MMScriptExecutor : IMMScriptExecutor` with
+  `Execute(IMMApp app)`. MM4 **compiles it at run time**, so a mistake is a
+  failing step, not a build error.
+- **`app.OutputMsg(text, isError)` writes into the run log.** Use it for
+  everything a script does, so the log is evidence instead of the script's
+  own say-so, and `runlog.py --contains` can check it.
+- **`app.IsExecuteMode`** tells Test from the real instrument. Use it in
+  anything that moves.
+- A script can **build the worktable at run time**
+  (`AddPlateToWorktable`, `MovePlate`, `SetBarcode`) and **drive another MM4
+  instrument** (`GetMMServer*`). Both **Untested**.
+- **A workspace variable cannot be created from outside MM4.** `SetVariable`
+  answers `UnknownVariable`, and editing `WorkspaceVariables.config` by hand
+  does nothing while the workspace is loaded. So **pass data to a script in a
+  file, not a new variable**: a file in the Scripts folder can be written from
+  outside, and `app.WorkspaceScriptsPath` finds it.
+- **`GetVariableValue` throws** for an unknown name rather than returning
+  null, which kills the run at that step. Catch it.
+- A script's own thrown message comes back through `GetLastErrorMessage`, so
+  it is worth writing one a person can act on.
+- Lists follow Cyrus's convention -- `+` between entries, `&` for a skipped
+  slot -- so positions survive an empty one.
+  [`tools/initlist.py`](tools/initlist.py) reads and writes that form.
+
 ## An unsaved tab is a hard stop
 
 **Ran, task 7.** When MM4 has an editor tab with unsaved changes, nothing can
@@ -498,9 +529,14 @@ be started remotely -- not even under a new filename. The remote API has no
 open, save or close for a method
 ([`reference/remote-api.md`](reference/remote-api.md)), and MM4's document
 tabs are not in the accessibility tree, so they cannot be clicked or keyed in
-the background either. `ClearErrors()` does not help. **Only a person at the machine can clear it**,
-and **the starred tab need not be the one in front**, so every tab has to be
-checked. Any plan
+the background either. `ClearErrors()` does not help.
+
+**When the starred tab is the one in front, an agent can clear it itself**:
+the ribbon's Save button accepts a background click, unlike the document tabs.
+If Save is greyed out there is nothing to save and the block is elsewhere.
+**A starred tab that is not in front still needs a person**, since the tabs
+refuse background clicks and are absent from the accessibility tree -- so
+every tab has to be checked, not just the active one. Any plan
 that assumes an agent runs this unattended has to account for that.
 
 ## The command reference is not the whole catalogue
