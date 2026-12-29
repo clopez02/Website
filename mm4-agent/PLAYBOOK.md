@@ -392,7 +392,15 @@ variables a run reads and declares the locations it will iterate over.
 right there. A wrong type is not a type error; it is a file MM4 cannot see.
 Copy the declared type from a real step, never just the value.
 
-## Two hazards worth knowing before anything else
+## Three hazards worth knowing before anything else
+
+**Ran, task 6. An MM4 editor tab with unsaved changes silently blocks every
+remote start.** `StartMethod` answers **`OK`**, nothing runs, nothing reaches
+the log, and `GetLastMethodResult` keeps reporting the **previous** method's
+**`Success`**. A method that ran perfectly an hour earlier did nothing. Saving
+the tab fixed it at once. `tools/mm4_remote_run.ps1` now insists the last
+result names the method it started; without that check the API's "OK" plus
+"Success" is a false green.
 
 **Ran, task 3. MM4 runs a stale copy of a method it already has open.** A
 `StartMethod` opens the method in an editor tab; a later `StartMethod`, after
@@ -417,6 +425,39 @@ than reading the format.
 Do that before concluding a step cannot do something, and when an error makes
 no sense. `reference/commands.md` was harvested from methods people wrote, so
 it lists only parameters somebody has used; the step's own dialog is fuller.
+
+## Asking the operator
+
+**Ran, task 6.** See [`lessons/07`](lessons/07-input-at-the-start.md).
+
+- `User Input` (CommandId `f5d23139-89eb-489c-ad09-87bcefd9ed5d`, Logic) takes
+  `UserPrompt`, `UserPromptVariable` and `VariableName`, the variable the
+  answer lands in. **There is no range field**: limits are the method's job.
+- **A dialog the running method raises does not deadlock the command server**,
+  unlike one already up when `StartMethod` is called (lesson 01).
+  `StartMethod` returns `OK` and the method waits. Use
+  `mm4_remote_run.ps1 -WaitSeconds` so the default stop does not cancel it.
+- The dialog is its own top-level window, so it can be answered without taking
+  the screen: its text field refuses a background click, but setting the
+  field's value and invoking `OK` both work in the background.
+- **`Expression` is floating point.** `(8+7)/8` is 1.875, so there is no
+  integer ceiling. Count in units instead -- start at 0, step by 8, stop at
+  the total -- and divide only where the result is exact.
+- **`If` has no `<` or `<=` here**; the operators in use are `==`, `>`, `>=`,
+  `Contains`, `Matches`, `Omits`. Write an upper limit as
+  "If over the limit, refuse", with the work in the `Else`.
+- `MM4Client.GetVariable` reads any workspace variable after a run, which makes
+  a one-step probe method enough to settle a question like this.
+
+## The command reference is not the whole catalogue
+
+**Read, task 6.** `reference/commands.md` was harvested from this workspace's
+methods, so it holds only what somebody here has used. The help file's topic
+list is the real catalogue: `Help Documentation\Commands\Core.chm` names
+**nine core commands with no example in LO5042** -- `User Input`,
+`Abort Method`, `Begin ForEach`, `Break`, `Exit method`, `Info`, `Run Exe`,
+`Time past`, `Write To Output`. Check there before concluding MM4 cannot do
+something.
 
 ## Reading the run log
 

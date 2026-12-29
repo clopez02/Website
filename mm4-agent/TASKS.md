@@ -21,7 +21,9 @@ asked for.
 Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
 our generated method, let a step be edited and saved it.
 
-Task 5 is done. The training deck's later exercises -- a daughter plate,
+Task 6 is done. Next is **task 7**, submethods with `Run Sub`.
+
+The training deck's later exercises -- a daughter plate,
 several plates in one worklist, then a user interface over it -- are the right
 material for tasks 6 and 7, so keep using them rather than inventing tasks.
 
@@ -59,7 +61,7 @@ same problem, the agent stops and reports.
 | 3 | **One column, one transfer.** Aspirate from a reservoir and dispense into column 1 of a plate, one volume, channels A01-H01 enabled and the rest off | Native | **Done, 2026-12-29**, except check 5. One aspirate and one dispense, 100 uL, A01-H01 and no other channel. [`lessons/04`](lessons/04-one-column-one-transfer.md) |
 | 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | **Done, 2026-12-29**. 12 passes of one transfer block; dispense columns 0-11, aspirate held at 0. [`lessons/05`](lessons/05-twelve-columns-one-loop.md) |
 | 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | **Done, 2026-12-29**, bar check 5. The deck's normalization exercise: 96 wells, 45 distinct volumes, all matching the worklist. [`lessons/06`](lessons/06-worklist-volumes.md) |
-| 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | 8, 20 and 96 samples pass, and an out-of-range answer is refused before anything moves |
+| 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | **Done, 2026-12-29**. 8/20/96 samples give 1/3/12 columns; 100 samples and 90 uL are both refused with nothing moved. [`lessons/07`](lessons/07-input-at-the-start.md) |
 | 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | A parent method runs both, and each runs on its own |
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | The variables the script sets appear in the log with the values the file gave |
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |

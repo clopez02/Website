@@ -19,7 +19,11 @@ param(
   # name=value pairs set on the workspace before the method starts, for VI
   # strings and other inputs. Workspace variables are shared and they persist,
   # so set every one the method reads; never rely on a leftover value.
-  [string[]]$SetVariable = @()
+  [string[]]$SetVariable = @(),
+  # How long to let the method run before stopping it. A method with a User
+  # Input step waits for a person, so give it enough time to be answered;
+  # the default suits a method that runs by itself.
+  [int]$WaitSeconds = 12
 )
 
 $dll = "C:\Program Files (x86)\Dynamic Devices\MethodManager4\MethodMgr4Client.dll"
@@ -55,11 +59,16 @@ foreach ($pair in $SetVariable) {
 $x = Call "StartMethod" @($Method)
 "StartMethod('$Method'): $($x.Result)"
 
-foreach ($i in 1..4) {
+foreach ($i in 1..([Math]::Max(1, [int][Math]::Ceiling($WaitSeconds / 3.0)))) {
   Start-Sleep -Seconds 3
   $s = Call "GetMethodState" @($null, $null)
   $p = Call "GetProcessPausedFormActive" @($null, $null, $null)
   "  t+$($i*3)s  state=$($s.Args[1])  active='$($s.Args[0])'  pausedForm=$($p.Args[0]) continue=$($p.Args[1]) retry=$($p.Args[2])"
+  if ("$($s.Args[1])" -eq "Busy" -or "$($s.Args[1])" -eq "ErrorPaused") { $seenRunning = $true }
+  # Stop waiting once a method that did start has finished, so a long
+  # -WaitSeconds for an interactive method costs nothing when nobody is
+  # waiting on a dialog.
+  if ($seenRunning -and "$($s.Args[1])" -eq "NoActiveMethod" -and -not $p.Args[0]) { break }
 }
 
 # An error-paused method cannot be stopped: StopMethod returns ApplicationError
@@ -78,7 +87,24 @@ if ($p.Args[0]) {
 }
 Start-Sleep -Seconds 3
 $x = Call "GetLastMethodResult" @($null, $null)
-"GetLastMethodResult: $($x.Result)  method='$($x.Args[0])'  result=$($x.Args[1])"
+$ranMethod = "$($x.Args[0])"
+"GetLastMethodResult: $($x.Result)  method='$ranMethod'  result=$($x.Args[1])"
+
+# MM4 will answer StartMethod with OK and then run nothing at all -- no log
+# line, no state change -- while any editor tab holds unsaved changes. It
+# keeps reporting the PREVIOUS method's Success, so "OK" plus "Success" is
+# not evidence that anything happened. The only cheap proof is that the
+# result names the method we asked for. Seen 2026-12-29, task 6, where a
+# method that had run perfectly an hour earlier silently did nothing.
+$want = [IO.Path]::GetFileNameWithoutExtension($Method)
+if ($ranMethod -notlike "*$want*") {
+  ""
+  "NOTHING RAN. MM4 reported the last result as '$ranMethod', not '$want'."
+  "Most likely an MM4 editor tab has unsaved changes (a '*' on the tab)."
+  "Save or close it, then run again."
+  $c.Disconnect()
+  exit 1
+}
 
 $c.Disconnect()
 "Disconnected."
