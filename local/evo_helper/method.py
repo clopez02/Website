@@ -178,6 +178,8 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
         for q in parts[-1].questions:
             if q.text and not q.low <= q.default <= q.high:
                 raise EvoError(f"Part {n}: {q.name} is {q.default:g}, outside {q.low:g} to {q.high:g}.")
+            if spec.get("unattended"):      # started through the API, with nobody there to answer
+                q.text = ""
     return parts
 
 

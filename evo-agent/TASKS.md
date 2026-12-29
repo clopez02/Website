@@ -1,7 +1,7 @@
 # Practice tasks
 
 Status: **approved by Cyrus and run on 2026-12-28, in EVOware 2.8 with EVOsim.**
-Two items wait for Cyrus: a sign-in for task 7, and the answers in task 10.
+The answers in task 10 wait for Cyrus.
 
 ## Results
 
@@ -18,7 +18,7 @@ in EVOware's log as asked, and nothing extra.
 | 5a | Match for 8, 20 and 96 samples | 96: `EVO_20261228_153458`. A refused file picks up no tips |
 | 5b | Match, 41 transfers | `EVO_20261228_153956`. Three wells were flagged and left out |
 | 6 | Match for 8, 20 and 96 samples | 20 samples to 2 plates: `EVO_20261228_154625`. 250 uL and 4 plates were refused |
-| 7 | **Waiting** | EVOware's API answers "No Logon" until a person signs in through it. `local/start_evo_script.ps1` asks for that, *Untested* |
+| 7 | Match, 8 transfers, with a limit | `EVO_20261228_162133`, the same moves as `EVO_20261228_155805`, started by hand. The API cannot set the values: the script's own steps overwrite them, so the helper writes them in (`"unattended": true`). After EVOware is opened, two boxes still need a click: the sign-in and "System initialization required" |
 | 8 | Match, 80 transfers and 40 mixes, in order | `EVO_20261228_154848` |
 | 9 | Passed, with a limit | Task 11 calls three parts as subroutines. A part's own file has no questions, so to run it alone the helper writes a separate script from the same part |
 | 10 | **Waiting** | Proposed answers written, not agreed. Not tried on local Qwen |

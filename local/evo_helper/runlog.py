@@ -63,7 +63,18 @@ def read_run(path: Path, plan: Plan) -> dict:
             moved.append(Transfer(source, source_well, label, well, volume))
             held[tip] = (source, source_well, left - volume)
     return {"script": names[0], "transfers": moved, "tips": tips, "mixes": mixes, "liquid_classes": classes,
-            "finished": any("Script finished." in x for x in lines)}
+            "finished": _finished(lines)}
+
+
+def _finished(lines: list[str]) -> bool:
+    """A run started in the window logs "Script finished.". One started through the API
+    logs that its thread ended, cancelled or not, and then answers IDLE if it went well."""
+    if any("Script finished." in x for x in lines):
+        return True
+    ended = next((n for n, x in enumerate(lines) if "CScript::Execute finished" in x), None)
+    if ended is None or any('Answer  "0;ERROR"' in x for x in lines):
+        return False
+    return any('Answer  "0;IDLE"' in x for x in lines[ended:])
 
 
 def _drawn_after(transfers) -> Counter:

@@ -48,7 +48,8 @@ multi-dispense, the RoMa and MCA arms, and devices.
 
 After a person has run a script in simulation, `python check_evo_run.py <request> <log>`
 compares EVOware's log with the request. `start_evo_script.ps1` starts a script through
-the API and asks the person for the password; it has not been run yet.
+the API, connected to EVOsim only. Add `"unattended": true` to a method request to write
+its answers into the script, because the API cannot fill in a script's questions.
 
 Settings: `EVOWARE_DIR`, `EVOWARE_DATABASE`, `EVO_WORKLIST_OUT`, `EVO_HELPER_WORK_DIR`.
 

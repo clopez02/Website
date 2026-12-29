@@ -17,7 +17,8 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
 4. Say what was not checked. A clean simulation does not prove pipetting accuracy.
 5. Take labware, tips and liquid classes from this PC's files. Do not invent them.
 6. Repeated passes go in a loop.
-7. The agent never types an EVOware password. A person signs in.
+7. The agent never types an EVOware password. It may use the `agent` account, which
+   has none.
 8. Do not write a checksum by hand. EVOware uses it to notice files changed
    outside EVOware, so let EVOware's API save the file.
 
@@ -165,8 +166,19 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 - Logs are in `AuditTrail\log`. EVOware makes a new `EVO_*.LOG` for each run. *Read.*
 - Both kinds need someone signed in to EVOware. *Read.*
 - **The API needs its own sign-in to start a script.** With EVOware open and signed
-  in, `GetStatus` still answers "No Logon". *Tried.* `local\start_evo_script.ps1` asks
-  the person for the password in their own window, then starts the script in
-  simulation. *Untested until Cyrus runs it, task 7.*
+  in, `GetStatus` still answers "No Logon". *Tried.* `local\start_evo_script.ps1`
+  signs in and starts a script, only when EVOware's log says it is connected to
+  EVOsim (`dongle type3D SIM found`). *Ran, task 7.*
+- For an account without a password (Cyrus made `agent` for this), let the API open
+  EVOware. It fills in the name, and the arrow signs in. If EVOware is already open, the
+  sign-in fails with "Invalid number of operands". *Ran.*
+- The API's simulation flag means offline mode, which reads its tip settings from
+  `[LihaSimulation]` and not `[LihaMachine]`. With EVOsim open, leave the flag at 0. The
+  API then reports "not simulated", which is wrong. *Ran.*
+- `Initialize` fails on EVOsim: "Failed to close doorlocks". Skip it. *Ran.*
+- `PrepareScript` needs a full path, unlike the Script API. *Ran.*
+- **A script's Set Variable steps still ask, and overwrite `SetScriptVariable`.** A run
+  without a person needs a script with its values written in. *Ran.*
+- The status `ERROR` can also mean that a message box is open. *Ran.*
 - When the tip racks have been used up, "Change DiTi labware!" appears and waits. EVOware
   counts tips across runs. *Ran.*

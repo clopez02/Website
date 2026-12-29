@@ -26,7 +26,7 @@ from evo_helper.actions import ACTIONS, ActionError, Helper                   # 
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
 from evo_helper.concentrations import volumes    # noqa: E402
-from evo_helper.runlog import compare, read_run    # noqa: E402
+from evo_helper.runlog import _finished, compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
 from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
 from evo_helper.method import EVEN_VBS, build, one_script, parent, replay, stand_ins    # noqa: E402
@@ -218,6 +218,12 @@ class WorklistLoader(Offline):
         with self.assertRaisesRegex(EvoError, "plainer"):
             loader_steps(plan, Path("C:/lists/a,b.gwl"))
 
+    def test_api_run_counts_as_finished_only_when_idle_after(self):
+        end, idle, error = "[DEBUG] CScript::Execute finished @ Line", 'Pipe 2 Answer  "0;IDLE"', 'Pipe 2 Answer  "0;ERROR"'
+        self.assertTrue(_finished([idle, end, idle]))
+        for bad in ([idle], [idle, end], [error, end], [error, end, idle]):
+            self.assertFalse(_finished(bad), bad)
+
     def test_log_checks_order_and_mixing(self):
         plan = make_plan(spec(stamp(1)), self.config)
         a, b = Transfer("Buffer", 0, "Source", 1, 10), Transfer("Source", 1, "Dest", 1, 10)
@@ -264,6 +270,16 @@ class Methods(Offline):
         _, _, (got, _, _) = self.ready(self.STAMP, nSamples=3, volUl=20)
         self.assertEqual([(t.dest_pos, t.volume_ul) for t in got], [(1, 20), (2, 20), (3, 20)])
         self.assertEqual(self.ready(self.STAMP, nSamples=97)[2], ([], 0, True))
+
+    def test_unattended_asks_nothing(self):
+        plan = make_plan(spec(stamp(1)), self.config)
+        for unattended, asked in ((False, 3), (True, 0)):
+            made = build({"parts": [self.STAMP], "unattended": unattended}, plan, Path("C:/x"))
+            steps = one_script(made)
+            self.assertEqual(sum(',1,"' in s for s in steps if s.startswith("Variable(")), asked)
+        self.assertIn('Variable(nSamples,"11",0', "".join(steps))
+        with self.assertRaisesRegex(EvoError, "outside"):
+            build({"parts": [{**self.STAMP, "samples": 97}], "unattended": True}, plan, Path("C:/x"))
 
     def test_refused_file_stops_the_parent(self):
         csv = Path(self.config.database) / "v.csv"

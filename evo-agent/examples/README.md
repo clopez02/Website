@@ -10,6 +10,7 @@ The runs behind these are in [TASKS.md](../TASKS.md). The requests are in
 | `evo-normalize-csv.json` | 20 samples from `evo-volumes.csv`, native, asks for nSamples | Ran with 8, 20 and 96 samples, match |
 | `evo-normalize-concentrations.json` | Worklist volumes from a CSV of concentrations | Ran, match |
 | `evo-stamp-asked.json` | Stamp up to 3 plates, asks samples, volume and plates | Ran, match |
+| `evo-stamp-unattended.json` | The same with its values written in, for the API | Ran through the API, match |
 | `evo-serial-dilution.json` | 1 to 4 across six columns, with mixing | Ran, match |
 | `evo-workcell.json` | Normalize, dilute, stamp 2 plates, as subroutines of one method | Ran, match |
 | [let-us-decide.md](let-us-decide.md) | Ten requests with proposed outputs | Waiting for Cyrus |
