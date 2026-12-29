@@ -56,6 +56,13 @@ answer at 10.0.0.161-163 and the VVP96 at 10.0.0.178, and none of them is here -
 so every run attempt will fail hardware initialization. Whether Test mode steps
 past that is exactly the unknown.
 
+There is now a lead. MM4 ships its own client, `MethodMgr4Client.dll`, whose
+command list includes `GetExecuteMode` and `SetExecuteMode`, neither of which is
+in the December 2022 document. The same DLL holds a demo form with a button per
+command. So task 0 starts by reading that client rather than by guessing at the
+wire protocol, and the remote key Cyrus supplied is only needed for five of the
+commands -- start, stop, set variable, initialize hardware, connect hardware.
+
 ## A thing to settle early
 
 Whether practice happens in LO5042 or in a workspace made for it. LO5042 carries

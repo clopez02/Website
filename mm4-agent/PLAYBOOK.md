@@ -125,11 +125,43 @@ method's own permission flag.
 **Ran.** The server is off here: `TcpServerEnabled` is `False` in
 `C:\ProgramData\MethodManager4\methodmanager.server.config`.
 
-**Untested, and the question task 0 has to answer:** whether a method can be
-started in Test mode at all from outside the GUI. `GetApplicationState` has a
-`SimulationMode` flag, and `NotExecutionMode` is the error for being in Test
-mode; the two community clients read this differently. Until it is settled,
-nothing here starts a method.
+**Ran.** The December 2022 document is out of date for this build. MM4 ships its
+own client, `MethodMgr4Client.dll`, next to the executable, and its
+`MM4RemoteCommand` enum carries more than the document's sixteen:
+
+`StartMethod`, `StopMethod`, `PauseMethod`, `SetVariable`, `MethodWatch`,
+`GetInput`, `QueryWorktablePlate`, `QueryWorktableBarcode`,
+`QueryWorktableLocation`, `InitializeHardware`, `ConnectHardware`,
+`ClearErrors`, `StartScheduledMethod`, `GetLastErrorMessage`,
+**`GetExecuteMode`**, **`SetExecuteMode`**, `StartMethodAtStep`,
+`StartMethodSingleStep`, `GetWorktablePersistModeOn`,
+`SetWorktablePersistModeOn`, `GetProcessPausedFormActive`,
+`CloseActiveProcessPausedForm`, plus the `GetApplicationState`,
+`GetMethodState`, `GetVariable`, `GetLastMethodResult` and `GetLastError` calls
+the client exposes. Do **not** trust any command numbers worked out from this
+list: the names were read from the assembly's metadata, which is not
+necessarily enum order.
+
+That DLL also holds a demo client form, `MM4ClientForm`, with a button per
+command, and its own description calls it a way "to test the functionality of
+your intended client/server connection". It is the reference for the client
+side, and the thing to read before writing one.
+
+**Ran.** The password is per command, not a session login. MM4's messages name
+exactly five commands that check it: start a method, stop a method, change a
+method variable, initialize hardware, connect hardware. Everything else -- every
+query and every state read -- needs none. Cyrus supplied the key on 2026-12-29
+and said it is not a user account like admin or user; the executable's strings
+agree, carrying it as a literal beside *"Skipped user lookup, password"*. **The
+value is deliberately not written in this repo.** Ask Cyrus, or read it from the
+password box in `MethodMgr4Client.dll`.
+
+**Untested, and still the question task 0 has to answer:** whether a method can
+actually be started in Test mode from outside the GUI. `SetExecuteMode` is the
+obvious lead and did not exist in the document; `GetApplicationState` has a
+`SimulationMode` flag, and `MM4RemoteError.NotExecutionMode` is the error for
+being in Test mode. Until someone has seen it work, nothing here starts a
+method.
 
 **Ran.** MM4 ships no `MethodManager.DX.exe.config` and its executable carries no
 command-line switches. The nearest thing to an unattended start is three
