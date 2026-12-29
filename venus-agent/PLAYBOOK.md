@@ -56,6 +56,21 @@ here when a task proves it wrong.
   `HxPars,HxMetEd_Submethods`. *Ran.*
 - A new section goes in front of the last one, not at the end of the file, and
   the uint32 just before the first section counts them. *Ran.*
+- **An HxCfgFile has a text form and the editor reads it**: `HxCfgFile,3;` then
+  `DataDef,HxPars,3,<guid>,` and a `[ "key", "value", ... ];` list. A `.med` or
+  `.stp` can be written that way with no binary patching, carrying the diagram's
+  base64 blob across from a file VENUS wrote. Hamilton's own
+  `Bin\WebAPI\Samples\...\methods\dialog-test-method.med` is one. *Ran.*
+- These files must keep **CRLF**. The same text with LF is refused as a failed
+  checksum even when the CRC is right, so read and write them as bytes, never in
+  text mode. *Ran.*
+- The footer's `length` is the footer line's own length in a text file, and that
+  plus two in a binary one. *Ran.*
+- A **Custom Dialog** step is CLSID `{998A7CCC-4374-484D-A6ED-E8A4F0EB71BA}`. It
+  needs `dialog <handle>;` beside the variables, and its code is
+  `<handle>.InitCustomDialog("<guid>"); <handle>.ShowCustomDialog();`. Its
+  defaults and XAML are in `Config\HxCustomDialogCompCmd.cfg`, and
+  `dialog-test-method` is a working example to copy. *Ran.*
 - Hand-written code survives the editor: saving a hand-built method from the
   Method Editor wrote back the same `.hsl` byte for byte, footer aside. *Ran.*
 - `execution/analyze` takes the `.hsl` path. Give it the `.med` and it fails the

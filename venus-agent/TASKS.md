@@ -93,10 +93,11 @@ the hand-written code back unchanged. A method is three files that have to agree
 and clones step sections for the binaries, because every parameter name in them is a
 number like `-534183924`. See `lessons/01-editor-native.md`.
 
-One piece is open: a native **Custom Dialog** step. No installed method has one to copy,
-so somebody has to drag one in once in the Method Editor and the agent can clone its
-`.med` section from then on. Until then task 6's menus run through `InputBox` in
-hand-written HSL, which works but shows the editor nothing.
+The dialog step is covered too. Hamilton ships a working one in
+`Bin\WebAPI\Samples\...\methods\dialog-test-method`, and a second Custom Dialog step was
+added to it by hand. That example also showed that a `.med` and a `.stp` can be written as
+**plain text** rather than patched as binary, which is how the agent should write them from
+now on.
 
 Tasks 2 to 6 are written as signed `.hsl` that call `MlStar::Step*`. They run, but they
 are the API form, not the editor form, so converting them is still work to do.

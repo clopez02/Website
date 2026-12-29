@@ -16,6 +16,8 @@ the agent's, so it is not copied here.
 | `K_Loop` | a variable, a loop of 2 and two sequence-position steps added | the editor drew the loop indented; ran Finished, 0 errors, 2 aspirates |
 | `L_Saved` | `K_Loop` saved again from the Method Editor | the `.hsl` came back byte for byte, footer aside; ran Finished, 0 errors |
 
+| `N_TwoDialogs` | a second Custom Dialog step added to Hamilton's `dialog-test-method`, in the text form of the `.med` | the editor listed both dialogs |
+
 Traces are in [`../../runs/`](../../runs/): `H_Rename`, `J_Volume`, `K_Loop`, `L_Saved`.
 
 `K_Loop` as the Method Editor lists it:

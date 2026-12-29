@@ -66,12 +66,59 @@ the tokens under it. `tools/hxbin.py` reads and patches both.
   ML_STAR.MP01". A Sequence: Set Current Position step at the top of the loop
   body fixed it.
 
-## Still open
+## The binaries do not have to be binary
 
-A native **Custom Dialog** step was not built: no installed method has one to
-copy, and the only way to get the template is to drag one in once in the
-Method Editor and read its `.med` section. Task 6's menus run today through
-`InputBox` in hand-written HSL, which works but shows the editor nothing.
+An HxCfgFile has a text form, and the Method Editor reads it. Hamilton's own
+`Bin\WebAPI\Samples\...\methods\dialog-test-method.med` is written that way:
+
+```
+HxCfgFile,3;
+
+ConfigIsValid,Y;
+
+DataDef,ActivityData,1,ActivityData,
+{
+ActivityDocument, "AgAAAAAA...."
+};
+
+DataDef,HxPars,3,b37fd18b_85ba_42df_bcd3a5a47fa13c09,
+[
+"1DialogHandle",
+"customDialogE0A944E4E7BD409f85642A2149147336",
+"1DialogTitle",
+"Dialog",
+...
+];
+```
+
+So a `.med` and a `.stp` can be written as plain text, with no binary
+patching, as long as the diagram's base64 blob is carried across from a file
+VENUS wrote. `tools/hxbin.py` is still what reads the binary ones.
+
+Two things to get right:
+
+- **Keep CRLF.** The same file with LF line endings is refused with "Check sum
+  verification ... failed", even with a correct CRC: VENUS normalises the text
+  before it checks. Read and write these files as bytes, never in text mode.
+- **`length` in the footer** is the footer line's own length in the text files
+  VENUS wrote, where the binary ones use that plus two.
+
+## The Custom Dialog step
+
+`Config\HxCustomDialogCompCmd.cfg` holds the step's defaults, including its
+XAML, and `dialog-test-method` is a complete working example. The step is
+CLSID `{998A7CCC-4374-484D-A6ED-E8A4F0EB71BA}`, it needs a
+`dialog <handle>;` declaration next to the variables, and its code is:
+
+```
+<handle>.InitCustomDialog( "<guid>" );
+<handle>.ShowCustomDialog();
+```
+
+A second dialog step was added to that method by hand, in text, with a new
+guid, a new handle and a new title and caption: `N_TwoDialogs`, which the
+editor opens with both steps listed. So nothing in task 1 needs the GUI after
+all.
 
 ## What it means
 
