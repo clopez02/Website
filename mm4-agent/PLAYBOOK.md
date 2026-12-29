@@ -508,6 +508,32 @@ moving one column has 8.
 only what you mean to change. `methodcheck.py` now checks both of the things
 that were actually missing.
 
+### How to choose an output, when nobody has said
+
+**Cyrus's rule, 2026-12-29.** The person asking can name the style they want
+at the prompt, and then that is the answer. Where they have not -- a complex
+request, or an explicit "let the agent decide" -- the choice is:
+
+> **the most robust and verifiable combination that achieves the result.**
+
+Not the cleverest, not the fewest steps. Two things, together:
+
+- **Robust**: it still does the right thing when the input is not the easy
+  case. This is why a plate picker beats a sample count: a count is right
+  only when the samples fill the plate in order. It is why a worklist beats a
+  native loop for a partial plate, since native pipetting moves whole
+  columns. And it is why a VI built inside the method beats one pushed in
+  from outside, which depends on something nobody can see from the method.
+- **Verifiable**: when it has run, the log says what happened well enough to
+  compare against what was asked. A step that leaves no trace cannot be
+  checked, and on this platform an unchecked step is not a passing one --
+  three separate things here report success while doing nothing or doing the
+  wrong thing. Anything a script does should go through
+  `app.OutputMsg`, for the same reason.
+
+Where the two pull apart, prefer verifiable. A robust method that cannot be
+checked is a method nobody can trust twice.
+
 ### Build the VI inside the method, and show the plate
 
 **Cyrus's answer, task 9.** Two defaults to follow, both corrections to what

@@ -68,6 +68,22 @@ Dispense -> {'A02': 40.0, 'B01': 40.0, 'H12': 40.0}
 A02 and B01 are the test. They sit next to each other in the string but far
 apart on the plate, and they **swap** if the orientation is wrong.
 
+## The rule behind the picks
+
+Cyrus confirmed the other four, and gave the rule the agent should use when
+nobody has specified: the person can require a style at the prompt, and
+otherwise -- a complex request, or an explicit "let the agent decide" -- the
+answer is **the most robust and verifiable combination that achieves the
+result**.
+
+Both corrections above follow from it rather than from taste. A plate picker
+is more robust than a count because a count is only right when the samples
+fill the plate in order. A VI built inside the method is more robust than one
+pushed in, because nothing outside the method has to be set up first. And the
+whole reason this platform needs the *verifiable* half is in the lessons
+before this one: three separate things here report success while doing
+nothing or doing the wrong thing.
+
 ## Portrait and landscape
 
 **Read, from Cyrus, then pinned in tests.** MM4 assigns **landscape**
