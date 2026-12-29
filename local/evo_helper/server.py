@@ -6,6 +6,8 @@
     POST /actions/check_spec  /create_worklist  /create_script
                   /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
+    POST /actions/create_tube_worklist   {"spec": {..., "racks", "dest", "tubes_csv" or "samples" and "volume_ul"}}
+    POST /actions/create_method_script  /simulate_method       {"spec": {..., "parts"}}
     POST /actions/recommend_output                                 {"facts": {...}}
 
 Same limits as the VENUS (8765) and MM4 (8766) helpers: bound to 127.0.0.1, and
@@ -34,6 +36,7 @@ class HelperHandler(BaseHTTPRequestHandler):
     server_version = "evo-helper/1.0"
     helper: Helper
     lock = Lock()                 # one at a time: EVOware's API is one process
+    sim_lock = Lock()
 
     # ---------------------------------------------------------------- plumbing
     def log_message(self, fmt: str, *args) -> None:
@@ -92,7 +95,8 @@ class HelperHandler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path.rstrip("/") or "/"
         try:
-            with self.lock:
+            # A simulation takes minutes. It has its own lock, so /health still answers meanwhile.
+            with self.sim_lock if path == "/actions/simulate_method" else self.lock:
                 payload = self._dispatch(verb, path)
             self._send(200, payload)
         except ActionError as exc:
@@ -119,7 +123,7 @@ class HelperHandler(BaseHTTPRequestHandler):
         elif verb == "POST" and path.startswith("/actions/"):
             name = path.split("/", 2)[2]
             key = {"check_spec": "spec", "create_worklist": "spec", "create_worklist_script": "spec",
-                   "create_method_script": "spec",
+                   "create_method_script": "spec", "create_tube_worklist": "spec", "simulate_method": "spec",
                    "create_script": "spec",
                    "create_csv_script": "spec", "recommend_output": "facts"}.get(name)
             if not key:
@@ -136,7 +140,7 @@ def serve(port: int = DEFAULT_PORT, config: Config | None = None) -> None:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), HelperHandler)
     state = HelperHandler.helper.health()
     print(f"evo-helper on http://127.0.0.1:{port}  actions: {', '.join(ACTIONS)}")
-    print("  EVOware: " + ("installed" if state["installed"] else "not found") + ". Nothing here runs a script.")
+    print("  EVOware: " + ("installed" if state["installed"] else "not found") + ". Scripts run on EVOsim only.")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

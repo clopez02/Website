@@ -24,7 +24,9 @@ def load(path: Path) -> dict:
             if "csv" in part:
                 part["csv"] = str((path.parent / part["csv"]).resolve())
         return spec
-    for key in ("csv", "concentrations"):    # relative to the request's own folder
+    if "racks" in spec and "tubes_csv" not in spec:
+        return spec
+    for key in ("csv", "concentrations", "tubes_csv"):    # relative to the request's own folder
         if key in spec:
             spec[key] = str((path.parent / spec[key]).resolve())
             return spec
@@ -39,7 +41,7 @@ def load(path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method"])
+    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method", "tubes", "simulate"])
     parser.add_argument("spec", type=Path)
     args = parser.parse_args()
     helper, spec = Helper(), load(args.spec)
@@ -47,7 +49,8 @@ def main() -> int:
         print(f"need {q['field']}: {q['question']} {', '.join(q['suggestions'])}")
     try:
         done = {"worklist": helper.create_worklist, "script": helper.create_script,
-                "csv": helper.create_csv_script, "method": helper.create_method_script, "run-worklist": helper.create_worklist_script}[args.kind](spec)
+                "csv": helper.create_csv_script, "method": helper.create_method_script,
+                "tubes": helper.create_tube_worklist, "simulate": helper.simulate_method, "run-worklist": helper.create_worklist_script}[args.kind](spec)
     except (ActionError, EvoError) as exc:
         print(f"error: {exc}")
         return 1

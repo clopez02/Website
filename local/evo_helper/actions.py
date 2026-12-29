@@ -1,10 +1,12 @@
-"""The fixed list of things this helper will do. None of them runs a script."""
+"""The fixed list of things this helper will do. Only `simulate_method` runs anything, on EVOsim."""
 from __future__ import annotations
 
 import json
+import os
 import re
-from dataclasses import replace
+import subprocess
 import uuid
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,10 +15,14 @@ from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
 from .concentrations import expand
 from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
+from .factor import FACTOR_VBS
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
 from .plan import make_plan, questions, worktable_path
 from .recommend import recommend
+from .report import compare_exports, export_step, in_words, printout, read_export
+from .runlog import START, compare, read_run
 from .script import loader_steps, read_steps_back, write_steps
+from .tubes import transfers as tube_transfers
 from .worklist import read_gwl, write_gwl
 from .worktable import EvoError, checksum_ok, read_labware, read_steps, read_worktable
 
@@ -27,13 +33,18 @@ ACTIONS = {
     "recommend_output": "whether a worklist, a native script or the API fits, and why",
     "create_worklist": "write and check an EVOware worklist (.gwl)",
     "create_worklist_script": "write a worklist, and a small native script that loads and runs it",
-    "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, stamp), "
-                            "with every question at the start",
+    "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, "
+                            "dilute samples by a factor, stamp), with every question in one menu at the start",
+    "create_tube_worklist": "write a worklist that moves tubes to a plate, from a file or one to one",
+    "simulate_method": "write a method script, run it on EVOsim, and return the script, a print of it and the results",
     "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
     "create_csv_script": "write and check a native script that reads its volumes from a CSV when it runs",
     "get_output": "one output this helper wrote",
     "list_outputs": "everything this helper has written",
 }
+
+#: Starts a script through EVOware's API, and refuses unless EVOware is connected to EVOsim.
+STARTER = Path(__file__).resolve().parents[1] / "start_evo_script.ps1"
 
 
 class ActionError(Exception):
@@ -56,8 +67,8 @@ class Helper:
             "installed": c.exe.is_file(), "api": c.api_dll.is_file(),
             "worktables": sorted(p.name for p in c.scripts.glob("*.esc")) if c.scripts.is_dir() else [],
             "worklist_out": str(c.worklist_out), "script_out": str(c.scripts / SCRIPT_SUBFOLDER),
-            "can_simulate": False,
-            "simulation": "Not built. EVOware needs a person to sign in before it will run anything.",
+            "can_simulate": c.api_dll.is_file(),
+            "simulation": "EVOsim must be open and EVOware closed. A person presses OK in two EVOware boxes at the start.",
         }
 
     def read_worktable(self, name: str) -> dict:
@@ -152,7 +163,7 @@ class Helper:
         if not spec.get("parts"):
             raise ActionError("Still needed: parts.")
         first = spec["parts"][0]
-        label = first.get("source") or first.get("plate")
+        label = first.get("source") or first.get("plate") or first.get("diluent")
         probe = make_plan({**spec, "transfers": [{"source": label, "source_well": 1, "dest": label, "dest_well": 1,
                                                   "volume_ul": 1}]}, self.config)
         if probe.channels != 8:
@@ -165,13 +176,14 @@ class Helper:
         folder = self.config.scripts / SCRIPT_SUBFOLDER
         files = [folder / f"{self._name(p.title)[1]}.esc" for p in parts]
         steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
+        steps += [export_step(plan)]
         flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
         report = run_checks(plan, *read_steps_back(flat, plan))
         if report["problems"] or stopped:
             raise ActionError("Not written: " + (" ".join(
                 c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
         folder.mkdir(exist_ok=True)
-        for vbs in (VBS, EVEN_VBS):
+        for vbs in (VBS, EVEN_VBS, FACTOR_VBS):
             (folder / vbs.name).write_bytes(vbs.read_bytes())
         if len(parts) > 1:
             for part, file in zip(parts, files):
@@ -180,6 +192,53 @@ class Helper:
                 if not file.is_file():
                     raise ActionError(f"{file.name} was not saved.")
         return self._save(plan, steps, report)
+
+    def create_tube_worklist(self, spec: dict) -> dict:
+        """`racks` and `dest` take the place of `transfers`, with `tubes_csv`, or `samples` and `volume_ul`."""
+        gaps = [k for k in ("racks", "dest") if not spec.get(k)]
+        if gaps:
+            raise ActionError(f"Still needed: {', '.join(gaps)}.")
+        labels = [*spec["racks"], spec["dest"]]
+        probe = make_plan({**spec, "transfers": [{"source": x, "source_well": 1, "dest": x, "dest_well": 1, "volume_ul": 1}
+                                                for x in labels]}, self.config)
+        return self.create_worklist_script({**spec, "transfers": tube_transfers(spec, probe)})
+
+    def simulate_method(self, spec: dict) -> dict:
+        """The script for the lab, and the results of a twin with the same values that asks nothing."""
+        script = self.create_method_script(spec)
+        twin_spec = {**spec, "name": f"{spec.get('name') or 'evo'} sim", "unattended": True}
+        twin = self.create_method_script(twin_spec)
+        moves = lambda lines: [x for x in lines if not x.startswith(("Variable(", "Subroutine("))]
+        if moves(script["lines"]) != moves(twin["lines"]):
+            raise ActionError("The simulated script is not the same as the one for the lab.")
+        parts, plan = self.method_plan(twin_spec)
+        began = datetime.now().timestamp()
+        done = subprocess.run(
+            [str(Path(os.environ["WINDIR"]) / "SysWOW64/WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile",
+             "-ExecutionPolicy", "Bypass", "-File", str(STARTER), "-Script", f"{SCRIPT_SUBFOLDER}\\{Path(twin['path']).name}",
+             "-User", self.config.sim_user, "-NoPassword"], capture_output=True, text=True, timeout=2400, stdin=subprocess.DEVNULL)
+        if done.returncode:
+            raise ActionError(f"The simulation did not finish. {(done.stderr or done.stdout).strip()[:300]}", 502)
+        run = self._results(parts, plan, Path(twin["path"]).name, began)
+        script.update(simulated=True, run=run, simulated_script=twin["path"])
+        self._keep()
+        return script
+
+    def _results(self, parts, plan, script_name: str, began: float) -> dict:
+        logs = self.config.database.parent / "AuditTrail" / "log"
+        fresh = [p for p in logs.glob("EVO_*.LOG") if p.stat().st_mtime >= began]
+        log = next((p for p in fresh if script_name in " ".join(START.findall(p.read_text(encoding="cp1252")))), None)
+        if not log:
+            raise ActionError("EVOware wrote no log for this run.", 502)
+        got = read_run(log, plan)
+        problems = compare(plan, got, sum(p.tips for p in parts), [m for p in parts for m in p.mixes])
+        problems += [] if got["finished"] else ["the log has no end of script"]
+        used = {x for t in plan.transfers for x in (t.source, t.dest)}
+        files = [f for x in sorted(used) for f in self.config.output.glob("*.*")
+                 if f.stem == x and f.is_file() and f.stat().st_mtime >= began]
+        reports = [read_export(f) for f in files]
+        return {"log": str(log), "transfers": len(got["transfers"]), "tips": len(got["tips"]), "mixes": len(got["mixes"]),
+                "differences": problems, "report_differences": compare_exports(plan, reports), "reports": reports}
 
     def _save(self, plan, steps: list[str], report: dict) -> dict:
         output_id, stem = self._name(plan.name)
@@ -196,6 +255,10 @@ class Helper:
             "detail": "EVOware's API saved every step unchanged, signed the file, and sees the same worktable."
             if saved and same_deck else "The saved file is not what was sent to EVOware's API."})
         report["problems"] += not (saved and same_deck)
+        print_file = self.config.worklist_out / f"{stem}.txt"
+        print_file.parent.mkdir(parents=True, exist_ok=True)
+        print_file.write_text(printout(plan.name, path, plan, steps), encoding="utf-8")
+        report = {**report, "print": str(print_file), "contents": in_words(steps, plan)}
         return self._record(output_id, plan.name, "script", path, report, steps,
                             f"Open {SCRIPT_SUBFOLDER}\\{path.name} in the EVOware Script Editor.")
 
@@ -219,6 +282,9 @@ class Helper:
                   "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                   "lines": lines, "next": next_step, "simulated": False, **report}
         self.outputs[output_id] = record
+        self._keep()
+        return record
+
+    def _keep(self) -> None:
         self.config.work_dir.mkdir(parents=True, exist_ok=True)
         self.config.index.write_text(json.dumps(self.outputs, indent=1), encoding="utf-8")
-        return record

@@ -182,3 +182,16 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 - The status `ERROR` can also mean that a message box is open. *Ran.*
 - When the tip racks have been used up, "Change DiTi labware!" appears and waits. EVOware
   counts tips across runs. *Ran.*
+
+## Start-up menu, reports and requests 4 and 9
+
+- **One menu at the start.** *Ran.* The last number of a `Variable(...)` line is "User Query at Script
+  Start". With 1, all those questions come in one table with their limits. Its text column is narrow.
+- **Export Data.** *Ran* (`Export(1,1,1,1,1);` wrote one Lotus file for each labware). Its numbers are
+  in the help, Appendix A: all labware, format bits (4 Excel, 32 text), skip already exported, one
+  record per well, count, then grid, site and step for each labware. Files go to EVOware's `output`.
+- **Dilution by a factor** (`dilute_samples`), **tubes to a plate** (`create_tube_worklist`) and
+  **`simulate_method`**. *Untested in EVOware.* They pass the helper's own checks and tests only.
+  Next: run `run_evo.py simulate examples\evo-dilution-factor.json` with EVOsim open and EVOware
+  closed, and check that the text export has the columns `report.py` expects.
+- **MCA96.** *Untested.* The simulated instrument has only one 8-channel arm.

@@ -1,4 +1,4 @@
-"""Native scripts made of parts, with every question asked at the start.
+"""Native scripts made of parts, with every question asked in one menu at the start.
 
 A part (normalize from a CSV, serial dilution, stamp) is a list of steps that
 only uses variables. One part becomes one script. Several become one script each,
@@ -48,7 +48,7 @@ def ask(q: Question) -> str:
         return f'Variable({q.name},"{q.default}",0,"",0,1.000000,10.000000,1,2,0,0);'
     if not q.text:
         return set_var(q.name, f"{q.default:g}")
-    return f'Variable({q.name},"{q.default:g}",1,"{q.text}",1,{q.low:.6f},{q.high:.6f},0,2,1,0);'
+    return f'Variable({q.name},"{q.default:g}",1,"{q.text}",1,{q.low:.6f},{q.high:.6f},0,2,1,1);'   # the last 1 is "ask at script start"
 
 
 def move(plan: Plan, command: str, label: str, volumes: list[str], first: int = 1, loop: str = "", extra: str = "") -> str:
@@ -92,7 +92,7 @@ def normalize(plan: Plan, source: str, dest: str, csv_path: Path, rows: list[dic
     return Part(
         f"Normalize {dest} from a CSV",
         [Question("csvPath", str(csv_path)),
-         Question("nSamples", samples, "How many samples (1 to 96)?" if asked else "", 1, 96),
+         Question("nSamples", samples, "Samples" if asked else "", 1, 96),
          Question("minUl", low), Question("maxUl", high)],
         [*reset(), 'Comment("Check the whole file before a tip is picked up");', *guarded(vbs, why),
          f'Comment("Add {source} to {dest}, one column at a time");',
@@ -106,9 +106,9 @@ def dilute(plan: Plan, diluent: str, plate: str, columns: int, transfer_ul: floa
     out += [Transfer(plate, 8 * (c - 1) + r, plate, 8 * c + r, transfer_ul) for c in range(1, columns) for r in range(1, 9)]
     return Part(
         f"Serial dilution along {plate}",
-        [Question("dilCols", columns, "Serial dilution: how many columns, with the undiluted one (2 to 12)?", 2, 12),
-         Question("dilTransferUl", transfer_ul, f"Serial dilution: uL carried to the next column ({low:g} to {high:g})?", low, high),
-         Question("dilDiluentUl", diluent_ul, f"Serial dilution: uL of diluent in each well ({low:g} to {high:g})?", low, high)],
+        [Question("dilCols", columns, "Dilution columns, all", 2, 12),
+         Question("dilTransferUl", transfer_ul, "Dilution: carry over uL", low, high),
+         Question("dilDiluentUl", diluent_ul, "Dilution: diluent uL", low, high)],
         [f'Comment("Diluent first, with one set of tips: {diluent} to {plate}");', tips_on(plan),
          'BeginLoop("dilCols-1","diluent");',
          move(plan, "Aspirate", diluent, ["dilDiluentUl"] * 8),
@@ -128,9 +128,9 @@ def stamp(plan: Plan, source: str, dests: list[str], samples: int, volume_ul: fl
           columns_from_dilution: bool = False) -> Part:
     low, high = limits(plan)
     questions = [] if columns_from_dilution else [
-        Question("nSamples", samples, "How many samples (1 to 96)?", 1, 96)]
-    questions += [Question("volUl", volume_ul, f"Stamp: uL per well ({low:g} to {high:g})?", low, high),
-                  Question("nPlates", plates, f"Stamp: how many plates (1 to {len(dests)})?", 1, len(dests))]
+        Question("nSamples", samples, "Samples", 1, 96)]
+    questions += [Question("volUl", volume_ul, "Stamp: uL per well", low, high),
+                  Question("nPlates", plates, "Stamp: plates", 1, len(dests))]
     steps = [set_var("nSamples", "dilCols*8")] if columns_from_dilution else []
     why = "the sample count was refused"
     for n, dest in enumerate(dests, 1):
@@ -144,21 +144,29 @@ def stamp(plan: Plan, source: str, dests: list[str], samples: int, volume_ul: fl
 
 def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
     """The parts a request asks for. `folder` is where the VBScripts are kept."""
+    from .factor import dilute_samples
     parts, diluted = [], None
     for n, p in enumerate(spec["parts"], 1):
         kind = p.get("do")
         need = {"normalize": ("csv", "source", "dest"),
                 "dilute": ("plate", "diluent", "columns", "transfer_ul", "diluent_ul"),
+                "dilute_samples": ("diluent", "factor", "plates"),
                 "stamp": ("source", "dests", "volume_ul")}.get(kind)
         if need is None:
-            raise EvoError(f"Part {n}: 'do' must be normalize, dilute or stamp.")
+            raise EvoError(f"Part {n}: 'do' must be normalize, dilute, dilute_samples or stamp.")
         gaps = [k for k in need if not p.get(k)]
         if gaps:
             raise EvoError(f"Part {n} ({kind}) still needs: {', '.join(gaps)}.")
-        for label in [p.get("source"), p.get("dest"), p.get("plate"), p.get("diluent"), *p.get("dests", [])]:
+        sets = p["plates"] if kind == "dilute_samples" else []
+        if any(not isinstance(x, dict) or not all(x.get(k) for k in ("source", "middle", "dest")) for x in sets):
+            raise EvoError(f"Part {n}: each plate needs a source, a middle and a dest.")
+        trio = [x[k] for x in sets for k in ("source", "middle", "dest")]
+        if len(set(trio)) != len(trio):
+            raise EvoError(f"Part {n}: a plate is used twice.")
+        for label in [p.get("source"), p.get("dest"), p.get("plate"), p.get("diluent"), *p.get("dests", []), *trio]:
             if label and label not in plan.placed:
                 raise EvoError(f"Part {n}: there is no {label!r} on the worktable.")
-        plates = [p.get("dest"), p.get("plate"), *p.get("dests", []), p["source"] if kind == "stamp" else None]
+        plates = [p.get("dest"), p.get("plate"), *p.get("dests", []), p["source"] if kind == "stamp" else None, *trio]
         if any(x and (plan.kind(x).columns, plan.kind(x).rows) != (12, 8) for x in plates):
             raise EvoError(f"Part {n} works on 96 well plates only.")
         if kind == "normalize":
@@ -166,6 +174,8 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
             samples, rows = read_csv(path, p.get("samples"), plan.kind(p["dest"]))
             parts.append(normalize(plan, p["source"], p["dest"], path, rows, samples, folder / VBS.name,
                                    p.get("ask_samples", True)))
+        elif kind == "dilute_samples":
+            parts.append(dilute_samples(plan, p, folder))
         elif kind == "dilute":
             diluted = int(p["columns"])
             parts.append(dilute(plan, p["diluent"], p["plate"], diluted, float(p["transfer_ul"]), float(p["diluent_ul"])))
@@ -184,7 +194,7 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
 
 
 def stand_ins(folder: Path, parts: list[Part], plan: Plan) -> dict:
-    """Python versions of the two VBScripts, for `replay`."""
+    """Python versions of the VBScripts, for `replay`."""
     def even(values: dict) -> None:
         total, column = round(values["nSamples"]), round(values["column"])
         if column == 0:
@@ -209,7 +219,8 @@ def stand_ins(folder: Path, parts: list[Part], plan: Plan) -> dict:
             values.update({f"v{r}": rows.get((column - 1) * 8 + r, 0) for r in range(1, 9)})
         values["csvOk"] = 1
 
-    return {str(folder / EVEN_VBS.name): even, str(folder / VBS.name): from_csv}
+    from .factor import FACTOR_VBS, stand_in
+    return {str(folder / FACTOR_VBS.name): stand_in, str(folder / EVEN_VBS.name): even, str(folder / VBS.name): from_csv}
 
 
 def questions(parts: list[Part]) -> list[str]:
@@ -325,7 +336,7 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                 out.append(f"{name}({','.join(raw[:18] + (raw[18:19] if name == 'Mix' else []))},0,0);")
             elif name in ("GetDITI2", "DropDITI"):
                 out.append(block[i])
-            elif name not in ("Comment", "Else", "EndIf"):
+            elif name not in ("Comment", "Else", "EndIf", "Export"):
                 raise EvoError(f"{name} is not a step this helper writes.")
             i += 1
 

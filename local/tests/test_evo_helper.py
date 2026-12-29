@@ -293,7 +293,7 @@ class Methods(Offline):
         self.assertEqual(got, ([], True))
 
     def test_gaps_are_named(self):
-        for part, words in (({"do": "mix"}, "normalize, dilute or stamp"), ({"do": "dilute", "plate": "Source"}, "diluent"),
+        for part, words in (({"do": "mix"}, "dilute_samples or stamp"), ({"do": "dilute", "plate": "Source"}, "diluent"),
                             ({**self.DILUTE, "transfer_ul": 900}, "outside"), ({**self.STAMP, "dests": ["Nope"]}, "Nope")):
             with self.assertRaisesRegex(EvoError, words):
                 self.ready(part)
@@ -322,6 +322,39 @@ def run_even(values):
         path.write_text(EVEN_VBS.read_text().replace("Option Explicit", shim) + "\nEvoware.Show\n")
         done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
     return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+
+
+@unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+class FactorVolumes(unittest.TestCase):
+    def volumes(self, script_values):
+        import subprocess
+        from evo_helper.factor import FACTOR_VBS
+        lines = [f'  d("{k}") = {v}' for k, v in script_values.items()]
+        shim = "\n".join(["Option Explicit", "Class Host", "Public d", "Sub Class_Initialize", '  Set d = CreateObject("Scripting.Dictionary")',
+                          *lines, "End Sub", "Function GetDoubleVariable(n)", "  GetDoubleVariable = CDbl(d(n))", "End Function",
+                          "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Sub Show", "  Dim k", "  For Each k In d.Keys",
+                          '    WScript.Echo k & "=" & d(k)', "  Next", "End Sub", "End Class", "Dim Evoware", "Set Evoware = New Host"])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "t.vbs"
+            path.write_text(FACTOR_VBS.read_text().replace("Option Explicit", shim, 1) + "\nEvoware.Show\n")
+            done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
+        return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+
+    def test_vbscript_agrees_with_the_stand_in(self):
+        from evo_helper.factor import stand_in
+        base = dict(finalUl=190, oneStepMax=40, minUl=3, maxUl=192.55, tipsThere=288, plateCount=2, samplesP1=20, samplesP2=0,
+                    dilFactor=10, column=-1, nSamples=20, sampleUl=4.75, diluentUl=185.25, mixUl=95)
+        for change in ({}, {"dilFactor": 40}, {"dilFactor": 41}, {"dilFactor": 1600}, {"column": 0}, {"column": 1}, {"column": 3}):
+            values = {**base, **change}
+            got = self.volumes(values)
+            stand_in(values)
+            self.assertEqual(got, {k: float(v) for k, v in values.items()}, change)
+        for change in ({"dilFactor": 1}, {"dilFactor": 5000}, {"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97},
+                       {"dilFactor": 1600, "samplesP1": 96, "samplesP2": 96}):
+            values = {**base, **change}
+            self.assertEqual(self.volumes(values), {}, change)      # the script raised
+            stand_in(values)
+            self.assertEqual(values["csvOk"], 0, change)
 
 
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
@@ -462,7 +495,7 @@ class Http(Offline):
     def test_nothing_runs_a_script(self):
         for name in ("run", "simulate", "start", "logon"):
             self.assertEqual(self.call(f"/actions/{name}", {})[0], 404)
-            self.assertFalse(any(name in a for a in ACTIONS))
+            self.assertFalse(any(name in a for a in ACTIONS if a != "simulate_method"))    # EVOsim only
         code = [l for l in Path(bridge.__file__).with_name("script_api.ps1").read_text().splitlines()
                 if not l.startswith("#")]
         self.assertNotRegex("\n".join(code), r"(?i)logon|StartScript|PrepareScript|SystemClass|ExecuteScript")

@@ -16,3 +16,12 @@ facts out of the sentence is *Untested*.
 | 8 | Stamp the intermediate plate into two or three read plates, depending on the day. | Native script | Will a scientist or operator open and change it in EVOware? |
 | 9 | Move samples from tubes to a plate. | Ask first | Do the wells or volumes change from run to run, or come from a file?; Will a scientist or operator open and change it in EVOware?; Will other software start it, such as a scheduler or the website? |
 | 10 | The robot server gets a fresh pick list from the database and has to run it with nobody there. | Worklist, started through the API | Nothing |
+
+## What Cyrus said (29 December 2026)
+
+- **4:** people will change the bounds. Ask in one start-up menu: dilution factor (for example 10 to
+  1600), and samples per plate for the 8 channels (0 skips a plate) or the number of plates for the
+  MCA96. The website creates the request, simulates it, and returns the file, its contents and the results.
+- **9:** a worklist from a file, because wells and volumes can change. Without a file, one to one:
+  tube 1 to A1, tube 2 to B1.
+- The table above and `evo-let-us-decide.json` are not updated for this yet.

@@ -1,0 +1,42 @@
+{
+  "name": "Dilute by a factor",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Water free dispense",
+  "tips": {
+    "type": "DiTi 200ul Filter LiHa",
+    "channels": 8
+  },
+  "waste": "Waste",
+  "parts": [
+    {
+      "do": "dilute_samples",
+      "diluent": "BS1",
+      "final_ul": 190,
+      "factor": {
+        "default": 100,
+        "low": 10,
+        "high": 1600
+      },
+      "plates": [
+        {
+          "source": "DWP Stamp 1",
+          "middle": "DWP Stamp 4",
+          "dest": "OD Read Plate 1",
+          "samples": 20
+        },
+        {
+          "source": "DWP Stamp 2",
+          "middle": "DWP Stamp 5",
+          "dest": "OD Read Plate 2",
+          "samples": 0
+        },
+        {
+          "source": "DWP Stamp 3",
+          "middle": "DWP Stamp 6",
+          "dest": "OD Read Plate 3",
+          "samples": 8
+        }
+      ]
+    }
+  ]
+}
