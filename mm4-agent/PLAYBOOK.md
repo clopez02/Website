@@ -187,10 +187,20 @@ remote start is refused with `MethodPermissionLevelNotUser` unless it is `True`.
 Fifty of the 51 methods in LO5042 have it `False`. A method the agent means to
 drive remotely has to be written with it set.
 
-**Untested, and the last piece:** an actual remote start. MM4's own login level
-must be `User`, and it auto-grants Administrator from the Windows account here,
-so `StartMethod` returns `PermissionLevelNotUser`. `EnableAllUserLevels` in
-`methodmanager.server.config` is the switch, and it is still `False`. `SetExecuteMode` is the
+**Ran, 2026-12-29 12:16.** It works end to end. With `EnableAllUserLevels` set
+to `True` (Cyrus's approval) and no modal dialog open, `StartMethod` returned
+`OK`, the method ran its eleven steps in one second with no instrument and no
+click, and `GetLastMethodResult` gave `Success`. The log agreed:
+`1 of 1 method(s) completed successfully.`
+
+The method that ran was written by `tools/met.py`, so **MM4 runs a method this
+writer produced** -- most of open question 1, got as a side effect rather than
+from a test built to pass.
+
+Prefer `GetLastMethodResult` over `GetMethodState` for the verdict: a short
+method can finish before the first poll, so polling for "running" is a race.
+Loop iterations show in the log as **repeated step indices**, which is how a
+check counts passes. `SetExecuteMode` is the
 obvious lead and did not exist in the document; `GetApplicationState` has a
 `SimulationMode` flag, and `MM4RemoteError.NotExecutionMode` is the error for
 being in Test mode. Until someone has seen it work, nothing here starts a
@@ -272,8 +282,11 @@ command's parameters; they are the only vendor documentation on this PC.
 Task 0 ran on 2026-12-29 and settled three of these; see
 [`lessons/00-simulation-route.md`](lessons/00-simulation-route.md).
 
-1. Does MM4 open a method written by `tools/met.py` from nothing? (Task 1.)
-2. Does MM4's own save give that file back unchanged? (Task 1.)
+1. ~~Does MM4 open a method written by `tools/met.py`?~~ **Mostly answered:
+   yes.** MM4 loaded, ran and reported `Success` for a file this writer produced
+   (from an existing method, with two properties changed). Still untested: a
+   method built *from nothing*, which is task 2.
+2. Does MM4's own save give that file back unchanged? (Task 1, still open.)
 3. ~~Does Test mode run with no instrument on the network?~~ **Answered: yes.**
    Nothing has to be initialized; closing the hardware dialog is enough.
 4. ~~What does the run log record per step?~~ **Answered: enough.** Step index,
@@ -282,10 +295,8 @@ Task 0 ran on 2026-12-29 and settled three of these; see
    Still unseen: whether a pipetting step logs per-channel volumes to the same
    depth. Task 3 settles that.
 5. ~~Can anything outside the GUI start a method in Test mode?~~ **Answered:
-   yes, in all but one setting.** The server is on and bound to `127.0.0.1`,
-   Test mode can be set and verified remotely, and the conditions a start has to
-   meet are known. `EnableAllUserLevels` is still `False`, so no method has
-   actually been started remotely yet.
+   yes**, done on 2026-12-29 with the result read back. Five conditions, all
+   known and all checkable in advance.
    See [`lessons/01-remote-control.md`](lessons/01-remote-control.md).
 6. ~~Should practice happen in LO5042 or in a workspace made for it?~~
    **Decided: LO5042**, because it opens, runs and has a complete deck, and a new

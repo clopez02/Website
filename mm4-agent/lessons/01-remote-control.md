@@ -6,8 +6,8 @@ workspace LO5042. Cyrus approved turning the TCP server on. Tags are the
 playbook's: **Ran**, **Read**, **Untested**.
 
 This answers open question 5. **A method can be started from outside the GUI,
-and MM4 can be put into Test mode remotely before it is.** What remains is a
-login-level setting, below.
+in Test mode, and its result read back.** It was done at 12:16 on 2026-12-29,
+and the method that ran was one `tools/met.py` had written.
 
 ## Turning the server on
 
@@ -107,13 +107,51 @@ exactly the independent confirmation a safety check wants.
    the file was found and rejected. The workspace log is the only place that
    says which it was.
 
-4. **MM4's own login level must be `User`.** Here MM4 auto-grants Administrator
-   from the Windows account (lesson 00), and `StartMethod` then returns
-   `PermissionLevelNotUser` -- note the name, distinct from the
-   `MethodPermissionLevelNotUser` of condition 2. `EnableAllUserLevels` in
-   `methodmanager.server.config` is the switch for this, and it is **still
-   `False` here**, so no method has yet actually been started remotely. That is
-   the one piece of question 5 left, and it is a setting, not an unknown.
+4. **MM4's own login level must be accepted.** The remote API wants level
+   `User`, and MM4 auto-grants Administrator from the Windows account
+   (lesson 00), so `StartMethod` returned `PermissionLevelNotUser` -- note the
+   name, distinct from the `MethodPermissionLevelNotUser` of condition 2.
+   `EnableAllUserLevels` in `methodmanager.server.config` is the switch, set to
+   `True` with Cyrus's approval on 2026-12-29. MM4 has to be restarted for it.
+
+5. **No modal dialog may be open.** See the hazard below. In practice this means
+   closing the Initialize Workspace Hardware dialog that every workspace open
+   raises, before any remote command.
+
+## It works
+
+**Ran, 2026-12-29 12:16.** With all five satisfied:
+
+```
+SetExecuteMode(false): OK
+GetApplicationState:   OK  state=WorkspaceLoaded, SimulationMode
+StartMethod('AGENT Reagent Drain user.met'): OK
+GetLastMethodResult:   OK  method='AGENT Reagent Drain user.met'  result=Success
+```
+
+and in the workspace log:
+
+```
+12/29/2026 12:16:22.2 Process 'AGENT Reagent Drain user.met' MethodStarted
+...
+12/29/2026 12:16:23.1 Process 'AGENT Reagent Drain user.met' MethodCompleted
+1 of 1 method(s) completed successfully.
+  Concurrent method 'Main' (Main) started at 12/29/2026 12:16:22.1 and finished at 12/29/2026 12:16:23.1
+```
+
+One second, eleven steps, no instrument, no click. **The whole loop the task
+ladder needs -- write a method, start it, read back whether it worked -- is
+closed.**
+
+`GetLastMethodResult` returns `Success` here and `None` when nothing has run,
+so it is the programmatic equivalent of the log's
+`N of M method(s) completed successfully`. Prefer it over `GetMethodState`,
+which was already back to `NoActiveMethod` three seconds later -- a short method
+can finish before the first poll, so polling for "running" is a race.
+
+**Ran.** Loop iterations are visible in the log as **repeated step indices**:
+this method's first loop logged steps 1, 2, 3, 4 and then 1, 2, 3, 4 again. A
+check for task 4 can count passes that way without the method announcing them.
 
 ## The hazard: a modal dialog deadlocks the remote API
 
@@ -157,12 +195,15 @@ Dynamic Devices, and `MACHINE.md` now records it.
 
 ## A file written by met.py
 
-**Ran, partly.** `AGENT Reagent Drain user.met` was written by `tools/met.py`
-from `Reagent Drain.met` with `Name` and `UserPermission` changed, and MM4's
-loader took it as far as the login-level check -- so it parsed, and its
-worktable resource map resolved. That is **not** yet task 1: MM4 has not opened
-it in the editor, and has not saved it back. It does mean the format is not
-being rejected out of hand.
+**Ran.** `AGENT Reagent Drain user.met` was written by `tools/met.py` from
+`Reagent Drain.met` with `Name` and `UserPermission` changed. MM4 loaded it,
+resolved its worktable resource map, ran all eleven steps including both loops,
+and reported `Success`.
+
+So **MM4 runs a method this writer produced.** That is most of open question 1,
+and it was not the point of this lesson, which makes it better evidence than a
+test designed to pass. What task 1 still owes: opening it in the editor and
+saving it from MM4, to see whether the file comes back unchanged.
 
 That file is in the LO5042 workspace, not in this repo. Delete it when task 1
 supersedes it.
@@ -171,4 +212,4 @@ supersedes it.
 
 | Open question | Answer |
 | --- | --- |
-| 5. Can anything outside the GUI start a method in Test mode? | **Yes, in all but one setting.** Test mode can be set and verified remotely; a start needs the method's `UserPermission` true, its labware resolvable, and `EnableAllUserLevels` true for MM4's login level. |
+| 5. Can anything outside the GUI start a method in Test mode? | **Yes.** Done, with the result read back. Five conditions, all known and all checkable in advance. |
