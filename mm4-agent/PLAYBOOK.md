@@ -485,6 +485,37 @@ it lists only parameters somebody has used; the step's own dialog is fuller.
   could upload their own deck rather than us hard-coding placements.
   **Untested**, and worth a task of its own.
 
+### A badly shaped method is refused at load, silently
+
+**Ran, task 9.** MM4 **refuses to load** a method whose pipetting step is the
+wrong shape, and says so **only in its Output pane** --
+`Failed to load Method 'C:\...\X.met'`. Nothing reaches the workspace log,
+and the remote API answers exactly as it does for the unsaved-tab block. So
+`NOTHING RAN` has **two** causes, and the Output pane is the only place that
+tells them apart.
+
+A hand-written Aspirate with six plausible-looking parameters -- `plateName`,
+`liquidClassName`, `airGapVolume` -- was refused this way. What it lacked was
+the plate (`plate` or `plateVariable`; **no real step uses `plateName`**) and
+the per-well blocks.
+
+MM4 **tolerates** a parameter the command does not use: every pipetting step
+built here carries `columnOffset`, which belongs to Load Tips, and all of
+them run. And **the per-well blocks need not number 96** -- a native step
+moving one column has 8.
+
+**So do not hand-write a pipetting step. Copy one that has run**, and change
+only what you mean to change. `methodcheck.py` now checks both of the things
+that were actually missing.
+
+### A zero volume turns a channel off
+
+**Ran, task 9.** A VI string entry of `0` does not move that channel at all:
+MM4 reported **24 channels**, not 96 with 72 zeros. So a partial plate is
+expressible after all, which closes the limitation left open in lesson 07 --
+the fix for "20 samples still moved 24 wells" is a worklist, not a native
+loop.
+
 ### Check an inherited worktable before running
 
 [`tools/methodcheck.py <parent.met>`](tools/methodcheck.py) reports every

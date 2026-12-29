@@ -1,27 +1,85 @@
 """Static checks on a built method, before MM4 is asked to run it.
 
-Task 7 lost a run to a mistake that was visible on disk: the parent called
-submethods with InheritWorktable True, which means the children use the
-PARENT's worktable, and the parent's worktable did not hold a plate a child
-named. MM4 only said so at the failing step, several seconds in.
-
-check_inherited_worktable finds that before anything is started.
+Both checks here came from a run that was lost to something already visible
+on disk. MM4 reports neither in the workspace log, so from outside they look
+exactly like a method that did not run.
 """
 from __future__ import annotations
+import json
 import os
 import re
 from met import Method
 
-# Parameters that name a plate. Aspirate and Dispense use plateName; a
-# worklist-driven step may name it by barcode instead.
-_PLATE_PARAMS = ("plateName", "plateBarcode")
+# Real steps name their plate "plate", or take it from "plateVariable". A
+# hand-written step used "plateName", which no real step uses, and MM4
+# refused to load the method.
+_PLATE_PARAMS = ("plate", "plateName", "plateBarcode")
+
+_CATALOGUE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "..", "reference", "command-parameters.json")
+
+
+def known_parameters(path: str = _CATALOGUE) -> dict:
+    """What each command's parameters look like in the methods people wrote.
+
+    Per command: how many examples the workspace holds, which names appear on
+    every one, and which on only some. Harvested, so it describes what MM4
+    accepts in practice rather than what any document claims.
+    """
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def check_pipetting_steps(method_path: str) -> list[str]:
+    """Check each pipetting step is shaped the way MM4 needs.
+
+    **MM4 refuses to LOAD a method whose pipetting step is the wrong shape**,
+    and says so only in its Output pane -- "Failed to load Method '...'" --
+    never in the workspace log and never through the remote API.
+
+    A hand-written Aspirate with six plausible-looking parameters
+    (``plateName``, ``liquidClassName``, ``airGapVolume`` and so on) was
+    refused that way. The two things it lacked are what this checks:
+
+    * the plate, named by ``plate`` or ``plateVariable``;
+    * the per-well blocks, which carry each channel's volume and whether it
+      is enabled. **Not 96 of them**: a native step that moves one column has
+      8 and runs perfectly. Only having none is wrong.
+
+    Deliberately narrow. MM4 **tolerates** a parameter the command does not
+    use -- every pipetting step built here carries ``columnOffset``, which
+    belongs to Load Tips, and all of them load and run -- so an unknown name
+    is not by itself a problem and flagging one would be a false alarm.
+
+    The lesson behind it: do not hand-write a pipetting step. Copy one that
+    has run, and change only what you mean to change.
+    """
+    problems = []
+    for index, step in enumerate(Method.read(method_path).steps):
+        if not re.match(r"(Aspirate|Dispense)\(", step.command_name):
+            continue
+        named = (step.parameters.get("plate", ("", ""))[1].strip()
+                 or step.parameters.get("plateVariable", ("", ""))[1].strip())
+        if not named:
+            problems.append(
+                f"step [{index}] {step.command_name}: no 'plate' or "
+                f"'plateVariable'. MM4 will refuse to load the method, and "
+                f"will say so only in its Output pane.")
+        wells = {name.split(".", 1)[0] for name in step.parameters
+                 if "." in name and len(name.split(".", 1)[0]) == 3}
+        if not wells:
+            problems.append(
+                f"step [{index}] {step.command_name}: no per-well blocks. "
+                f"MM4 will refuse to load the method, and will say so only in "
+                f"its Output pane.")
+    return problems
 
 
 def plates_named(method: Method) -> set[str]:
     """Every plate name or barcode the method's steps ask for.
 
-    A name that is only a variable reference (#Something#) is skipped: what it
-    will hold is not knowable here.
+    A name that is only a variable reference (#Something#) is skipped: what
+    it will hold is not knowable here.
     """
     found = set()
     for step in method.steps:
@@ -39,9 +97,9 @@ def plates_placed(method: Method) -> set[str]:
     """Every plate name and barcode the method's own worktable map places."""
     placed = set()
     for element in method.worktable_maps:
-        for name in element.iter("Simple"):
-            if name.get("name") in ("Name", "BarcodeId"):
-                value = (name.get("value") or "").strip()
+        for simple in element.iter("Simple"):
+            if simple.get("name") in ("Name", "BarcodeId"):
+                value = (simple.get("value") or "").strip()
                 if value:
                     placed.add(value)
     return placed
@@ -68,17 +126,18 @@ def sub_calls(method: Method) -> list[tuple[str, bool]]:
 def check_inherited_worktable(parent_path: str) -> list[str]:
     """One line per plate a child needs that the parent does not place.
 
-    Empty means the parent's worktable covers every child that inherits it.
+    With ``InheritWorktable`` True the child uses the **parent's** worktable,
+    so the parent has to place everything any child names. Empty means it
+    does.
     """
     parent = Method.read(parent_path)
     methods_dir = os.path.dirname(parent_path)
-
     placed = plates_placed(parent)
 
     problems = []
     for filename, inherit in sub_calls(parent):
         if not inherit:
-            continue  # the child uses its own worktable, so this check does not apply
+            continue  # the child brings its own deck, so this does not apply
         child_path = os.path.join(methods_dir, filename)
         if not os.path.exists(child_path):
             problems.append(f"{filename}: no such method under {methods_dir}")
@@ -88,16 +147,20 @@ def check_inherited_worktable(parent_path: str) -> list[str]:
                 f"{filename} uses plate '{plate}', which the parent's worktable "
                 f"does not place. With InheritWorktable True the child uses the "
                 f"parent's worktable, so MM4 will fail with \"Can not locate a "
-                f"top-most plate with either the name or bar code '{plate}'\"."
-            )
+                f"top-most plate with either the name or bar code '{plate}'\".")
     return problems
+
+
+def check(method_path: str) -> list[str]:
+    """Every check, for one method."""
+    return check_pipetting_steps(method_path) + check_inherited_worktable(method_path)
 
 
 if __name__ == "__main__":
     import sys
     if len(sys.argv) != 2:
-        raise SystemExit("usage: methodcheck.py <parent method.met>")
-    found = check_inherited_worktable(sys.argv[1])
+        raise SystemExit("usage: methodcheck.py <method.met>")
+    found = check(sys.argv[1])
     for line in found:
         print(line)
     print("ok" if not found else f"{len(found)} problem(s)")
