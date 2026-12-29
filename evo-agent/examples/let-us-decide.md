@@ -26,3 +26,6 @@ facts out of the sentence is *Untested*.
   tube 1 to A1, tube 2 to B1.
 - **Plate reading dilutions:** 200 uL total in a 96 well plate (1 in 100 is 2 uL of sample and 198 uL of
   buffer), 100 uL in a 384. Both are base settings in the method.
+- **96 channels:** two stacks of 8 nested 200 uL tip layers are fine for 2 uL and up, unless the request says otherwise.
+  Loading them and discarding their wafer is a part of its own that many methods use.
+- **The deck:** any setup is allowed, and some users have fixed grid positions. Ask for it when it is not given.

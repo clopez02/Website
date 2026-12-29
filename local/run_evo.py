@@ -24,7 +24,7 @@ def load(path: Path) -> dict:
             if "csv" in part:
                 part["csv"] = str((path.parent / part["csv"]).resolve())
         return spec
-    if "racks" in spec and "tubes_csv" not in spec:
+    if "format" in spec or ("racks" in spec and "tubes_csv" not in spec):
         return spec
     for key in ("csv", "concentrations", "tubes_csv"):    # relative to the request's own folder
         if key in spec:
@@ -41,7 +41,7 @@ def load(path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method", "tubes", "simulate"])
+    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method", "tubes", "mca", "simulate"])
     parser.add_argument("spec", type=Path)
     args = parser.parse_args()
     helper, spec = Helper(), load(args.spec)
@@ -50,7 +50,7 @@ def main() -> int:
     try:
         done = {"worklist": helper.create_worklist, "script": helper.create_script,
                 "csv": helper.create_csv_script, "method": helper.create_method_script,
-                "tubes": helper.create_tube_worklist, "simulate": helper.simulate_method, "run-worklist": helper.create_worklist_script}[args.kind](spec)
+                "tubes": helper.create_tube_worklist, "mca": helper.create_mca_dilution, "simulate": helper.simulate_method, "run-worklist": helper.create_worklist_script}[args.kind](spec)
     except (ActionError, EvoError) as exc:
         print(f"error: {exc}")
         return 1

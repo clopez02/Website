@@ -1,0 +1,11 @@
+{
+  "name": "MCA96 dilution into 96",
+  "format": 96,
+  "factor": {
+    "default": 100,
+    "low": 10,
+    "high": 1600
+  },
+  "plates": 2,
+  "first_layer": 8
+}

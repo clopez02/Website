@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import mca
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
@@ -38,6 +39,8 @@ ACTIONS = {
     "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, "
                             "dilute samples by a factor, stamp), with every question in one menu at the start",
     "create_tube_worklist": "write a worklist that moves tubes to a plate, from a file or one to one",
+    "create_mca_dilution": "write a script that dilutes whole plates with the MCA96, into 96 or 384 well plates, "
+                           "with the two nested tip scripts it calls",
     "simulate_method": "write a method script, run it on EVOsim, and return the script, a print of it and the results",
     "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
     "create_csv_script": "write and check a native script that reads its volumes from a CSV when it runs",
@@ -211,6 +214,41 @@ class Helper:
         probe = make_plan({**spec, "transfers": [{"source": x, "source_well": 1, "dest": x, "dest_well": 1, "volume_ul": 1}
                                                 for x in labels]}, self.config)
         return {**spec, "transfers": tube_transfers(spec, probe)}
+
+    def create_mca_dilution(self, spec: dict) -> dict:
+        """`factor`, `plates`, `format` (96 or 384) and `first_layer`. The deck is this helper's own."""
+        folder, kinds = self.config.scripts / SCRIPT_SUBFOLDER, mca.kinds_from(self.config)
+        steps, want = mca.dilution_steps(spec, kinds, folder), mca.wanted(spec)
+        problems = mca.differences(want, mca.follow(mca.play(steps, folder), kinds))
+        if problems:
+            raise ActionError("Not written: " + " ".join(problems))
+        deck = mca.make_deck(self.config)
+        (folder / mca.VBS.name).write_bytes(mca.VBS.read_bytes())
+        name = str(spec.get("name") or f"MCA96 dilution into {spec.get('format', 384)}")
+        output_id, stem = self._name(name)
+        path = folder / f"{stem}.esc"
+        for file, lines in ((mca.TIPS_ON, mca.tips_on_steps()), (mca.TIPS_OFF, mca.tips_off_steps()), (path.name, steps)):
+            if (folder / file).is_file():
+                if read_steps(folder / file) != lines:
+                    raise ActionError(f"{file} is already there and has been changed, so it was left alone.", 409)
+                continue
+            save_script(self.config, f"{SCRIPT_SUBFOLDER}\\{deck.name}", lines, f"{SCRIPT_SUBFOLDER}\\{file}")
+            if not checksum_ok((folder / file).read_bytes()) or read_steps(folder / file) != lines:
+                raise ActionError(f"EVOware did not save {file} as it was written.", 502)
+        words = mca.contents(steps, kinds)
+        text = [name, "=" * len(name), "", f"Script:  {path}", f"Tips:    {mca.TIP}, two stacks of 8 layers", "", "Steps",
+                *(f"{n:4}  {x}" for n, x in enumerate(words, 1))]
+        for title, lines in ((mca.TIPS_ON, mca.tips_on_steps()), (mca.TIPS_OFF, mca.tips_off_steps())):
+            text += ["", title, *(f"{n:4}  {x}" for n, x in enumerate(mca.contents(lines, kinds), 1))]
+        print_file = self.config.worklist_out / f"{stem}.txt"
+        print_file.parent.mkdir(parents=True, exist_ok=True)
+        print_file.write_text("\n".join([*text, ""]), encoding="utf-8")
+        report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_layers": want["layers"],
+                  "files": [str(folder / x) for x in (path.name, mca.TIPS_ON, mca.TIPS_OFF, mca.VBS.name)],
+                  "checks": [{"name": "transfers", "status": "ok",
+                              "detail": f"{len(want['transfers'])} transfers and {want['layers']} tip layers, as asked."}]}
+        return self._record(output_id, name, "script", path, report, steps,
+                            f"Open {SCRIPT_SUBFOLDER}\\{path.name} in the EVOware Script Editor.")
 
     def simulate_method(self, spec: dict) -> dict:
         """The script for the lab, and the results of a twin with the same values that asks nothing."""

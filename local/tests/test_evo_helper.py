@@ -12,6 +12,7 @@ import json
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import urllib.error
 import urllib.request
@@ -21,11 +22,12 @@ from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evo_helper import actions, bridge                                        # noqa: E402
+from evo_helper import actions, bridge, mca                                    # noqa: E402
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
-from evo_helper.concentrations import volumes    # noqa: E402
+from evo_helper.concentrations import volumes as from_concentrations    # noqa: E402
+from evo_helper.factor import volumes   # noqa: E402
 from evo_helper.runlog import _finished, compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
 from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
@@ -369,38 +371,120 @@ class Reports(Offline):
             read_export(path)
 
 
+def run_volume_script(script, script_values):
+    import subprocess
+    lines = [f'  d("{k}") = {v}' for k, v in script_values.items()]
+    shim = "\n".join(["Option Explicit", "Class Host", "Public d", "Sub Class_Initialize", '  Set d = CreateObject("Scripting.Dictionary")',
+                      *lines, "End Sub", "Function GetDoubleVariable(n)", "  GetDoubleVariable = CDbl(d(n))", "End Function",
+                      "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Sub Show", "  Dim k", "  For Each k In d.Keys",
+                      '    WScript.Echo k & "=" & d(k)', "  Next", "End Sub", "End Class", "Dim Evoware", "Set Evoware = New Host"])
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "t.vbs"
+        path.write_text(script.read_text().replace("Option Explicit", shim, 1) + "\nEvoware.Show\n")
+        done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
+    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+
+
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
 class FactorVolumes(unittest.TestCase):
-    def volumes(self, script_values):
-        import subprocess
-        from evo_helper.factor import FACTOR_VBS
-        lines = [f'  d("{k}") = {v}' for k, v in script_values.items()]
-        shim = "\n".join(["Option Explicit", "Class Host", "Public d", "Sub Class_Initialize", '  Set d = CreateObject("Scripting.Dictionary")',
-                          *lines, "End Sub", "Function GetDoubleVariable(n)", "  GetDoubleVariable = CDbl(d(n))", "End Function",
-                          "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Sub Show", "  Dim k", "  For Each k In d.Keys",
-                          '    WScript.Echo k & "=" & d(k)', "  Next", "End Sub", "End Class", "Dim Evoware", "Set Evoware = New Host"])
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "t.vbs"
-            path.write_text(FACTOR_VBS.read_text().replace("Option Explicit", shim, 1) + "\nEvoware.Show\n")
-            done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
-        return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
-
     def test_vbscript_agrees_with_the_stand_in(self):
-        from evo_helper.factor import stand_in
+        from evo_helper.factor import FACTOR_VBS, stand_in
         base = dict(finalUl=200, oneStepMax=100, sampleMin=1, sampleMax=50, diluentMin=3, diluentMax=192.55, sampleTips=96,
                     diluentTips=288, plateCount=2, loads=1, samplesP1=20, samplesP2=0,
                     dilFactor=10, column=-1, nSamples=20, sampleUl=2, diluentUl=99, mixUl=50)
         for change in ({}, {"dilFactor": 100}, {"dilFactor": 101}, {"dilFactor": 1600}, {"finalUl": 100, "dilFactor": 100}, {"column": 0}, {"column": 1}, {"column": 3}):
             values = {**base, **change}
-            got = self.volumes(values)
+            got = run_volume_script(FACTOR_VBS, values)
             stand_in(values)
             self.assertEqual(got, {k: float(v) for k, v in values.items()}, change)
         for change in ({"dilFactor": 1}, {"dilFactor": 50000}, {"dilFactor": 3}, {"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97},
                        {"dilFactor": 1600, "samplesP1": 96, "samplesP2": 96}):
             values = {**base, **change}
-            self.assertEqual(self.volumes(values), {}, change)      # the script raised
+            self.assertEqual(run_volume_script(FACTOR_VBS, values), {}, change)      # the script raised
             stand_in(values)
             self.assertEqual(values["csvOk"], 0, change)
+
+
+MCA_KINDS = {"96 Well Microplate": LabwareType("96 Well Microplate", 12, 8, False, None), "384 Well Plate": LabwareType("384 Well Plate", 24, 16, False, None),
+             "Trough 250ml MCA96": LabwareType("Trough 250ml MCA96", 1, 96, True, None)}
+
+
+class Mca96(unittest.TestCase):
+    folder = Path("C:/scripts")
+
+    def moved(self, change=lambda steps: steps, **spec):
+        steps = change(mca.dilution_steps(spec, MCA_KINDS, self.folder))
+        return mca.wanted(spec), mca.follow(mca.play(steps, self.folder), MCA_KINDS)
+
+    def test_quadrants_cover_a_384_plate_once(self):
+        self.assertEqual([mca.quadrant(n)[0] for n in (1, 2, 3, 4)], [1, 2, 17, 18])         # A1, B1, A2, B2
+        self.assertEqual(sorted(w for n in (1, 2, 3, 4) for w in mca.quadrant(n)), list(range(1, 385)))
+
+    def test_steps_do_what_was_asked(self):
+        for form, factor, plates, layer in ((384, 10, 1, 1), (384, 100, 4, 1), (384, 1600, 4, 8), (96, 100, 2, 8), (96, 101, 3, 5)):
+            want, got = self.moved(format=form, factor=factor, plates=plates, first_layer=layer)
+            self.assertEqual(mca.differences(want, got), [], (form, factor))
+            for t in want["transfers"]:
+                self.assertTrue(2 <= t.volume_ul <= 200)
+
+    def test_every_well_ends_at_its_total(self):
+        for form, total in ((96, 200), (384, 100)):
+            want, _ = self.moved(format=form, factor=100, plates=4)
+            wells = {}
+            for t in want["transfers"]:
+                wells[t.dest, t.dest_pos] = wells.get((t.dest, t.dest_pos), 0) + t.volume_ul
+            self.assertEqual({round(v, 2) for v in wells.values()}, {total})
+
+    def test_print_names_plates_and_wells(self):
+        words = "\n".join(mca.contents(mca.dilution_steps({"format": 384, "plates": 4}, MCA_KINDS, self.folder), MCA_KINDS))
+        for expected in ("Aspirate diluentUl uL from Buffer\n", "to Read Plate 384, head's A1 on B2", "Mix mixUl uL in Read Plate 384, head's A1 on A2, 3 times"):
+            self.assertIn(expected, words)
+        self.assertNotIn("MCAAspirate", words)
+
+    def test_layers_run_down_stack_a_and_then_b(self):
+        self.assertEqual(self.moved(format=384, factor=100, plates=4)[1]["layers"], [0, 2, 4, 6, 8, 10, 12, 14, 1])
+
+    def test_mistakes_are_caught(self):
+        want, got = self.moved(lambda s: [x.replace("sampleUl", "mixUl") for x in s if "Variable" not in x or "sampleUl" not in x], format=96, factor=10)
+        self.assertTrue(mca.differences(want, got))
+        with self.assertRaises(EvoError):         # more picked up than dispensed
+            self.moved(lambda s: [x.replace("sampleUl,23", "mixUl,23") for x in s], format=96, factor=10)
+        with self.assertRaises(EvoError):         # tips never dropped
+            self.moved(lambda s: [x for x in s if "tips-off" not in x], format=96, factor=10)
+        for bad in ({"factor": 5000}, {"plates": 5}, {"format": 1536}, {"first_layer": 17}, {"factor": {"default": 5}}):
+            with self.assertRaises(EvoError):
+                mca.dilution_steps({"format": 96, **bad}, MCA_KINDS, self.folder)
+
+    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+    def test_vbscript_agrees_with_the_stand_in(self):
+        def both(case):
+            factor, final, one = case
+            values = dict(csvOk=0, dilFactor=factor, finalUl=final, tipMin=2, tipMax=200, oneStepMax=one)
+            return run_volume_script(mca.VBS, values), {**{k: float(x) for k, x in values.items()},
+                                                        **volumes(factor, final, one, (2, 200), (2, 200)), "csvOk": 1}
+        with ThreadPoolExecutor(4) as pool:
+            for got, want in pool.map(both, [(f, *x) for f in (10, 50, 51, 100, 101, 1600) for x in ((200, 100), (100, 50))]):
+                self.assertEqual(got, want)
+        self.assertEqual(run_volume_script(mca.VBS, dict(csvOk=0, dilFactor=3000, finalUl=100, tipMin=2, tipMax=200, oneStepMax=50)), {})
+
+    def test_log_is_read(self):
+        text = """E 17:19:18  0 Line    2 : Get DiTis
+              MCA96: Get tips DiTi 200ul Nested MCA96 [8,1] [431]
+E 17:19:23  0 Line    4 : Dispense
+              MCA96: Dispense 82.90\xb5l  1, 2 384 Well Plate [44,1]
+                                        50.00\xb5l "Water free dispense" MCA96 DiTi <20.01 - 200.01\xb5l> Single 
+              MCA96: Mix 50.00\xb5l 3x  2, 1 384 Well Plate [44,1]
+                                  50.00\xb5l "Water free dispense" MCA96 DiTi <20.01 - 200.01\xb5l> Single 
+              MCA96: Drop tips DiTi Nested Waste [8,17]
+              Transfer Labware 'DiTi 200ul Nested MCA96' from Grid 8, Site 1 (DiTi Nest 2+W MCA96 200) to Grid 8, Site 17
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.log"
+            path.write_text(text, encoding="cp1252")
+            got = mca.read_log(path)
+        self.assertEqual(got["moves"], [("Get", 8, 0), ("Dispense", 44, 0, (1, 2), 50.0, 1, "Water free dispense"),
+                                        ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 8, 0)])
+        self.assertFalse(got["finished"])
 
 
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
@@ -453,7 +537,7 @@ class Concentrations(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "c.csv"
             path.write_text(text, encoding="ascii")
-            return volumes(path, target=10, final=100)
+            return from_concentrations(path, target=10, final=100)
 
     def test_sums_and_flags(self):
         made, flagged = self.made("well,conc\nA1,50\nB1,10\nC1,8\nD1,400\nE1,10.1\nF1,0\n")
@@ -583,6 +667,13 @@ class Live(unittest.TestCase):
         self.addCleanup(Path(done["path"]).unlink)
         self.assertEqual((done["problems"], read_steps(Path(done["path"]))), (0, done["lines"]), done["checks"])
         self.assertEqual((LIVE.scripts / "NewScript1.esc").read_bytes(), original)
+
+    @unittest.skipUnless((LIVE.database / "wt_templates" / "Empty.ewt").is_file(), "needs EVOware's empty worktable")
+    def test_mca_dilution_through_evowares_api(self):
+        done = self.helper.create_mca_dilution(load(Path(__file__).parents[1] / "examples" / "evo-mca-384-dilution.json"))
+        path = Path(done["path"])
+        self.addCleanup(path.unlink)
+        self.assertEqual((checksum_ok(path.read_bytes()), read_steps(path), done["tip_layers"]), (True, done["lines"], 9))
 
 
 if __name__ == "__main__":

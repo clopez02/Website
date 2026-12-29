@@ -2,6 +2,7 @@
 
     python check_evo_run.py examples\\evo-one-well.json EVO_20261228_151826.LOG
     python check_evo_run.py examples\\evo-normalize-csv.json <log> 8        (8 samples typed in)
+    python check_evo_run.py examples\\evo-mca-384-dilution.json <log> <reports folder>
 """
 import sys
 from pathlib import Path
@@ -17,6 +18,18 @@ config = helper.config
 log = Path(sys.argv[2])
 log = log if log.is_file() else config.database.parent / "AuditTrail" / "log" / log
 spec = load(Path(sys.argv[1]))
+if "format" in spec:                  # the MCA96
+    from evo_helper import mca
+    from evo_helper.config import SCRIPT_SUBFOLDER
+    moves, problems = mca.check_log(spec, log, mca.kinds_from(config), config.scripts / SCRIPT_SUBFOLDER)
+    if len(sys.argv) > 3:             # the folder with EVOware's reports of that run
+        from evo_helper.report import read_export
+        used = {t.dest for t in mca.wanted(spec)["transfers"]}
+        reports = [read_export(Path(sys.argv[3]) / f"{x}.CSV") for x in sorted(used)]
+        problems += mca.check_reports(spec, reports)
+        print(f"{sum(m['volume_ul'] > 0 for r in reports for m in r['moves'])} dispenses in {len(reports)} reports")
+    print(f"{log.name}: {moves} moves, {'MATCH' if not problems else f'{len(problems)} differences'}", *problems[:10], sep="\n")
+    raise SystemExit(bool(problems))
 spec = helper.tube_spec(spec) if "racks" in spec else spec
 mixes = []
 if "parts" in spec:
