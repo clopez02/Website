@@ -134,3 +134,47 @@ class SeveralRunsInOneLog(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PIPETTING = """\
+12/29/2026 12:46:05.7 Process 'AGENT Task3 One Column v2.met' MethodStarted
+12/29/2026 12:46:05.8 Process 'AGENT Task3 One Column v2.met'[2] 'Aspirate(VVP96)' CommandStarted
+12/29/2026 12:46:05.8 [Lynx.Aspirate(VVP96).VVP96] Plate 'Source_Res', column/row offset (0, 0), X/Y offset (0.00 mm,0.00 mm), height: 2.00 mm.
+12/29/2026 12:46:05.8 [Lynx.Aspirate(VVP96).VVP96] Current tip 'Teach96_DDX'.
+12/29/2026 12:46:05.8 [Lynx.Aspirate(VVP96).VVP96] Aspirate parameters (8): Ch:A01 100.0uL/1.2uL; Ch:B01 100.0uL/1.2uL; Ch:C01 100.0uL/1.2uL; Ch:D01 100.0uL/1.2uL; Ch:E01 100.0uL/1.2uL; Ch:F01 100.0uL/1.2uL; Ch:G01 100.0uL/1.2uL; Ch:H01 100.0uL/1.2uL
+12/29/2026 12:46:05.9 Process 'AGENT Task3 One Column v2.met'[2] 'Aspirate(VVP96)' CommandCompleted
+12/29/2026 12:46:06.0 [Lynx.Dispense(VVP96).VVP96] Dispense parameters (2): Ch:A01 50.0uL/1.4uL; Ch:B01 25.5uL/1.4uL
+12/29/2026 12:46:06.1 Process 'AGENT Task3 One Column v2.met' MethodCompleted
+1 of 1 method(s) completed successfully.
+"""
+
+
+class ReadingChannels(unittest.TestCase):
+    def setUp(self) -> None:
+        self.run = parse(PIPETTING)[0]
+
+    def test_it_reads_both_actions_in_order(self):
+        self.assertEqual([a for a, _ in self.run.pipetting()], ["Aspirate", "Dispense"])
+
+    def test_exactly_the_channels_that_moved(self):
+        _, channels = self.run.pipetting()[0]
+        self.assertEqual(sorted(channels), [f"{r}01" for r in "ABCDEFGH"])
+
+    def test_no_other_channel_is_reported(self):
+        """The pass condition of task 3: the other 88 must be absent."""
+        _, channels = self.run.pipetting()[0]
+        self.assertNotIn("A02", channels)
+        self.assertEqual(len(channels), 8)
+
+    def test_volumes_are_microlitres_not_the_residual(self):
+        _, channels = self.run.pipetting()[1]
+        self.assertEqual(channels, {"A01": 50.0, "B01": 25.5})
+
+    def test_a_count_that_disagrees_with_the_channels_is_an_error(self):
+        """MM4 states the count itself; if the two disagree, do not guess."""
+        bad = PIPETTING.replace("parameters (8)", "parameters (9)")
+        with self.assertRaises(ValueError):
+            parse(bad)[0].pipetting()
+
+    def test_a_run_with_no_pipetting_reports_none(self):
+        self.assertEqual(parse(SUCCESS)[0].pipetting(), [])

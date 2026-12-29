@@ -45,6 +45,9 @@ _STEP = re.compile(
     r"(?P<event>CommandStarted|CommandCompleted|CommandFailed)(?P<tail>.*)"
 )
 _SUMMARY = re.compile(r"(?P<done>\d+) of (?P<total>\d+) method\(s\) completed successfully")
+# [Lynx.Aspirate(VVP96).VVP96] Aspirate parameters (8): Ch:A01 100.0uL/1.2uL; Ch:B01 ...
+_PIPETTE = re.compile(r"(?P<action>Aspirate|Dispense) parameters \((?P<count>\d+)\):(?P<rest>.*)")
+_CHANNEL = re.compile(r"Ch:(?P<well>[A-H]\d{2}) (?P<volume>[\d.]+)uL")
 
 
 @dataclass
@@ -91,6 +94,31 @@ class Run:
 
     def contains(self, text: str) -> bool:
         return any(text in line for line in self.lines)
+
+    def pipetting(self) -> list[tuple[str, dict[str, float]]]:
+        """Every aspirate and dispense, as ``(action, {well: microlitres})``.
+
+        MM4 logs only the channels that were on, with the count in
+        brackets, so an empty dict means nothing moved and a well that is
+        absent did not pipette.  The ``/1.2uL`` after each volume is the
+        residual MM4 worked out, not part of what was asked for.
+        """
+        out: list[tuple[str, dict[str, float]]] = []
+        for line in self.lines:
+            hit = _PIPETTE.search(line)
+            if not hit:
+                continue
+            channels = {
+                m.group("well"): float(m.group("volume"))
+                for m in _CHANNEL.finditer(hit.group("rest"))
+            }
+            if len(channels) != int(hit.group("count")):
+                raise ValueError(
+                    f"MM4 said {hit.group('count')} channels but named "
+                    f"{len(channels)}: {line}"
+                )
+            out.append((hit.group("action"), channels))
+        return out
 
     def comments(self) -> list[str]:
         """What ``Comment`` steps with OutputLog wrote, in order."""
@@ -161,6 +189,18 @@ def last_run(output_dir: str = DEFAULT_OUTPUT, method: str | None = None) -> Run
     return runs[-1]
 
 
+def _spec(text: str) -> dict[str, float]:
+    """``"A01:100,B01:50"`` as a dict.  Empty text means no channel at all."""
+    out: dict[str, float] = {}
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        well, _, volume = part.partition(":")
+        out[well.strip()] = float(volume)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--output-dir", default=DEFAULT_OUTPUT)
@@ -171,6 +211,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--comment", action="append", default=[], metavar="TEXT",
                    help="a Comment step must have written exactly this")
     p.add_argument("--steps", type=int, metavar="N", help="exactly N step starts, loop passes included")
+    p.add_argument("--aspirate", action="append", default=[], metavar="A01:100,B01:100",
+                   help="the nth aspirate moved exactly these volumes and no others")
+    p.add_argument("--dispense", action="append", default=[], metavar="A01:100,B01:100")
     args = p.parse_args(argv)
 
     run = last_run(args.output_dir, args.method)
@@ -189,6 +232,19 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(f"no Comment step wrote {text!r}; it wrote {run.comments()}")
     if args.steps is not None and len(run.started_steps) != args.steps:
         problems.append(f"expected {args.steps} step starts, saw {len(run.started_steps)}")
+
+    for action, wanted in (("Aspirate", args.aspirate), ("Dispense", args.dispense)):
+        seen = [c for a, c in run.pipetting() if a == action]
+        if len(wanted) > len(seen):
+            problems.append(f"expected {len(wanted)} {action.lower()}(s), saw {len(seen)}")
+        for i, spec in enumerate(wanted):
+            if i >= len(seen):
+                break
+            expected = _spec(spec)
+            if seen[i] != expected:
+                problems.append(
+                    f"{action.lower()} {i}: expected {expected}, saw {seen[i]}"
+                )
 
     print(f"run of {run.method!r}: {len(run.started_steps)} step start(s), "
           f"summary {run.completed_methods}/{run.total_methods}")

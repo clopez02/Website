@@ -305,6 +305,48 @@ and ten training decks -- `Day 1 - System Overview` through
 Cyrus pointed at these on 2026-12-29. Read the relevant one before guessing at a
 command's parameters; they are the only vendor documentation on this PC.
 
+## Pipetting
+
+**Ran, task 3.** See [`lessons/04`](lessons/04-one-column-one-transfer.md).
+
+- A pipetting step names a plate by **the name it has on the worktable**, so a
+  pipetting method needs a map with labware in it. `tools/worktable.py` writes
+  one, and **every Id it uses is read from the workspace's `User.*.config`,
+  never invented**. A map need not list every location.
+- **`Set Tip Type(VVP96)` must run first**, or the step fails with
+  *"requires a valid tip type"*. A tip box on the deck is not enough.
+- **A well with no `<well>.*` entries is not a channel.** The workspace's own
+  NGS aspirate lists 16 wells, not 96, so a 96-channel step is only 480
+  parameters when it really needs to be.
+- `inputDataType` absent means the step's own volumes are used; `2` means a
+  worklist supplies them, which all 156 pipetting steps in LO5042 do.
+- The log reports **per-channel volumes**:
+  `Aspirate parameters (8): Ch:A01 100.0uL/1.2uL; ...`, with MM4 stating the
+  count and listing only the channels that were on. The second number is the
+  residual MM4 worked out, not what was asked for.
+
+## Two hazards worth knowing before anything else
+
+**Ran, task 3. MM4 runs a stale copy of a method it already has open.** A
+`StartMethod` opens the method in an editor tab; a later `StartMethod`, after
+the file on disk has changed, reran the **old** version and logged honestly
+about what it ran. Nothing failed -- it was a silent wrong answer. Give each
+build a new filename, or check the log's step names against the method's own.
+
+**Ran, task 3. An error-paused method cannot be stopped, only closed.**
+`StopMethod` returns `ApplicationError` and the method stays `ErrorPaused`.
+`CloseActiveProcessPausedForm($false, $false)` is the remote Quit All and does
+clear it. `tools/mm4_remote_run.ps1` does this after every run; without it one
+failed run leaves MM4 stuck for every run after it.
+
+## When a step seems to do less than it should
+
+**Read, from Cyrus, 2026-12-29.** The manuals in the Help folder are out of
+date. **Clicking a step in MM4 shows parameters the documentation does not.**
+Do that before concluding a step cannot do something, and when an error makes
+no sense. `reference/commands.md` was harvested from methods people wrote, so
+it lists only parameters somebody has used; the step's own dialog is fuller.
+
 ## Reading the run log
 
 **Ran.** `tools/runlog.py` parses `Output\<workspace>_<date>_<time>.log` into

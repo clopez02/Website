@@ -47,8 +47,20 @@ foreach ($i in 1..4) {
   "  t+$($i*3)s  state=$($s.Args[1])  active='$($s.Args[0])'  pausedForm=$($p.Args[0]) continue=$($p.Args[1]) retry=$($p.Args[2])"
 }
 
-$x = Call "StopMethod" @()
-"StopMethod: $($x.Result)"
+# An error-paused method cannot be stopped: StopMethod returns ApplicationError
+# and the method stays ErrorPaused, because MM4 has a Method Error dialog up.
+# CloseActiveProcessPausedForm($false, $false) is the remote Quit All, and it
+# is what makes an unattended run possible at all. Seen 2026-12-29, task 3.
+$p = Call "GetProcessPausedFormActive" @($null, $null, $null)
+if ($p.Args[0]) {
+  "paused form active (continue=$($p.Args[1]) retry=$($p.Args[2])) - closing it"
+  $x = Call "CloseActiveProcessPausedForm" @($false, $false)
+  "CloseActiveProcessPausedForm: $($x.Result)"
+  Start-Sleep -Seconds 2
+} else {
+  $x = Call "StopMethod" @()
+  "StopMethod: $($x.Result)"
+}
 Start-Sleep -Seconds 3
 $x = Call "GetLastMethodResult" @($null, $null)
 "GetLastMethodResult: $($x.Result)  method='$($x.Args[0])'  result=$($x.Args[1])"
