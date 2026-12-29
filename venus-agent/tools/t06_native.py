@@ -21,19 +21,16 @@ TIMEOUT = "5"
 
 def build() -> hslnative.NativeMethod:
     m = hslnative.NativeMethod("T06_Native", hslgen.LAYOUT)
+    # The defaults are set before the dialog, so the operator sees them in the
+    # boxes and changes the ones they care about.
+    m.variable("plates", "1")
+    m.variable("samples", "96")
+    m.variable("volume", "50")
     m.custom_dialog("Run setup", [
         ("plates", "Number of plates", "1", "0"),
         ("samples", "Samples per plate", "96", "0"),
         ("volume", "Volume per sample (uL)", "50", "1"),
     ], timeout=TIMEOUT)
-    # Until the boxes are tied to the variables, and for an operator who leaves
-    # one empty, every number has a value the method can run with.
-    with m.if_then("plates <= 0"):
-        m.variable("plates", "1")
-    with m.if_then("samples <= 0"):
-        m.variable("samples", "96")
-    with m.if_then("volume <= 0"):
-        m.variable("volume", "50")
     m.variable("intPlate")
     m.variable("intColumn")
     m.variable("columns", "(samples + 7) / 8")

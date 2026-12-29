@@ -98,13 +98,23 @@ XAML held in the step itself, and it draws and runs: the trace reads
 `Custom Dialog | <Run setup>, Closed with: <1>`. An autoclose timeout lets a run
 go through unattended.
 
-One piece is still open. A value typed into a box does not reach the method's
-variable yet. Writing Hamilton's own `HxVariableBinding` into the XAML is not
-enough, with the box or with the dialog's return value, and whether the operator
-presses OK or the dialog closes itself. Nothing installed shows what else VENUS
-records for a bound control, so the next step is to bind one in the Method
-Editor's own dialog editor and read what it writes. Until then T06 falls back to
-a default for each number, so it still runs a whole plate.
+**A box is tied to a variable by code, not by the XAML.** This cost a while:
+Hamilton's own `HxVariableBinding`, written into the window's resources by hand,
+does nothing at all - not for a control, not for the dialog's return value,
+whether the operator presses OK or the autoclose fires. Binding one in the Method
+Editor's own dialog editor and reading back the file gave the answer. The
+editor's "In/Out" means the step sets the variable into the box before the dialog
+shows and reads it back after it closes, in the step's own code:
+
+    handle.InitCustomDialog( "<guid>" );
+    handle.SetCustomDialogProperty( "numvolume.Value", volume );
+    handle.ShowCustomDialog();
+    volume = handle.GetCustomDialogProperty( "numvolume.Value" );
+
+The control id, `numvolume`, is the `Name` in the XAML, and `.Value` is the
+property the box holds. Proven by raising the volume box to 15 and pressing OK:
+the run pipetted 15.0 uL. The defaults are set before the dialog, so the operator
+opens it on sensible numbers rather than zeros.
 
 ## Two traps that cost a run each
 
@@ -126,4 +136,4 @@ message. A method that runs has not been shown to open.
 | T03_Native | 9 | Finished, 2 aspirates, 8 volumes each, 0 errors |
 | T04_Native | 7, one loop | Finished, 12 aspirates, 0 errors |
 | T05_Native | 13, an If and a loop | 8, 20, 96 samples: 8, 20, 96 wells |
-| T06_Native | 19, a dialog and two loops | Finished, 12 aspirates, 0 errors |
+| T06_Native | 19, a dialog and two loops | Finished, 12 aspirates, 0 errors; typing 15 in the box pipettes 15.0 uL |

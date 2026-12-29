@@ -311,8 +311,16 @@ class NativeMethod:
             f'TabIndex="9999" Name="buttonOk" Width="78" Height="22" Canvas.Left="290" '
             f'Canvas.Top="{top + 10}">OK</hhcdf:HxButtonCtrl>'
             '</hhcdf:HxCanvasCtrl></Window>')
-        code = (f'{handle}.InitCustomDialog( "%guid%" );\r\n'
-                f'{handle}.ShowCustomDialog();')
+        # The binding is code, not XAML. "In/Out" in the dialog editor means
+        # the method puts the variable into the box before the dialog shows and
+        # takes it back out after the operator closes it.
+        lines = [f'{handle}.InitCustomDialog( "%guid%" );']
+        lines += [f'{handle}.SetCustomDialogProperty( "num{var}.Value", {var} );'
+                  for var, _, _, _ in fields]
+        lines.append(f'{handle}.ShowCustomDialog();')
+        lines += [f'{var} = {handle}.GetCustomDialogProperty( "num{var}.Value" );'
+                  for var, _, _, _ in fields]
+        code = "\r\n".join(lines)
         g = guid()
         on = "1" if timeout != "0" else "0"
         pars = ["1DialogHandle", handle,
@@ -322,7 +330,7 @@ class NativeMethod:
                 "1TemplateName", "Blank", "4AutocloseTimeout", timeout,
                 "(Pictures", ")", "3ParsCommandVersion", "1",
                 "(BlockData", "(1", "1-533921782", "CDStepCustomDialog.bmp",
-                "1-533921779", code.replace("\r\n", "\\n").replace(handle, "%dialogHandle%")
+                "1-533921779", code.replace(handle, "%dialogHandle%")
                 .replace("%guid%", "%instanceId%"), ")", ")",
                 "6TimeoutEnabled", "0", "1Timestamp", "2026-12-28 00:00:00",
                 "(Variables", "(-534118385", f"({handle}", "(0", "10", "DialogHandle",

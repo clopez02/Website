@@ -99,11 +99,13 @@ here when a task proves it wrong.
 - **The editor is stricter than the runtime.** A `.med` with a stray newline ran
   perfectly and the Method Editor refused it. A method that runs has not been
   shown to open: open it. *Ran.*
-- A dialog's boxes are not yet tied to variables. An `HxVariableBinding` written
-  into the XAML by hand does nothing, for a control or for the dialog's return
-  value, whether the operator presses OK or the autoclose fires. What else VENUS
-  records for a bound control is still unknown; bind one in the Method Editor's
-  dialog editor and read the file. *Ran, and still open.*
+- **A dialog's boxes are tied to variables by code, not by the XAML.** An
+  `HxVariableBinding` written into the XAML by hand does nothing. The step's own
+  code carries it: `handle.SetCustomDialogProperty( "numvolume.Value", volume );`
+  before `ShowCustomDialog()`, and
+  `volume = handle.GetCustomDialogProperty( "numvolume.Value" );` after. The id
+  is the control's `Name` in the XAML. Set the defaults before the dialog, so
+  the operator opens it on sensible numbers. *Ran.*
 - Hand-written code survives the editor: saving a hand-built method from the
   Method Editor wrote back the same `.hsl` byte for byte, footer aside. *Ran.*
 - `execution/analyze` takes the `.hsl` path. Give it the `.med` and it fails the

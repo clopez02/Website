@@ -80,7 +80,7 @@ in HSL in the meantime.
 | 3 One column, 8 channels | **passed**, 16 tip positions, editor-native too | `examples/03-one-column/` |
 | 4 Loop instead of blocks | **passed**, 5 step calls against 49, editor-native too | `examples/04-loop/` |
 | 5 Whole plate from a count | **passed** at 8, 20 and 96, editor-native too | `examples/05-plate/` |
-| 6 Start-up menus | **passed** as HSL; editor-native dialog draws and runs, its boxes not yet tied to variables | `examples/06-menus/` |
+| 6 Start-up menus | **passed**, as HSL and editor-native: typing 15 in the dialog pipettes 15.0 uL | `examples/06-menus/` |
 | 7 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
