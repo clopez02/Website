@@ -106,6 +106,17 @@ state; MM4's own app settings are per user, in
 `%LOCALAPPDATA%\MethodManager4\methodmanager.config`, not where the paths
 compiled into the exe suggest.
 
+**Ran, task 2.** A generated method **does not need a worktable map at all**.
+One written with `WorktableResourceMaps` empty loads and runs, and MM4 fills the
+collection in on save with the deck's *shape* -- all 66 locations of worktable
+`Left`, every one empty, 30 KB of it. It names no labware, so it cannot fail
+resource validation, and MM4's own save of it runs.
+
+So **labware in the map is what makes a method machine-specific**, and it gets
+there from the worktable editor, not from having a map. The fewer labware Ids a
+generated method carries, the more portable it is. Put them there deliberately;
+never by copying someone else's map.
+
 **Ran.** A method carries a `WorktableResourceMaps` collection naming labware by
 Id. If the workspace has no definition for one of those Ids, MM4 refuses the
 whole method:
@@ -294,14 +305,29 @@ and ten training decks -- `Day 1 - System Overview` through
 Cyrus pointed at these on 2026-12-29. Read the relevant one before guessing at a
 command's parameters; they are the only vendor documentation on this PC.
 
+## Reading the run log
+
+**Ran.** `tools/runlog.py` parses `Output\<workspace>_<date>_<time>.log` into
+runs and is what checks assert against. Use it rather than reading a log, and
+never treat these as success:
+
+- **`CommandCompleted`** is logged for a step that then fails -- seen on the NGS
+  run, Completed and Failed a tenth of a second apart.
+- **`MethodCompleted`** carries the failure text when a method fails.
+- A **loop logs the same step index again** on each pass, so counting lines is
+  not counting steps. `Run.passes_of(index)` counts passes.
+
+Only `N of M method(s) completed successfully` with no `CommandFailed` counts,
+and a log cut off before that line is a failure, not a pass.
+
 ## Open questions
 
 Task 0 ran on 2026-12-29 and settled three of these; see
 [`lessons/00-simulation-route.md`](lessons/00-simulation-route.md).
 
 1. ~~Does MM4 open a method written by `tools/met.py`?~~ **Answered: yes**, for
-   a method derived from an existing one. A method built *from nothing* is still
-   untested -- task 2, and where an invented `WorktableResourceMaps` would show.
+   a method derived from an existing one *and* for one built from nothing
+   (task 2). See [`lessons/03`](lessons/03-a-method-from-nothing.md).
 2. ~~Does MM4's own save give that file back unchanged?~~ **Answered: yes**, in
    meaning, after `settle()`. Not in bytes, and the writer is not byte-faithful
    either; whether to make it so is open and nothing needs it yet.
@@ -321,6 +347,9 @@ Task 0 ran on 2026-12-29 and settled three of these; see
    workspace would need labware we do not have. Revisit if practice methods start
    getting in the way of real ones.
 7. Does MM4 read the `type` attribute on a parameter value, or infer it?
+10. Can `tools/met.py` write a worktable map with labware in it, for a method
+    that genuinely needs plates, or must that be done in MM4's worktable
+    editor? (Task 3.)
 8. Does a `Run Sub` error name both files in the stack trace? (Task 7.)
 9. What does the per-component `Sim` column in the hardware dialog do, and is it
    different from Test mode?

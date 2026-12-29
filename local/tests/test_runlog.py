@@ -1,0 +1,136 @@
+"""Tests for reading MM4's run log.
+
+Every fixture here is text MM4 actually wrote on this PC on 2026-12-29,
+trimmed.  The point of most of these tests is the three ways the log
+misleads a careless reader, which is why the module exists.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mm4-agent" / "tools"))
+
+from runlog import parse  # noqa: E402
+
+
+SUCCESS = """\
+12/29/2026 12:35:54.3 Process 'AGENT Task2 One Comment.met' MethodStarted
+12/29/2026 12:35:54.3 Process 'AGENT Task2 One Comment.met'[0] 'Comment' CommandStarted
+12/29/2026 12:35:54.3 [Comment] AGENT TASK2 MARKER 7f3c91
+12/29/2026 12:35:54.3 Process 'AGENT Task2 One Comment.met'[0] 'Comment' CommandCompleted
+12/29/2026 12:35:54.3 Process 'AGENT Task2 One Comment.met' MethodCompleted
+1 of 1 method(s) completed successfully.
+"""
+
+# The NGS run of 11:53.  Note that step 4 is logged CommandCompleted and then
+# CommandFailed, and that MethodCompleted carries the failure text.
+FAILURE = """\
+12/29/2026 11:53:57.3 Process 'NGS Multiple Column Types_GN.met' MethodStarted
+12/29/2026 11:53:57.3 Process 'NGS Multiple Column Types_GN.met'[0] 'Comment' CommandStarted
+12/29/2026 11:53:57.4 Process 'NGS Multiple Column Types_GN.met'[0] 'Comment' CommandCompleted
+12/29/2026 11:53:57.8 Process 'NGS Multiple Column Types_GN.met'[4] 'Run Script' CommandStarted
+12/29/2026 11:54:13.5 Process 'NGS Multiple Column Types_GN.met'[4] 'Run Script' CommandCompleted
+12/29/2026 11:54:13.5 Process 'NGS Multiple Column Types_GN.met'[4] 'Run Script' CommandFailed, A C# script 'UserInput.cs' encountered an error.
+12/29/2026 11:54:25.1 Process 'NGS Multiple Column Types_GN.met' MethodCompleted, A C# script 'UserInput.cs' encountered an error.
+0 of 1 method(s) completed successfully.
+"""
+
+# Reagent Drain: two loops, each body run twice.
+LOOPS = """\
+12/29/2026 12:16:22.2 Process 'AGENT Reagent Drain user.met' MethodStarted
+12/29/2026 12:16:22.2 Process 'AGENT Reagent Drain user.met'[0] 'Begin Loop' CommandStarted
+12/29/2026 12:16:22.2 Process 'AGENT Reagent Drain user.met'[0] 'Begin Loop' CommandCompleted
+12/29/2026 12:16:22.3 Process 'AGENT Reagent Drain user.met'[1] 'Expression' CommandStarted
+12/29/2026 12:16:22.3 Process 'AGENT Reagent Drain user.met'[1] 'Expression' CommandCompleted
+12/29/2026 12:16:22.4 Process 'AGENT Reagent Drain user.met'[4] 'Loop Until' CommandStarted
+12/29/2026 12:16:22.4 Process 'AGENT Reagent Drain user.met'[4] 'Loop Until' CommandCompleted
+12/29/2026 12:16:22.4 Process 'AGENT Reagent Drain user.met'[1] 'Expression' CommandStarted
+12/29/2026 12:16:22.5 Process 'AGENT Reagent Drain user.met'[1] 'Expression' CommandCompleted
+12/29/2026 12:16:23.1 Process 'AGENT Reagent Drain user.met' MethodCompleted
+1 of 1 method(s) completed successfully.
+"""
+
+
+class ASuccessfulRun(unittest.TestCase):
+    def setUp(self) -> None:
+        self.run = parse(SUCCESS)[0]
+
+    def test_it_knows_the_method(self):
+        self.assertEqual(self.run.method, "AGENT Task2 One Comment.met")
+
+    def test_it_succeeded(self):
+        self.assertTrue(self.run.succeeded)
+
+    def test_it_reads_what_the_comment_step_wrote(self):
+        self.assertEqual(self.run.comments(), ["AGENT TASK2 MARKER 7f3c91"])
+
+    def test_one_step_started(self):
+        self.assertEqual(len(self.run.started_steps), 1)
+
+
+class AFailedRun(unittest.TestCase):
+    """The three traps, each as a test that would pass wrongly without care."""
+
+    def setUp(self) -> None:
+        self.run = parse(FAILURE)[0]
+
+    def test_it_did_not_succeed(self):
+        self.assertFalse(self.run.succeeded)
+
+    def test_the_failing_step_is_also_logged_completed(self):
+        """CommandCompleted does not mean the step worked."""
+        events = [e.event for e in self.run.events if e.index == 4]
+        self.assertIn("CommandCompleted", events)
+        self.assertIn("CommandFailed", events)
+
+    def test_method_completed_carries_the_failure(self):
+        """MethodCompleted does not mean the method worked."""
+        self.assertIn("UserInput.cs", self.run.failure)
+
+    def test_the_failed_step_is_named(self):
+        self.assertEqual([e.command for e in self.run.failed_steps], ["Run Script"])
+
+    def test_a_zero_summary_is_not_success(self):
+        self.assertEqual((self.run.completed_methods, self.run.total_methods), (0, 1))
+
+
+class LoopPasses(unittest.TestCase):
+    def setUp(self) -> None:
+        self.run = parse(LOOPS)[0]
+
+    def test_a_repeated_index_counts_as_two_passes(self):
+        self.assertEqual(self.run.passes_of(1), 2)
+
+    def test_a_step_run_once_counts_once(self):
+        self.assertEqual(self.run.passes_of(0), 1)
+
+    def test_step_starts_count_passes_not_distinct_steps(self):
+        self.assertEqual(len(self.run.started_steps), 4)
+
+    def test_it_still_succeeded(self):
+        self.assertTrue(self.run.succeeded)
+
+
+class SeveralRunsInOneLog(unittest.TestCase):
+    def test_runs_are_separated_and_ordered(self):
+        runs = parse(SUCCESS + FAILURE + LOOPS)
+        self.assertEqual(len(runs), 3)
+        self.assertTrue(runs[0].succeeded)
+        self.assertFalse(runs[1].succeeded)
+        self.assertTrue(runs[2].succeeded)
+
+    def test_a_run_does_not_pick_up_the_next_ones_lines(self):
+        runs = parse(SUCCESS + FAILURE)
+        self.assertFalse(runs[0].contains("UserInput.cs"))
+
+    def test_a_run_with_no_summary_line_is_not_a_success(self):
+        """A run cut short by MM4 closing must never read as passing."""
+        cut = SUCCESS.rsplit("1 of 1", 1)[0]
+        self.assertFalse(parse(cut)[0].succeeded)
+
+
+if __name__ == "__main__":
+    unittest.main()
