@@ -235,3 +235,61 @@ def deck_variables(bindings: dict[str, str]) -> list[str]:
         body += [f"({seq}", "(0", "10", param, ")", ")"]
     body.append(")")
     return body
+
+
+# --- the binary form -------------------------------------------------------
+# The Method Editor saves .med and .stp as binary HxCfgFile. It is the same
+# token list as the text form, only packed: each DataDef is
+#   pascal-string "Kind,Name" | u16 version | u32 token count | tokens
+# and each token is a length byte followed by its bytes, where 0xff means the
+# length is the next two bytes instead.
+
+def is_binary(data: bytes) -> bool:
+    return not data.startswith(b"HxCfgFile")
+
+
+def _pstr(d, i):
+    n = d[i]
+    i += 1
+    if n == 0xFF:
+        n = int.from_bytes(d[i:i + 2], "little")
+        i += 2
+    return d[i:i + n].decode("cp1252"), i + n
+
+
+def unpack(data: bytes) -> list[tuple[str, int, list[str]]]:
+    """Every DataDef of a binary HxCfgFile, as (kind, name, version, tokens)."""
+    d = FOOTER.sub(b"", data)
+    out, i = [], 0
+    # the first DataDef's name is the first pascal string that parses as
+    # "<kind>,<name>"; walk forward until one does.
+    while i < len(d):
+        try:
+            name, j = _pstr(d, i)
+        except IndexError:
+            break
+        if "," in name and name.split(",")[0].isalnum() and j + 6 <= len(d):
+            version = int.from_bytes(d[j:j + 2], "little")
+            count = int.from_bytes(d[j + 2:j + 6], "little")
+            if 0 < count < 100000:
+                k, toks, ok = j + 6, [], True
+                for _ in range(count):
+                    try:
+                        t, k = _pstr(d, k)
+                    except IndexError:
+                        ok = False
+                        break
+                    toks.append(t)
+                if ok:
+                    kind, _, nm = name.partition(",")
+                    out.append((kind, nm, version, toks))
+                    i = k
+                    continue
+        i += 1
+    return out
+
+
+def to_text(data: bytes, author: str | None = None) -> bytes:
+    """A binary HxCfgFile rewritten in the text form these tools can edit."""
+    parts = [emit(kind, version, name, toks) for kind, name, version, toks in unpack(data)]
+    return build(parts, author)

@@ -15,3 +15,5 @@ failed:
 | [01-editor-native.md](01-editor-native.md) | what an editor-native method is made of, and how to write one |
 | [02-06-writing-hsl.md](02-06-writing-hsl.md) | writing HSL that runs: sequences, liquid classes, arrays, inputs |
 | [02-06-editor-native.md](02-06-editor-native.md) | the same five tasks written as methods the editor opens: where the step templates come from, key tags, variable bindings |
+| [07-worklists.md](07-worklists.md) | a fixed method driven by a CSV: the File steps, reading the file twice so a bad one is refused before Initialize, one tip per transfer |
+| [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |

@@ -128,6 +128,43 @@ here when a task proves it wrong.
 - The highest factor a setting allows is `volTotalUV * baseDF / volMin`, which
   is 4000 at the defaults. Above it the method must refuse, not round. *Read.*
 
+## Worklists
+
+- A worklist keeps the method fixed and lets a file carry the work. `File:
+  Open` ties each **column** of a delimited text file to a **variable** of
+  the method, matched by the name in the header line; every `File: Read`
+  fills them with the next row, and `File: Close` drops the fields.
+- The column name in `AddField` is an *expression*, so give each column a
+  variable of its own holding its name, and never name that variable after
+  the variable the column's value goes into. The editor's own dialog will
+  write `AddField(volume, volume, hslFloat)` and say nothing.
+- Line one is always the header, whatever the "No header row" box says.
+- There is no `while (!Eof())` in the editor. Read the file **twice**: a
+  first pass before Initialize that checks and counts the rows, guarded by
+  `0 == file1.Eof()` inside a Loop with a cap, and a second that loops
+  exactly as many times as the first counted and does the work. A file the
+  method cannot run then costs nothing but a message and an `abort;`.
+- A missing column is the one fault the method cannot phrase itself: it
+  kills `File: Open` with VENUS's own error. Every other rejection should
+  name the row and say what is wrong with it.
+- A channel pattern of `10000000` still steps the sequence on by eight. A
+  single-channel method must tell its tip and waste sequences where to
+  stand, or it exhausts them.
+- String work needs `HSLStrLib.hsl`. Library includes go above the `.res`
+  include, one per line, as ` namespace _Method { #include "..." } `.
+
+## Look it up before guessing
+
+- **What a step is called**: every general step is a registered class.
+  `HKLM\SOFTWARE\Classes\WOW6432Node\CLSID`, default value
+  `Hamilton Method Editor Compound Step <...>`. The whole list is in
+  `lessons/general-steps.md`.
+- **What a step writes**: drop it into a scratch method in the editor, save,
+  and read the files. The editor saves `.med` and `.stp` **packed**, not as
+  text; `hxtext.unpack` reads that form.
+- **What code a step generates**: grep the installed methods under
+  `C:\Program Files (x86)\Hamilton\Methods` for its class id.
+
 ## Decks
 
 - **This PC's instrument is a VANTAGE**, not a classic STAR: deck `ML_STAR2.dck`,

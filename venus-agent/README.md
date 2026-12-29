@@ -44,13 +44,15 @@ the VENUS licence terms before publishing them.
   settings a scientist changes; `venusrun.py` runs a method in simulation and keeps the
   trace; `check_trace.py` reconciles the two; `check_dilution.py` checks the dilution math
   against a real run; `t00_` to `t06_` build each task's method as HSL, and
-  `t02_native.py` to `t06_native.py` build the same tasks as editor-native methods.
+  `t02_native.py` to `t07_native.py` build the same tasks as editor-native methods;
+  `t07_native.py` also writes the sample worklists it is run against.
 - `expected/` - what each method said it would do, written before its run.
 - `runs/` - the trace of every run, as it came back.
 - `examples/`, `lessons/` - what each task produced, and what it cost to learn.
 - `methods/T01_Native/` - the probes from task 1, written by hand to work out what an
   editor-native method is made of.
-- `methods/T02_Native/` to `methods/T06_Native/` - tasks 2 to 6 as methods the Method
+- `worklists/` - the CSVs task 7 is run against: one good, four that must be refused.
+- `methods/T02_Native/` to `methods/T07_Native/` - tasks 2 to 7 as methods the Method
   Editor opens, every one of them run in simulation.
 - `methods/` - a copy of everything the generator wrote into
   `C:\Program Files (x86)\Hamilton\Methods\VenusAgent\`: the practice layout, the

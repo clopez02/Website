@@ -84,7 +84,18 @@ GENERAL = {
     "SetPosition": "{B31F353A-5D80-11d4-A5EB-0050DA737D89}",
     "SetCount":    "{B31F353C-5D80-11d4-A5EB-0050DA737D89}",
     "If":          "{B31F3531-5D80-11d4-A5EB-0050DA737D89}",
+    "Break":       "{B31F3533-5D80-11d4-A5EB-0050DA737D89}",
+    "FileOpen":    "{B31F3534-5D80-11d4-A5EB-0050DA737D89}",
+    "FileRead":    "{B31F3536-5D80-11d4-A5EB-0050DA737D89}",
+    "FileClose":   "{B31F3538-5D80-11d4-A5EB-0050DA737D89}",
+    "Abort":       "{930D6C31-8EFB-11d4-A3BA-002035848439}",
+    "UserOutput":  "{21E07B31-8D2E-11d4-A3B8-002035848439}",
 }
+
+# a worklist column's type, as the File: Open step writes it
+FIELD_TYPE = {"string": ("12041", "hslString"),
+              "float":  ("12040", "hslFloat"),
+              "integer": ("12042", "hslInteger")}
 
 DIALOG_CLSID = "{998A7CCC-4374-484D-A6ED-E8A4F0EB71BA}"
 
@@ -155,6 +166,7 @@ class NativeMethod:
     blocks: list[bytes] = field(default_factory=list)                 # .stp blocks
     general: list[bytes] = field(default_factory=list)                # .med blocks
     decls: list[str] = field(default_factory=list)
+    libs: list[str] = field(default_factory=list)
     _lib: dict[str, bytes] = field(default_factory=_library)
     _n: int = 0
 
@@ -340,6 +352,144 @@ class NativeMethod:
         self.general.append(hxtext.emit("HxPars", 3, g, pars))
         return g
 
+    # ------------------------------------------------------------- worklists
+    # A worklist keeps the method fixed and lets a file carry the work. The
+    # File: Open step maps the file's named columns straight onto method
+    # variables, so every File: Read fills them with the next row.
+
+    def file_open(self, handle: str, path: str,
+                  columns: list[tuple[str, str, str]], delimiter: str = ",",
+                  header: bool = True) -> str:
+        """Open a delimited text file for reading, one variable per column.
+
+        `columns` is (column name in the file, method variable, type). With
+        `header` false the file has no header line and the columns are taken
+        in order, which is what lets a method check the header itself and say
+        plainly what is wrong with it.
+        """
+        if not header:
+            columns = [(str(n), var, kind)
+                       for n, (_, var, kind) in enumerate(columns, start=1)]
+        if f"file {handle};" not in self.decls:
+            self.decls.append(f"file {handle};")
+        for _, var, _ in columns:
+            if f"variable {var};" not in self.decls:
+                self.decls.append(f"variable {var};")
+        # the column's name is an expression, not a literal, so it needs a
+        # variable of its own holding the name the file's header row uses
+        for name, _, _ in columns:
+            self.variable("col" + name, f'"{name}"')
+        lines = [f'{handle}.AddField(col{name}, {var}, {FIELD_TYPE[kind][1]}'
+                 + (", 255);" if kind == "string" else ");")
+                 for name, var, kind in columns]
+        lines.append(f'{handle}.SetDelimiter("{delimiter}");')
+        lines.append(f"if( 0 == {handle}.Open({path}, hslRead) )")
+        lines.append("{")
+        lines.append("    MECC::RaiseRuntimeErrorEx(-1523711743, MECC::IDS::stepNameFileOpen,"
+                     f' MECC::IDS::errorStepFileOpenFailed, {path}, "HxMetEdCompCmd");')
+        lines.append("}")
+        code = "\r\n".join(lines)
+        fields: list[str] = ["(Field"]
+        for n, (name, var, kind) in enumerate(columns, start=1):
+            fields += [f"({n}", "3FieldType", FIELD_TYPE[kind][0],
+                       "1FieldVariable", var, "1FieldName", "col" + name]
+            if kind == "string":
+                fields += ["3FieldWidth", "255"]
+            fields.append(")")
+        fields.append(")")
+        bound: list[str] = []
+        for n, (name, var, kind) in enumerate(columns, start=1):
+            bound += [f"({var}", "(0", "10", "Field", "31", str(n), "12", "FieldVariable", ")", ")",
+                      f"(col{name}", "(0", "10", "Field", "31", str(n), "12", "FieldName", ")", ")"]
+        bound += [f"({path}", "(0", "10", "FileName", ")", ")"]
+        desc = (f"File handle '{handle}' (File name: '{path}'),  Mode: 'Open file to read'.\n"
+                + "Columns:\n"
+                + "".join(f"{var} = {name} ({kind.capitalize()})\n" for name, var, kind in columns)
+                + f"Delimiter: '{delimiter}' (User defined).")
+        pars = (["3ExtendedPropertyIMEX", "0", "1CommandString", "", "3Mode", "12036",
+                 "3ExtendedPropertyHDR", "0" if header else "1",
+                 "1ConnectionString", "", "3Delimiter", "12045"]
+                + fields
+                + ["1UserDefinedDelimiter", f'"{delimiter}"', "3FileType", "2",
+                   "3FieldCount", str(len(columns)), "1FileName", path, "1Table", "",
+                   "1File", handle, "3ParsCommandVersion", "1",
+                   "(BlockData", "(1", "1-533921780", desc,
+                   "1-533921781", "File: Open", "1-533921782", "File_open.bmp",
+                   "1-533921779", code, ")", ")",
+                   "1Timestamp", "2026-12-28 00:00:00",
+                   "(Variables", "(-534118398"] + bound
+                + [")", "(-534118389", f"({handle}", "(0", "10", "File", ")", ")", ")", ")", ")"])
+        return self._general("FileOpen", code, pars)
+
+    def file_read(self, handle: str) -> str:
+        """Pull the next row of the file into the variables File: Open named."""
+        code = (f"if( 0 == {handle}.ReadRecord() )\r\n{{\r\n"
+                "    MECC::RaiseRuntimeErrorEx(-1490157312, MECC::IDS::stepNameFileRead,"
+                ' MECC::IDS::errorStepFailed, "", "HxMetEdCompCmd");\r\n}')
+        return self._general("FileRead", code,
+                             ["1File", handle, "3ParsCommandVersion", "1",
+                              "(BlockData", "(1", "1-533921780", f"Read from file '{handle}'",
+                              "1-533921781", "File: Read", "1-533921782", "File_read.bmp",
+                              "1-533921779", code, ")", ")",
+                              "1Timestamp", "2026-12-28 00:00:00",
+                              "(Variables", "(-534118389", f"({handle}", "(0", "10", "File",
+                              ")", ")", ")", ")", ")"])
+
+    def file_close(self, handle: str) -> str:
+        code = (f"if( 0 != {handle}.Close() )\r\n{{\r\n"
+                "    MECC::RaiseRuntimeErrorEx(-1456602880, MECC::IDS::stepNameFileClose,"
+                ' MECC::IDS::errorStepFailed, "", "HxMetEdCompCmd");\r\n}\r\n'
+                f"{handle}.RemoveFields();")
+        return self._general("FileClose", code,
+                             ["1File", handle, "3ParsCommandVersion", "1",
+                              "(BlockData", "(1", "1-533921780", f"Close file '{handle}'",
+                              "1-533921781", "File: Close", "1-533921782", "File_close.bmp",
+                              "1-533921779", code, ")", ")",
+                              "1Timestamp", "2026-12-28 00:00:00",
+                              "(Variables", "(-534118389", f"({handle}", "(0", "10", "File",
+                              ")", ")", ")", ")", ")"])
+
+    # --------------------------------------------------- telling the operator
+    def user_output(self, text: str, title: str = "Error", handle: str | None = None,
+                    timeout: str = "0") -> str:
+        """A message box the operator has to acknowledge.
+
+        `timeout` is in seconds; "0" waits for the operator for ever. A run
+        with nobody in front of it should give a number, so that the method
+        ends by itself instead of holding the instrument.
+        """
+        handle = handle or ("dlg" + guid().replace("_", "")[:16])
+        if f"dialog {handle};" not in self.decls:
+            self.decls.append(f"dialog {handle};")
+        code = (f"{handle}.SetOutput({text});\r\n"
+                f'{handle}.ShowOutput(Translate("{title}"),'
+                " hslOKOnly | hslInformation | hslDefButton1, "
+                + ("hslInfinite" if timeout == "0" else timeout) + ");")
+        return self._general("UserOutput", code,
+                             ["1Timeout", "" if timeout == "0" else timeout,
+                              "1ReturnValue", "", "1Title", f'"{title}"',
+                              "3ButtonType", "11122", "1Dialog", handle,
+                              "(Field", "(1", "1FieldOutput", text, "3NewLine", "0", ")", ")",
+                              "3TimeoutInfinite", "1" if timeout == "0" else "0",
+                              "3FieldCount", "1",
+                              "3IconType", "11131", "1Sound", "",
+                              "3ParsCommandVersion", "1", "(BlockData", "(1",
+                              "1-533921780", f"Output: {text}",
+                              "1-533921781", "User Output", "1-533921782", "User_Output.bmp",
+                              "1-533921779", code, ")", ")",
+                              "3ButtonDefault", "11140",
+                              "1Timestamp", "2026-12-28 00:00:00",
+                              "(Variables", "(-534118385", f"({handle}", "(0", "10", "Dialog",
+                              ")", ")", ")", "(-534118398", f"({text}", "(0", "10", "Field",
+                              "31", "1", "12", "FieldOutput", ")", ")", ")", ")", ")"])
+
+    def abort(self) -> str:
+        """Stop the method here."""
+        return self._general("Abort", "abort;",
+                             ["(BlockData", "(1", "1-533921780", "",
+                              "1-533921781", "Abort (text from config)",
+                              "1-533921782", "Abort.bmp", "1-533921779", "abort;", ")", ")", ")"])
+
     @contextmanager
     def if_then(self, test: str):
         """An If, with its own End If, as the editor draws it."""
@@ -388,7 +538,8 @@ class NativeMethod:
     # ------------------------------------------------------------ the files
     def hsl(self) -> str:
         lay = str(self.layout).replace("\\", "\\\\")
-        out = [f'#include "{self.name}.res"',
+        out = [f' namespace _Method {{ #include "{lib}" }} ' for lib in self.libs]
+        out += [f'#include "{self.name}.res"',
                f'global device ML_STAR ("{lay}", "ML_STAR", hslTrue);',
                '/* {{ 2 "LibraryInsertLine" "" */ // }} ""']
         out += self.decls
