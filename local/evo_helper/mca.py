@@ -1,62 +1,128 @@
 """Whole plate dilutions with the MCA96, into 96 or 384 well plates.
 
-The tips are nested 200 uL ones: two stacks of 8 layers on Tecan's own carrier. Getting
-a layer, and throwing its tips and empty wafer away, are two small scripts of their own
-that any method on this deck can call. They share one variable, `tipSite`, counted from 1:
-EVOware counts a site from 1 when a variable gives it, and from 0 when a number does.
+Nested 200 uL tips save the most space, but every layer leaves an empty wafer on the next
+one, and only a RoMa takes it to the waste (Cyrus). So nested tips need a RoMa that the
+user has confirmed. Without one, the same method uses boxed tips. Without an answer, the
+helper asks.
 
-The arm's own gripper takes the wafer to the waste, with the move EVOware already has for
-this carrier. It does so with no tips on, which leaves the next layer ready.
+Getting 96 tips, and getting rid of them, are two small scripts of their own that any
+method on the same deck can call. They share one variable with it, `tipNext`: the next full
+layer, or box. EVOware counts a site from 1 when a variable gives it, and from 0 when a
+number does.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 from .bridge import save_script
 from .config import SCRIPT_SUBFOLDER, Config
-from .factor import MIXES, TOTAL_UL, volumes
-from .method import Question, ask, guarded, replay, set_var
+from .dilution import BASE_DF, MIN_UL, TOTAL_UL, math_steps, settings, stop_if, volumes
+from .factor import MIXES
+from .method import Question, replay, set_var
 from .plan import Transfer
 from .report import in_words
 from .runlog import _finished
 from .script import read_selection, selection
 from .worktable import EvoError, LabwareType, Placed, read_labware, well_name
 
-VBS = Path(__file__).with_name("mca_volumes.vbs")
-DECK, TIPS_ON, TIPS_OFF = "MCA-384-deck.esc", "MCA-nested-tips-on.esc", "MCA-nested-tips-off.esc"
-TIP, CARRIER = "DiTi 200ul Nested MCA96", "DiTi Nest 2+W MCA96 200"
-TIP_MIN, TIP_MAX = 2, 200                    # Cyrus: these tips are fine from 2 uL. The liquid class stops at 200.
+TIP_MAX = 200                                # The liquid class stops here. Cyrus: these tips are fine from 2 uL.
 BUFFER_CLASS, SAMPLE_CLASS = "Water free dispense", "Water wet contact"     # 2 uL does not fall off a tip by itself
-NEST, WASTE_SITE, BOXES, PLATES = 8, 16, 16, 4
+PLATES = 4
+NESTED, BOXED = "DiTi 200ul Nested MCA96", "DiTi 200ul SBS MCA96"
 
 _EMPTY = ("", "")
 _96, _384 = "96 Well Microplate", "384 Well Plate"
 #: grid -> (carrier number in Carrier.cfg, its labware in order)
-LAYOUT = {
-    1: (5, [("DiTi 200ul Filter LiHa", "200uL DiTi 1"), ("DiTi 200ul Filter LiHa", "200uL DiTi 2"),
-            ("DiTi 50ul CL Filter LiHa", "50uL DiTi")]),
-    NEST: (287, [(TIP, f"MCA tips {'AB'[n % 2]} layer {n // 2 + 1}") for n in range(BOXES)]
-           + [("DiTi Nested Waste", "MCA waste")] + [_EMPTY] * 7
-           + [("Base Nested DiTi MCA96", "Stack base A"), ("Base Nested DiTi MCA96", "Stack base B"), _EMPTY]),
+PLATES_AT = {
+    2: (104, [("Washstation 2Grid Cleaner short", ""), ("Washstation 2Grid Waste", ""), ("Washstation 2Grid Cleaner long", ""),
+              ("Trough 100ml", "BS1"), ("Trough 100ml", "BS2"), ("Trough 100ml", "BS3"),
+              ("Washstation 2Grid DiTi Waste", "Waste"), _EMPTY]),       # an instrument with a LiHa will not start without it
     16: (141, [("Trough 250ml MCA96", x) for x in ("Buffer", "Buffer 2", "Buffer 3")]),
-    23: (96, [(_96, f"Sample Plate {n}") for n in (1, 2, 3)]),
-    30: (96, [(_96, "Sample Plate 4"), (_96, "Middle Plate 1"), (_96, "Middle Plate 2")]),
-    37: (96, [(_96, "Middle Plate 3"), (_96, "Middle Plate 4"), (_384, "Read Plate 384")]),
-    44: (96, [(_96, f"Read Plate 96 {n}") for n in (1, 2, 3)]),
-    51: (96, [(_96, "Read Plate 96 4"), (_384, "Read Plate 384 2"), (_384, "Read Plate 384 3")]),
+    22: (96, [(_96, f"Sample Plate {n}") for n in (1, 2, 3)]),
+    28: (96, [(_96, "Sample Plate 4"), (_96, "Middle Plate 1"), (_96, "Middle Plate 2")]),
+    34: (96, [(_96, "Middle Plate 3"), (_96, "Middle Plate 4"), (_384, "Read Plate 384")]),
+    40: (96, [(_96, f"Read Plate 96 {n}") for n in (1, 2, 3)]),
+    46: (96, [(_96, "Read Plate 96 4"), (_384, "Read Plate 384 2"), (_384, "Read Plate 384 3")]),
 }
-PLACED = {label: Placed(label, kind, grid, site) for grid, (_, labs) in LAYOUT.items()
-          for site, (kind, label) in enumerate(labs) if label}
 
 
-def make_deck(config: Config) -> Path:
+@dataclass(frozen=True)
+class Tips:
+    """One way of having 96 tips on the deck. `layout` holds only what the tips need."""
+    kind: str
+    name: str                       # of the labware
+    unit: str
+    count: int
+    ask: str
+    empty: str
+    layout: dict
+
+    @property
+    def files(self) -> tuple[str, str, str]:
+        return tuple(f"MCA-{self.kind}-{x}.esc" for x in ("deck", "tips-on", "tips-off"))
+
+    def place(self, n: int) -> tuple[int, int]:
+        """Grid and site, from 0, of layer or box n."""
+        if self.kind == "nested":
+            return NEST, (n - 1) % 8 * 3 + (n - 1) // 8
+        return (9, n - 1) if n <= 2 else (52, n - 3) if n <= 6 else (58, n - 7)
+
+
+NEST, NEST_CARRIER = 52, "DiTi Nest 3 Pos MCA96 200"
+TIP_WASTE = (9, 2)                           # further left the head cannot reach
+WAFER_WASTE, WAFER_CARRIER = (58, 10), "DiTi Nest 2+W LiHa 350"
+KINDS = {
+    "nested": Tips("nested", NESTED, "layer", 16, "First full tip layer: 1-8 stack A, 9-16 stack B",
+                   "Both stacks of nested tips are used up. Load 8 new layers on each.", {
+        9: (232, [_EMPTY, _EMPTY, ("DiTi SBS Waste", "MCA tip waste")]),
+        52: (281, [(NESTED, f"MCA tips {'AB'[n % 3]} layer {n // 3 + 1}") if n % 3 < 2 else _EMPTY for n in range(24)]
+            + [("Base Nested DiTi MCA96", "Stack base A"), ("Base Nested DiTi MCA96", "Stack base B"), _EMPTY]),
+        58: (308, [_EMPTY] * 10 + [("DiTi Nested Waste LiHa", "Wafer waste")] + [_EMPTY] * 4)}),
+    "boxed": Tips("boxed", BOXED, "box", 10, "First full tip box, 1-10",
+                  "All 10 tip boxes are used up. Load 10 new boxes.", {
+        9: (232, [(BOXED, "MCA tips box 1"), (BOXED, "MCA tips box 2"), ("DiTi SBS Waste", "MCA tip waste")]),
+        52: (230, [(BOXED, f"MCA tips box {n}") for n in (3, 4, 5, 6)]),
+        58: (230, [(BOXED, f"MCA tips box {n}") for n in (7, 8, 9, 10)])}),
+}
+
+
+def _placed(layout: dict) -> dict[str, Placed]:
+    return {label: Placed(label, kind, grid, site) for grid, (_, labs) in layout.items()
+            for site, (kind, label) in enumerate(labs) if label}
+
+
+PLACED = _placed(PLATES_AT)
+
+
+def missing(spec: dict) -> list[dict]:
+    """What only the user can say about the deck. Asked, never assumed."""
+    if spec.get("roma") in (True, False):
+        return []
+    return [{"field": "roma", "question": "Does this EVO have a RoMa that can reach the tips and the waste?",
+             "why": "Nested tips leave an empty wafer after every 96, and only a RoMa can throw it away. "
+                    "Without one the method uses boxed tips.", "suggestions": ["yes", "no"]}]
+
+
+def tips_for(spec: dict) -> Tips:
+    if missing(spec):
+        raise EvoError("Still needed: roma. " + missing(spec)[0]["question"])
+    kind = spec.get("tip_supply") or ("nested" if spec["roma"] else "boxed")
+    if kind not in KINDS:
+        raise EvoError("tip_supply must be nested or boxed.")
+    if kind == "nested" and not spec["roma"]:
+        raise EvoError("Nested tips need a RoMa to throw the empty wafers away, and this deck has none. Use boxed tips.")
+    return KINDS[kind]
+
+
+def make_deck(config: Config, tips: Tips) -> Path:
     """The deck as an empty script. EVOware's API checks and signs it."""
-    folder = config.scripts / SCRIPT_SUBFOLDER
+    folder, deck, layout = config.scripts / SCRIPT_SUBFOLDER, tips.files[0], {**PLATES_AT, **tips.layout}
     folder.mkdir(exist_ok=True)
-    if (folder / DECK).is_file():
-        return folder / DECK
+    if (folder / deck).is_file():
+        return folder / deck
     lines = (config.database / "wt_templates" / "Empty.ewt").read_bytes().decode("latin-1").split("\r\n")
     at = lines.index("--{ CFG }--") + 2
     grids = len(lines[at].rstrip(";").split(";")) - 1
@@ -65,23 +131,23 @@ def make_deck(config: Config) -> Path:
         end += 1 if lines[end].split(";")[1] == "0" else 2
     ids, body = ["-1"] * grids, []
     for grid in range(grids):
-        if grid not in LAYOUT:
+        if grid not in layout:
             body.append("998;0;")
             continue
-        ids[grid] = str(LAYOUT[grid][0])
-        labs = LAYOUT[grid][1]
+        ids[grid] = str(layout[grid][0])
+        labs = layout[grid][1]
         body += [f"998;{len(labs)};" + "".join(f"{kind};" for kind, _ in labs), "998;" + "".join(f"{x};" for _, x in labs)]
     source = folder / "MCA-deck-unsigned.esc"
     last = next(i for i, x in enumerate(lines) if x == "--{ RPG }--") + 1
     source.write_bytes("\r\n".join([*lines[:at], "14;" + ";".join(ids) + ";", *body, *lines[end:last], ""]).encode("latin-1"))
     try:
-        seen = set(save_script(config, f"{SCRIPT_SUBFOLDER}\\{source.name}", [], f"{SCRIPT_SUBFOLDER}\\{DECK}"))
+        seen = set(save_script(config, f"{SCRIPT_SUBFOLDER}\\{source.name}", [], f"{SCRIPT_SUBFOLDER}\\{deck}"))
     finally:
         source.unlink()
-    if not {(p.grid, p.site, p.type, p.label) for p in PLACED.values()} <= seen:
-        (folder / DECK).unlink(missing_ok=True)
+    if not {(p.grid, p.site, p.type, p.label) for p in _placed(layout).values()} <= seen:
+        (folder / deck).unlink(missing_ok=True)
         raise EvoError("EVOware did not accept the deck as it was laid out.")
-    return folder / DECK
+    return folder / deck
 
 
 # ------------------------------------------------------------------ steps
@@ -96,38 +162,47 @@ def _move(command: str, kinds: dict, label: str, volume: str, liquid: str, wells
     return (f'{command}("{liquid}",{volume},{place.grid},{place.site},"{selection(kind, wells or list(range(1, 97)))}",{extra}0,0);')
 
 
-def tips_on_steps() -> list[str]:
-    return ['Comment("Get the next layer of nested 200 uL tips. tipSite says which: 1, 3, 5.. stack A, 2, 4, 6.. stack B");',
-            'IfThen("tipSite",2,"16");', 'UserPrompt("Both stacks of nested tips are used up. Load 8 new layers on each.",1,-1);',
-            set_var("tipSite", 1), "Else();", "EndIf();", f"MCAGetDitis({NEST},tipSite,0.0,8,12,0,0);"]
+def tips_on_steps(tips: Tips) -> list[str]:
+    get = lambda grid: f"MCAGetDitis({grid},tipSite,0.0,8,12,0,0);"
+    out = [f'Comment("Get the next 96 tips. tipNext says which {tips.unit}, 1 to {tips.count}");',
+           f'IfThen("tipNext",2,"{tips.count}");', f'UserPrompt("{tips.empty}",1,-1);', set_var("tipNext", 1), "Else();", "EndIf();"]
+    if tips.kind == "nested":           # three positions on the carrier, layer 1 on top, the third not used
+        return out + [set_var("tipSite", "tipNext*3-2"), 'IfThen("tipNext",2,"8");', set_var("tipSite", "tipNext*3-25"),
+                      "Else();", "EndIf();", get(NEST)]
+    return out + ['IfThen("tipNext",2,"6");', set_var("tipSite", "tipNext-6"), get(58), "Else();",
+                  'IfThen("tipNext",2,"2");', set_var("tipSite", "tipNext-2"), get(52), "Else();",
+                  set_var("tipSite", "tipNext"), get(9), "EndIf();", "EndIf();"]
 
 
-def tips_off_steps() -> list[str]:
-    return ['Comment("Drop the tips, throw their empty wafer away, and point tipSite at the next layer");',
-            f"MCADropDitis({NEST},{WASTE_SITE},1,0,0,0);",
-            f'MCATransferLabware("{NEST}","{NEST}",1,0,0,0,0,"","{TIP}","Narrow","","","{CARRIER}","","{CARRIER}",'
-            f'"tipSite","(Not defined)","{WASTE_SITE + 1}",0);',
-            set_var("tipSite", "tipSite+2"), 'IfThen("tipSite",0,"17");', 'Comment("Stack A is empty: go to stack B");',
-            set_var("tipSite", 2), "Else();", "EndIf();"]
+def tips_off_steps(tips: Tips) -> list[str]:
+    drop, on = f"MCADropDitis({TIP_WASTE[0]},{TIP_WASTE[1]},1,0,0,0);", set_var("tipNext", "tipNext+1")
+    if tips.kind == "boxed":
+        return ['Comment("Drop the tips, and point tipNext at the next box");', drop, on]
+    return ['Comment("Drop the tips, have the RoMa throw their empty wafer away, and point tipNext at the next layer");', drop,
+            f'Transfer_Rack("{NEST}","{WAFER_WASTE[0]}",1,0,0,0,0,"","{NESTED}","Narrow","","","{NEST_CARRIER}","","{WAFER_CARRIER}",'
+            f'"tipSite","(Not defined)","{WAFER_WASTE[1] + 1}");', on]
 
 
 def _settings(spec: dict) -> dict:
-    form = int(spec.get("format", 384))
+    tips, form = tips_for(spec), int(spec.get("format", 384))
     if form not in TOTAL_UL:
         raise EvoError("format must be 96 or 384.")
     given = spec.get("factor", 10)
     f = {"default": 10, "low": 10, "high": 1600, **(given if isinstance(given, dict) else {"default": given})}
     final = float(spec.get("total_ul", TOTAL_UL[form]))
-    plates, box = int(spec.get("plates", 1)), int(spec.get("first_layer", 1))
-    if not 1 <= plates <= PLATES or not 1 <= box <= BOXES:
-        raise EvoError(f"This deck takes 1 to {PLATES} sample plates, and tip layers 1 to {BOXES}.")
+    plates, box = int(spec.get("plates", 1)), int(spec.get("first_tips", 1))
+    if not 1 <= plates <= PLATES or not 1 <= box <= tips.count:
+        raise EvoError(f"This deck takes 1 to {PLATES} sample plates, and starts at tip {tips.unit} 1 to {tips.count}.")
     if not f["low"] <= f["default"] <= f["high"]:
         raise EvoError(f"The dilution factor {f['default']:g} is outside its own limits, {f['low']:g} to {f['high']:g}.")
-    one = min(100.0, final / TIP_MIN)
-    edges = {f["low"], f["default"], f["high"]} | ({one, one * 1.0001} if f["low"] <= one < f["high"] else set())
-    for edge in edges:
-        volumes(edge, final, one, (TIP_MIN, TIP_MAX), (TIP_MIN, TIP_MAX))
-    return {"format": form, "factor": f, "final": final, "plates": plates, "box": box, "one": one}
+    base, low = float(spec.get("base_df", BASE_DF)), float(spec.get("min_sample_ul", MIN_UL))
+    if not MIN_UL <= low or final > TIP_MAX:
+        raise EvoError(f"These tips do {MIN_UL} to {TIP_MAX} uL, and one load has to fill a well.")
+    # The last step's sample only falls as the factor rises, so the ends of each stretch are enough.
+    one = final / low
+    for edge in {f["low"], f["default"], f["high"]} | ({one, one * 1.0001} if f["low"] <= one < f["high"] else set()):
+        volumes(edge, final, base, low)
+    return {"format": form, "factor": f, "final": final, "base": base, "low": low, "plates": plates, "box": box, "tips": tips}
 
 
 def _dest(form: int, n: int) -> tuple[str, list[int]]:
@@ -137,9 +212,8 @@ def _dest(form: int, n: int) -> tuple[str, list[int]]:
 def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> list[str]:
     s = _settings(spec)
     asked = not spec.get("unattended")
-    on, off = (f'Subroutine("{folder / x}",0);' for x in (TIPS_ON, TIPS_OFF))
+    on, off = (f'Subroutine("{folder / x}",0);' for x in s["tips"].files[1:])
     f = s["factor"]
-    v = volumes(f["default"], s["final"], s["one"], (TIP_MIN, TIP_MAX), (TIP_MIN, TIP_MAX))
     text = (lambda t: t) if asked else (lambda t: "")
     where = "a quarter of one 384 plate each" if s["format"] == 384 else "a 96 well plate each"
 
@@ -149,36 +223,28 @@ def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> l
             out += block if n == 1 else [f'IfThen("nPlates",2,"{n - 1}");', *block, "Else();", "EndIf();"]
         return out
 
-    def fill(label, wells) -> list[str]:
-        return [_move("MCAAspirate", kinds, "Buffer", "diluentUl", BUFFER_CLASS), _move("MCADispense", kinds, label, "diluentUl", BUFFER_CLASS, wells)]
+    def fill(label, wells, volume) -> list[str]:
+        return [_move("MCAAspirate", kinds, "Buffer", volume, BUFFER_CLASS), _move("MCADispense", kinds, label, volume, BUFFER_CLASS, wells)]
 
-    def leg(a, b, wells) -> list[str]:
-        return [f'Comment("{a} to {b}, then mix");', on, _move("MCAAspirate", kinds, a, "sampleUl", SAMPLE_CLASS),
-                _move("MCADispense", kinds, b, "sampleUl", SAMPLE_CLASS, wells),
-                _move("MCAMix", kinds, b, "mixUl", SAMPLE_CLASS, wells, f"{MIXES},"), off]
+    def leg(a, b, wells, volume="volSampleR") -> list[str]:
+        return [f'Comment("{a} to {b}, then mix");', on, _move("MCAAspirate", kinds, a, volume, SAMPLE_CLASS),
+                _move("MCADispense", kinds, b, volume, SAMPLE_CLASS, wells),
+                _move("MCAMix", kinds, b, "volMix", SAMPLE_CLASS, wells, f"{MIXES},"), off]
 
     dests = [_dest(s["format"], n) for n in range(1, PLATES + 1)]
     used = ["Buffer", *(f"Sample Plate {n}" for n in range(1, PLATES + 1)), *(f"Middle Plate {n}" for n in range(1, PLATES + 1)),
             *dict.fromkeys(d for d, _ in dests)]
     places = "".join(f",{PLACED[x].grid},{PLACED[x].site}" for x in used)
-    return ['Comment("Settings: every question is asked here, before anything moves");',
-            ask(Question("dilFactor", float(f["default"]), text("Dilution factor"), f["low"], f["high"])),
-            ask(Question("nPlates", s["plates"], text("Sample plates"), 1, PLATES)),
-            ask(Question("firstLayer", s["box"], text("First full tip layer: 1-8 stack A, 9-16 stack B"), 1, BOXES)),
-            'Comment("Base settings: total uL in each well, by plate format");',
-            *(set_var(f"total{k}Ul", f"{s['final'] if k == s['format'] else usual:g}") for k, usual in TOTAL_UL.items()),
-            set_var("finalUl", f"total{s['format']}Ul"),
-            'Comment("What these tips can do");', set_var("tipMin", TIP_MIN), set_var("tipMax", TIP_MAX), set_var("oneStepMax", f"{s['one']:g}"),
-            # EVOware checks a script before the VBScript has run, so these start at the values for the default answers.
-            'Comment("Worked out by the script from the answers. These are the values for the defaults");',
-            *(set_var(x, f"{v[x]:g}") for x in ("nSteps", "sampleUl", "diluentUl", "mixUl", "loads")), set_var("csvOk", 0),
-            *guarded(folder / VBS.name, "an answer in the start-up menu was refused"),
-            set_var("tipSite", "firstLayer*2-1"), 'IfThen("tipSite",2,"16");', set_var("tipSite", "tipSite-15"), "Else();", "EndIf();",
-            f'Comment("Buffer, with one set of tips. Samples go to {where}");', on, 'BeginLoop("loads","load");',
-            'IfThen("nSteps",0,"2");', *each(fill(f"Middle Plate {n}", None) for n in range(1, PLATES + 1)), "Else();", "EndIf();",
-            *each(fill(*d) for d in dests), "EndLoop();", off,
+    return [*settings(Question("dilutionFactor", float(f["default"]), text("Dilution factor"), f["low"], f["high"]),
+                      [Question("nPlates", s["plates"], text("Sample plates"), 1, PLATES),
+                       Question("firstTips", s["box"], text(s["tips"].ask), 1, s["tips"].count)],
+                      s["format"], s["final"], s["base"], s["low"], TIP_MAX),
+            *math_steps(), *stop_if("volTotalUV", ">", "volMax", "the total is more than one tip holds"), set_var("tipNext", "firstTips"),
+            f'Comment("Buffer, with one set of tips. Samples go to {where}");', on,
+            'IfThen("nSteps",0,"2");', *each(fill(f"Middle Plate {n}", None, "volBufferInt") for n in range(1, PLATES + 1)), "Else();", "EndIf();",
+            *each(fill(*d, "volBufferR") for d in dests), off,
             'Comment("Samples, with new tips for each plate and each step");',
-            *each(['IfThen("nSteps",0,"2");', *leg(f"Sample Plate {n}", f"Middle Plate {n}", None), *leg(f"Middle Plate {n}", *d),
+            *each(['IfThen("nSteps",0,"2");', *leg(f"Sample Plate {n}", f"Middle Plate {n}", None, "volSampleInt"), *leg(f"Middle Plate {n}", *d),
                    "Else();", *leg(f"Sample Plate {n}", *d), "EndIf();"] for n, d in enumerate(dests, 1)),
             f"Export(0,32,1,0,{len(used)}{places},1);"]
 
@@ -186,16 +252,17 @@ def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> l
 def wanted(spec: dict) -> dict:
     """What should move, worked out from the request and not from the steps."""
     s = _settings(spec)
-    v = volumes(s["factor"]["default"], s["final"], s["one"], (TIP_MIN, TIP_MAX), (TIP_MIN, TIP_MAX))
+    v = volumes(s["factor"]["default"], s["final"], s["base"], s["low"])
     every, out, mixes = list(range(1, 97)), [], []
     for n in range(1, s["plates"] + 1):
-        last = _dest(s["format"], n)
-        for a, (b, wells) in ([(f"Sample Plate {n}", last)] if v["nSteps"] == 1 else
-                              [(f"Sample Plate {n}", (f"Middle Plate {n}", every)), (f"Middle Plate {n}", last)]):
-            out += [Transfer("Buffer", 0, b, w, v["diluentUl"]) for _ in range(v["loads"]) for w in wells]
-            out += [Transfer(a, x, b, w, v["sampleUl"]) for x, w in zip(every, wells)]
-            mixes += [(b, w, v["mixUl"], MIXES) for w in wells]
-    return {"transfers": out, "mixes": mixes, "layers": 1 + s["plates"] * v["nSteps"], "first_layer": s["box"], "volumes": v}
+        middle, last = (f"Middle Plate {n}", every), _dest(s["format"], n)
+        moves = [(f"Sample Plate {n}", *last, "R")] if v["nSteps"] == 1 else [(f"Sample Plate {n}", *middle, "Int"), (middle[0], *last, "R")]
+        for a, b, wells, x in moves:
+            out += [Transfer("Buffer", 0, b, w, v[f"volBuffer{x}"]) for w in wells]
+            out += [Transfer(a, k, b, w, v[f"volSample{x}"]) for k, w in zip(every, wells)]
+            mixes += [(b, w, s["final"] / 2, MIXES) for w in wells]
+    return {"transfers": out, "mixes": mixes, "tips": [s["tips"].place((s["box"] - 1 + n) % s["tips"].count + 1) for n in range(1 + s["plates"] * v["nSteps"])],
+            "supply": s["tips"], "volumes": v}
 
 
 def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
@@ -211,11 +278,11 @@ def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
             step = f"{name[3:]} {a[1]} uL {'from' if name == 'MCAAspirate' else 'in' if name == 'MCAMix' else 'to'} {place.label}{first}" \
                    + (f", {a[5]} times" if name == "MCAMix" else "")
         elif name == "MCAGetDitis":
-            step = "Get 96 tips from the layer tipSite says"
+            step = "Get 96 tips from site tipSite of grid " + a[0]
         elif name == "MCADropDitis":
-            step = "Drop the 96 tips in the nested waste"
-        elif name == "MCATransferLabware":
-            step = "Move the empty wafer at tipSite to the nested waste, with the head's gripper"
+            step = "Drop the 96 tips in MCA tip waste"
+        elif name == "Transfer_Rack":
+            step = "RoMa: take the empty wafer at tipSite to Wafer waste"
         elif name == "UserPrompt":
             step = f"Ask the operator: {a[0]}"
         out.append(step)
@@ -223,48 +290,43 @@ def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
 
 
 # ------------------------------------------------------------------ checking
-def play(steps: list[str], folder: Path) -> list[str]:
+def play(steps: list[str], folder: Path, tips: Tips) -> list[str]:
     """The head's steps in the order they would run, with every variable worked out."""
-    def stand_in(values: dict) -> None:
-        values["csvOk"] = 0
-        try:
-            limits = (values["tipMin"], values["tipMax"])
-            values.update(volumes(values["dilFactor"], values["finalUl"], values["oneStepMax"], limits, limits), csvOk=1)
-        except EvoError:
-            pass
-    flat, stopped = replay(steps, None, {str(folder / VBS.name): stand_in},
-                           {str(folder / TIPS_ON): tips_on_steps(), str(folder / TIPS_OFF): tips_off_steps()})
+    flat, stopped = replay(steps, None, {},
+                           {str(folder / tips.files[1]): tips_on_steps(tips), str(folder / tips.files[2]): tips_off_steps(tips)})
     if stopped:
         raise EvoError("The script stops itself.")
     return flat
 
 
-def follow(flat: list[str], kinds: dict[str, LabwareType]) -> dict:
-    """Follows 96 tips through the steps. Refuses a used layer, a covered one, or a tip that holds too little."""
+def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict:
+    """Follows 96 tips through the steps. Refuses used tips, a covered layer, or a tip that holds too little."""
     at = {(p.grid, p.site): p.label for p in PLACED.values()}
+    there = {(p.grid, p.site): p.label for p in _placed(supply.layout).values() if p.type == supply.name}
+    nested = supply.kind == "nested"
     held, on, gone, used, transfers, mixes = None, None, set(), [], [], []
-    before: set[int] = set()              # layers the operator says were used up earlier
+    before: set[tuple] = set()            # layers the operator says were used up earlier
     for line in flat:
         name, rest = re.fullmatch(r"(\w+)\((.*)\);", line, re.S).groups()
         a = [x.strip('"') for x in re.findall(r'"[^"]*"|[^,]+', rest)]
         if name in ("MCADropDitis", "MCAAspirate") and held and held[2] > 0.011:
             raise EvoError(f"{held[2]:g} uL from {held[0]} is left in the tips.")
         if name == "MCAGetDitis":
-            on, held = int(a[1]) - 1, None                 # from the variable, so from 1
-            above = set(range(on % 2, on, 2))
+            on, held = (int(a[0]), int(a[1]) - 1), None                 # from the variable, so from 1
+            above = {(on[0], n) for n in range(on[1] % 3, on[1], 3)} if nested else set()
             if not used:
                 before = above
-            if on in used or above - gone - before:
-                raise EvoError(f"Tip layer {at[NEST, on]} is used, or still covered.")
+            if on not in there or on in used or above - gone - before:
+                raise EvoError(f"Tips at {there.get(on, on)} are used, still covered, or not there.")
             used.append(on)
         elif name == "MCADropDitis":
-            if on is None:
-                raise EvoError("Tips are dropped but none are on.")
+            if on is None or (int(a[0]), int(a[1])) != TIP_WASTE:
+                raise EvoError("Tips are dropped but none are on, or not into the waste.")
             on = None
-        elif name == "MCATransferLabware":
-            site = int(a[15]) - 1
-            if on is not None or site not in used or site in gone:
-                raise EvoError("A wafer is moved with tips on, or before its tips were used.")
+        elif name == "Transfer_Rack":
+            site = int(a[0]), int(a[15]) - 1
+            if on is not None or site not in used or site in gone or (int(a[1]), int(a[17]) - 1) != WAFER_WASTE:
+                raise EvoError("A wafer is moved with tips on, before its tips were used, or not to the waste.")
             gone.add(site)
         else:
             if on is None:
@@ -283,9 +345,9 @@ def follow(flat: list[str], kinds: dict[str, LabwareType]) -> dict:
                     raise EvoError("The head dispenses more than it holds.")
                 transfers += [Transfer(held[0], s, label, w, volume) for s, w in zip(held[1], wells)]
                 held = (held[0], held[1], held[2] - volume)
-    if on is not None or gone != set(used):
+    if on is not None or (nested and gone != set(used)):
         raise EvoError("The script leaves tips on, or an empty wafer on the stack.")
-    return {"transfers": transfers, "mixes": mixes, "layers": used}
+    return {"transfers": transfers, "mixes": mixes, "tips": used}
 
 
 def differences(want: dict, got: dict) -> list[str]:
@@ -293,10 +355,8 @@ def differences(want: dict, got: dict) -> list[str]:
     a, b = Counter(map(key, want["transfers"])), Counter(map(key, got["transfers"]))
     m, n = (Counter((p, w, round(v, 2), t) for p, w, v, t in x["mixes"]) for x in (want, got))
     out = [f"missing: {k}" for k in list((a - b) + (m - n))[:5]] + [f"not asked for: {k}" for k in list((b - a) + (n - m))[:5]]
-    start = want["first_layer"]
-    layers = [(k - 1) * 2 if k <= 8 else (k - 9) * 2 + 1 for k in range(start, start + want["layers"])]
-    if max(range(start, start + want["layers"])) <= BOXES and layers != got["layers"]:
-        out.append(f"tip layers {got['layers']}, not {layers}")
+    if want["tips"] != got["tips"]:
+        out.append(f"tips from {got['tips']}, not {want['tips']}")
     return out
 
 
@@ -306,7 +366,7 @@ _LINE = re.compile(r"MCA96: (Aspirate|Dispense|Mix) [\d.]+.l(?: +(\d+)x)? +(\d+)
 def read_log(path: Path) -> dict:
     """The head's moves as EVOware logged them. `first` is the back left well of the head."""
     text = path.read_text(encoding="cp1252", errors="replace")
-    pattern = re.compile(_LINE.pattern + r"|MCA96: (Get|Drop) tips (.+?) \[(\d+),(\d+)\]|Transfer Labware '([^']+)' from Grid (\d+), Site (\d+)")
+    pattern = re.compile(_LINE.pattern + r"|MCA96: (Get|Drop) tips (.+?) \[(\d+),(\d+)\]|Transfer Labware '([^']+)' from Grid (\d+), Site (\d+) \([^)]*\) to Grid (\d+), Site (\d+) \([^)]*\)(?: with (\w+))?")
     out = []
     for m in pattern.finditer(text):
         g = m.groups()
@@ -315,7 +375,7 @@ def read_log(path: Path) -> dict:
         elif g[9]:
             out.append((g[9], int(g[11]), int(g[12]) - 1))
         else:
-            out.append(("Wafer", int(g[14]), int(g[15]) - 1))
+            out.append(("Wafer", int(g[14]), int(g[15]) - 1, int(g[16]), int(g[17]) - 1, g[18] or "RoMa"))      # EVOware names the arm only when it is the head
     return {"moves": out, "finished": _finished(text.splitlines())}
 
 
@@ -327,8 +387,8 @@ def expected_log(flat: list[str], kinds: dict[str, LabwareType]) -> list[tuple]:
         a = [x.strip('"') for x in re.findall(r'"[^"]*"|[^,]+', rest)]
         if name in ("MCAGetDitis", "MCADropDitis"):
             out.append((name[3:].removesuffix("Ditis"), int(a[0]), int(a[1]) - (name == "MCAGetDitis")))
-        elif name == "MCATransferLabware":
-            out.append(("Wafer", int(a[0]), int(a[15]) - 1))
+        elif name == "Transfer_Rack":
+            out.append(("Wafer", int(a[0]), int(a[15]) - 1, int(a[1]), int(a[17]) - 1, "RoMa"))
         else:
             place = at[int(a[2]), int(a[3])]
             kind = kinds[place.type]
@@ -341,8 +401,9 @@ def expected_log(flat: list[str], kinds: dict[str, LabwareType]) -> list[tuple]:
 
 def check_log(spec: dict, path: Path, kinds: dict[str, LabwareType], folder: Path) -> tuple[int, list[str]]:
     """Every move of the head in EVOware's log of a run, in order, against the request."""
-    want, flat = wanted(spec), play(dilution_steps({**spec, "unattended": True}, kinds, folder), folder)
-    out = differences(want, follow(flat, kinds))
+    want = wanted(spec)
+    flat = play(dilution_steps({**spec, "unattended": True}, kinds, folder), folder, want["supply"])
+    out = differences(want, follow(flat, kinds, want["supply"]))
     expect, got = expected_log(flat, kinds), read_log(path)
     if not got["finished"]:
         out.append("the log has no end of script")

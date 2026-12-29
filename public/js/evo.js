@@ -52,6 +52,7 @@ const EvoDilution = (() => {
       ...part.plates.flatMap((p, i) =>
         numberField(`evo-p${i}`, `Samples on P${i + 1}: ${p.source} to ${p.dest} (0 skips it)`, p.samples, 0, 96)),
       ...numberField("evo-total", "Total uL in each well", part.final_ul ?? template.total_ul, 1, 2000),
+      ...numberField("evo-base", "First step of a two step dilution (baseDF)", part.base_df ?? template.base_df, 2, 1000),
     );
     $("evo-form").addEventListener("submit", run);
     panel.hidden = false;
@@ -60,10 +61,12 @@ const EvoDilution = (() => {
   function request() {
     const spec = structuredClone(template);
     delete spec.total_ul;
+    delete spec.base_df;
     const part = spec.parts[0];
     const value = (id) => Number($(id).value);
     part.factor = { default: value("evo-factor"), low: value("evo-low"), high: value("evo-high") };
     part.final_ul = value("evo-total");
+    part.base_df = value("evo-base");
     part.plates.forEach((p, i) => { p.samples = value(`evo-p${i}`); });
     return spec;
   }

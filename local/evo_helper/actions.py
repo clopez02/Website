@@ -18,7 +18,8 @@ from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
 from .concentrations import expand
 from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
-from .factor import FACTOR_VBS, SAMPLE_TIP, TOTAL_UL
+from .dilution import BASE_DF, TOTAL_UL
+from .factor import FACTOR_VBS, SAMPLE_TIP
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
 from .plan import add_tool, make_plan, questions, worktable_path
 from .recommend import recommend
@@ -85,6 +86,14 @@ class Helper:
                             for p in read_worktable(path)]}
 
     def check_spec(self, spec: dict) -> dict:
+        if "format" in spec:                 # the MCA96
+            missing, problem = mca.missing(spec), None
+            if not missing:
+                try:
+                    mca.wanted(spec)
+                except EvoError as exc:
+                    problem = str(exc)
+            return {"ready": not missing and not problem, "missing": missing, "problem": problem}
         missing = questions(spec, self.config)
         problem = None
         if not missing:
@@ -216,18 +225,20 @@ class Helper:
         return {**spec, "transfers": tube_transfers(spec, probe)}
 
     def create_mca_dilution(self, spec: dict) -> dict:
-        """`factor`, `plates`, `format` (96 or 384) and `first_layer`. The deck is this helper's own."""
-        folder, kinds = self.config.scripts / SCRIPT_SUBFOLDER, mca.kinds_from(self.config)
+        """`roma` (yes or no, from the user), `factor`, `plates`, `format` (96 or 384) and `first_tips`. The deck is this helper's own."""
+        if mca.missing(spec):
+            raise ActionError("Still needed: roma. " + " ".join(mca.missing(spec)[0][k] for k in ("question", "why")))
+        tips, kinds = mca.tips_for(spec), mca.kinds_from(self.config)
+        folder, (_, tips_on, tips_off) = self.config.scripts / SCRIPT_SUBFOLDER, tips.files
         steps, want = mca.dilution_steps(spec, kinds, folder), mca.wanted(spec)
-        problems = mca.differences(want, mca.follow(mca.play(steps, folder), kinds))
+        problems = mca.differences(want, mca.follow(mca.play(steps, folder, tips), kinds, tips))
         if problems:
             raise ActionError("Not written: " + " ".join(problems))
-        deck = mca.make_deck(self.config)
-        (folder / mca.VBS.name).write_bytes(mca.VBS.read_bytes())
+        deck = mca.make_deck(self.config, tips)
         name = str(spec.get("name") or f"MCA96 dilution into {spec.get('format', 384)}")
         output_id, stem = self._name(name)
         path = folder / f"{stem}.esc"
-        for file, lines in ((mca.TIPS_ON, mca.tips_on_steps()), (mca.TIPS_OFF, mca.tips_off_steps()), (path.name, steps)):
+        for file, lines in ((tips_on, mca.tips_on_steps(tips)), (tips_off, mca.tips_off_steps(tips)), (path.name, steps)):
             if (folder / file).is_file():
                 if read_steps(folder / file) != lines:
                     raise ActionError(f"{file} is already there and has been changed, so it was left alone.", 409)
@@ -236,17 +247,17 @@ class Helper:
             if not checksum_ok((folder / file).read_bytes()) or read_steps(folder / file) != lines:
                 raise ActionError(f"EVOware did not save {file} as it was written.", 502)
         words = mca.contents(steps, kinds)
-        text = [name, "=" * len(name), "", f"Script:  {path}", f"Tips:    {mca.TIP}, two stacks of 8 layers", "", "Steps",
+        text = [name, "=" * len(name), "", f"Script:  {path}", f"Tips:    {tips.name}, {tips.count} {'layers in two stacks' if tips.kind == 'nested' else 'boxes'}", "", "Steps",
                 *(f"{n:4}  {x}" for n, x in enumerate(words, 1))]
-        for title, lines in ((mca.TIPS_ON, mca.tips_on_steps()), (mca.TIPS_OFF, mca.tips_off_steps())):
+        for title, lines in ((tips_on, mca.tips_on_steps(tips)), (tips_off, mca.tips_off_steps(tips))):
             text += ["", title, *(f"{n:4}  {x}" for n, x in enumerate(mca.contents(lines, kinds), 1))]
         print_file = self.config.worklist_out / f"{stem}.txt"
         print_file.parent.mkdir(parents=True, exist_ok=True)
         print_file.write_text("\n".join([*text, ""]), encoding="utf-8")
-        report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_layers": want["layers"],
-                  "files": [str(folder / x) for x in (path.name, mca.TIPS_ON, mca.TIPS_OFF, mca.VBS.name)],
+        report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_supply": tips.kind, "tip_sets": len(want["tips"]),
+                  "files": [str(folder / x) for x in (path.name, tips_on, tips_off)],
                   "checks": [{"name": "transfers", "status": "ok",
-                              "detail": f"{len(want['transfers'])} transfers and {want['layers']} tip layers, as asked."}]}
+                              "detail": f"{len(want['transfers'])} transfers and {len(want['tips'])} sets of 96 {tips.kind} tips, as asked."}]}
         return self._record(output_id, name, "script", path, report, steps,
                             f"Open {SCRIPT_SUBFOLDER}\\{path.name} in the EVOware Script Editor.")
 
@@ -278,7 +289,7 @@ class Helper:
         if name != "dilution":
             raise ActionError("There is no such template.", 404)
         path = STARTER.parent / "examples" / "evo-dilution-factor.json"
-        return {**json.loads(path.read_text(encoding="utf-8")), "total_ul": TOTAL_UL[96]}
+        return {**json.loads(path.read_text(encoding="utf-8")), "total_ul": TOTAL_UL[96], "base_df": BASE_DF}
 
     def _results(self, parts, plan, script_name: str, began: float) -> dict:
         logs = self.config.database.parent / "AuditTrail" / "log"

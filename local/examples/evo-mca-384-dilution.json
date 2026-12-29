@@ -7,5 +7,6 @@
     "high": 1600
   },
   "plates": 4,
-  "first_layer": 1
+  "roma": true,
+  "first_tips": 1
 }

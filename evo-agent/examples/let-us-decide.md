@@ -26,6 +26,9 @@ facts out of the sentence is *Untested*.
   tube 1 to A1, tube 2 to B1.
 - **Plate reading dilutions:** 200 uL total in a 96 well plate (1 in 100 is 2 uL of sample and 198 uL of
   buffer), 100 uL in a 384. Both are base settings in the method.
+- **Dilution math:** worked out from the dilution factor in simple steps at the top, with a `baseDF` of 40 for two steps.
+  Every agent uses the same settings and logic. See the playbook.
 - **96 channels:** two stacks of 8 nested 200 uL tip layers are fine for 2 uL and up, unless the request says otherwise.
   Loading them and discarding their wafer is a part of its own that many methods use.
+- **Nested tips need a RoMa** to throw the wafer away. Use them only when the user has confirmed one.
 - **The deck:** any setup is allowed, and some users have fixed grid positions. Ask for it when it is not given.

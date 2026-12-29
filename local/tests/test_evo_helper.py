@@ -9,10 +9,10 @@ is ever run.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import urllib.error
 import urllib.request
@@ -27,11 +27,11 @@ from evo_helper.actions import ACTIONS, ActionError, Helper                   # 
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
 from evo_helper.concentrations import volumes as from_concentrations    # noqa: E402
-from evo_helper.factor import volumes   # noqa: E402
+from evo_helper.dilution import math_steps, settings, volumes   # noqa: E402
 from evo_helper.runlog import _finished, compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
 from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
-from evo_helper.method import EVEN_VBS, build, one_script, parent, replay, stand_ins    # noqa: E402
+from evo_helper.method import EVEN_VBS, Question, build, one_script, parent, replay, set_var, stand_ins    # noqa: E402
 from evo_helper.recommend import FACTS, recommend                             # noqa: E402
 from evo_helper.script import loader_steps, read_selection, read_steps_back, selection, write_steps    # noqa: E402
 from evo_helper.server import HelperHandler                                   # noqa: E402
@@ -389,20 +389,56 @@ def run_volume_script(script, script_values):
 class FactorVolumes(unittest.TestCase):
     def test_vbscript_agrees_with_the_stand_in(self):
         from evo_helper.factor import FACTOR_VBS, stand_in
-        base = dict(finalUl=200, oneStepMax=100, sampleMin=1, sampleMax=50, diluentMin=3, diluentMax=192.55, sampleTips=96,
-                    diluentTips=288, plateCount=2, loads=1, samplesP1=20, samplesP2=0,
-                    dilFactor=10, column=-1, nSamples=20, sampleUl=2, diluentUl=99, mixUl=50)
-        for change in ({}, {"dilFactor": 100}, {"dilFactor": 101}, {"dilFactor": 1600}, {"finalUl": 100, "dilFactor": 100}, {"column": 0}, {"column": 1}, {"column": 3}):
+        base = dict(nSteps=1, volSampleR=2, smallTipMax=50, smallTips=96, bigTips=288, plateCount=2, samplesP1=20, samplesP2=0,
+                    column=-1, nSamples=20, volSampleNow=78.437, volBufferNow=99, volMix=50)
+        for change in ({}, {"nSteps": 2}, {"nSteps": 2, "volSampleR": 78.4}, {"column": 0}, {"column": 1}, {"column": 3}):
             values = {**base, **change}
             got = run_volume_script(FACTOR_VBS, values)
             stand_in(values)
             self.assertEqual(got, {k: float(v) for k, v in values.items()}, change)
-        for change in ({"dilFactor": 1}, {"dilFactor": 50000}, {"dilFactor": 3}, {"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97},
-                       {"dilFactor": 1600, "samplesP1": 96, "samplesP2": 96}):
+        for change in ({"samplesP1": 0}, {"samplesP1": 2.5}, {"samplesP1": 97}, {"nSteps": 2, "samplesP1": 96}, {"bigTips": 10, "nSteps": 2}):
             values = {**base, **change}
             self.assertEqual(run_volume_script(FACTOR_VBS, values), {}, change)      # the script raised
             stand_in(values)
             self.assertEqual(values["csvOk"], 0, change)
+
+
+class DilutionMath(unittest.TestCase):
+    def test_cyrus_example(self):
+        v = volumes(200, 200)
+        self.assertEqual([v[k] for k in ("nSteps", "volSampleInt", "volBufferInt", "volSampleR", "volBufferR")], [2, 5, 195, 40, 160])
+        self.assertEqual([volumes(100, 200)[k] for k in ("nSteps", "volSampleR", "volBufferR")], [1, 2, 198])
+
+    def test_steps_multiply_to_the_factor(self):
+        for total in (200, 100):
+            for factor in (10, 50, 51, 100, 101, 200, 777, 1600):
+                v = volumes(factor, total)
+                made = total / v["volSampleR"] * (total / v["volSampleInt"] if v["nSteps"] == 2 else 1)
+                self.assertAlmostEqual(made, factor)
+                self.assertAlmostEqual(v["volSampleR"] + v["volBufferR"], total)
+
+    def test_impossible_settings_are_refused(self):
+        for factor, total, base in ((1, 200, 40), (4001, 200, 40), (101, 200, 101), (1600, 200, 150), (1.005, 200, 40)):
+            with self.assertRaises(EvoError):
+                volumes(factor, total, base)
+
+    def script(self, **change):
+        """The Set Variable steps, worked out line by line, with settings changed as a scientist would."""
+        values = {}
+        steps = settings(Question("dilutionFactor", 100, "Dilution factor", 10, 1600), [], 96, 200, 40, 2, 200) + math_steps()
+        steps = [set_var(m[1], change[m[1]]) if (m := re.match(r"Variable\((\w+),", s)) and m[1] in change else s for s in steps]
+        stopped = replay([*steps, 'Execute_VBscript("look",0);'], None, {"look": values.update}, {})[1]
+        return values, stopped
+
+    def test_the_script_does_the_same_math(self):
+        for change in ({}, {"dilutionFactor": 200}, {"dilutionFactor": 1600}, {"baseDF": 20, "dilutionFactor": 400}, {"volTotal96": 150, "dilutionFactor": 75}):
+            values, stopped = self.script(**change)
+            want = volumes(change.get("dilutionFactor", 100), change.get("volTotal96", 200), change.get("baseDF", 40))
+            self.assertFalse(stopped)
+            for key, value in want.items():
+                self.assertAlmostEqual(values[key], value, msg=f"{key} {change}")
+        for change in ({"dilutionFactor": 5000}, {"baseDF": 101, "dilutionFactor": 101}, {"baseDF": 150, "dilutionFactor": 1600}):
+            self.assertTrue(self.script(**change)[1], change)
 
 
 MCA_KINDS = {"96 Well Microplate": LabwareType("96 Well Microplate", 12, 8, False, None), "384 Well Plate": LabwareType("384 Well Plate", 24, 16, False, None),
@@ -413,19 +449,33 @@ class Mca96(unittest.TestCase):
     folder = Path("C:/scripts")
 
     def moved(self, change=lambda steps: steps, **spec):
-        steps = change(mca.dilution_steps(spec, MCA_KINDS, self.folder))
-        return mca.wanted(spec), mca.follow(mca.play(steps, self.folder), MCA_KINDS)
+        spec = {"roma": True, **spec}
+        steps, tips = change(mca.dilution_steps(spec, MCA_KINDS, self.folder)), mca.tips_for(spec)
+        return mca.wanted(spec), mca.follow(mca.play(steps, self.folder, tips), MCA_KINDS, tips)
+
+    def test_nested_tips_need_a_confirmed_roma(self):
+        self.assertEqual(mca.tips_for({"roma": True}).kind, "nested")
+        self.assertEqual(mca.tips_for({"roma": False}).kind, "boxed")
+        for bad in ({}, {"roma": None}, {"roma": "maybe"}, {"tip_supply": "nested"}, {"roma": False, "tip_supply": "nested"}):
+            with self.assertRaises(EvoError):
+                mca.tips_for(bad)
+        self.assertEqual([q["field"] for q in mca.missing({"format": 384})], ["roma"])
+        for spec in ({"roma": True}, {"roma": False}):
+            tips = mca.tips_for(spec)
+            wafers = [x for x in mca.tips_off_steps(tips) if x.startswith("Transfer_Rack")]
+            self.assertEqual(len(wafers), spec["roma"])
 
     def test_quadrants_cover_a_384_plate_once(self):
         self.assertEqual([mca.quadrant(n)[0] for n in (1, 2, 3, 4)], [1, 2, 17, 18])         # A1, B1, A2, B2
         self.assertEqual(sorted(w for n in (1, 2, 3, 4) for w in mca.quadrant(n)), list(range(1, 385)))
 
     def test_steps_do_what_was_asked(self):
-        for form, factor, plates, layer in ((384, 10, 1, 1), (384, 100, 4, 1), (384, 1600, 4, 8), (96, 100, 2, 8), (96, 101, 3, 5)):
-            want, got = self.moved(format=form, factor=factor, plates=plates, first_layer=layer)
-            self.assertEqual(mca.differences(want, got), [], (form, factor))
-            for t in want["transfers"]:
-                self.assertTrue(2 <= t.volume_ul <= 200)
+        for form, factor, plates, layer in ((384, 10, 1, 1), (384, 100, 4, 1), (384, 1600, 4, 2), (96, 100, 2, 8), (96, 101, 3, 4)):
+            for roma in (True, False):
+                want, got = self.moved(format=form, factor=factor, plates=plates, first_tips=layer, roma=roma)
+                self.assertEqual(mca.differences(want, got), [], (form, factor, roma))
+                for t in want["transfers"]:
+                    self.assertTrue(2 <= t.volume_ul <= 200)
 
     def test_every_well_ends_at_its_total(self):
         for form, total in ((96, 200), (384, 100)):
@@ -436,36 +486,26 @@ class Mca96(unittest.TestCase):
             self.assertEqual({round(v, 2) for v in wells.values()}, {total})
 
     def test_print_names_plates_and_wells(self):
-        words = "\n".join(mca.contents(mca.dilution_steps({"format": 384, "plates": 4}, MCA_KINDS, self.folder), MCA_KINDS))
-        for expected in ("Aspirate diluentUl uL from Buffer\n", "to Read Plate 384, head's A1 on B2", "Mix mixUl uL in Read Plate 384, head's A1 on A2, 3 times"):
+        words = "\n".join(mca.contents(mca.dilution_steps({"format": 384, "plates": 4, "roma": True}, MCA_KINDS, self.folder), MCA_KINDS))
+        for expected in ("Aspirate volBufferR uL from Buffer\n", "to Read Plate 384, head's A1 on B2", "Mix volMix uL in Read Plate 384, head's A1 on A2, 3 times"):
             self.assertIn(expected, words)
         self.assertNotIn("MCAAspirate", words)
 
     def test_layers_run_down_stack_a_and_then_b(self):
-        self.assertEqual(self.moved(format=384, factor=100, plates=4)[1]["layers"], [0, 2, 4, 6, 8, 10, 12, 14, 1])
+        self.assertEqual(self.moved(format=384, factor=100, plates=4)[1]["tips"],
+                         [(mca.NEST, n) for n in (0, 3, 6, 9, 12, 15, 18, 21, 1)])
+        self.assertEqual([g for g, _ in self.moved(format=384, factor=100, plates=4, roma=False)[1]["tips"]], [9] * 2 + [52] * 4 + [58] * 3)
 
     def test_mistakes_are_caught(self):
-        want, got = self.moved(lambda s: [x.replace("sampleUl", "mixUl") for x in s if "Variable" not in x or "sampleUl" not in x], format=96, factor=10)
+        want, got = self.moved(lambda s: [x.replace(",volBufferR,", ",volBufferInt,") for x in s], format=96, factor=10)
         self.assertTrue(mca.differences(want, got))
         with self.assertRaises(EvoError):         # more picked up than dispensed
-            self.moved(lambda s: [x.replace("sampleUl,23", "mixUl,23") for x in s], format=96, factor=10)
+            self.moved(lambda s: [x.replace("volSampleR,22", "volBufferR,22") for x in s], format=96, factor=10)
         with self.assertRaises(EvoError):         # tips never dropped
             self.moved(lambda s: [x for x in s if "tips-off" not in x], format=96, factor=10)
-        for bad in ({"factor": 5000}, {"plates": 5}, {"format": 1536}, {"first_layer": 17}, {"factor": {"default": 5}}):
+        for bad in ({"factor": 5000}, {"plates": 5}, {"format": 1536}, {"first_tips": 17}, {"factor": {"default": 5}}):
             with self.assertRaises(EvoError):
-                mca.dilution_steps({"format": 96, **bad}, MCA_KINDS, self.folder)
-
-    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
-    def test_vbscript_agrees_with_the_stand_in(self):
-        def both(case):
-            factor, final, one = case
-            values = dict(csvOk=0, dilFactor=factor, finalUl=final, tipMin=2, tipMax=200, oneStepMax=one)
-            return run_volume_script(mca.VBS, values), {**{k: float(x) for k, x in values.items()},
-                                                        **volumes(factor, final, one, (2, 200), (2, 200)), "csvOk": 1}
-        with ThreadPoolExecutor(4) as pool:
-            for got, want in pool.map(both, [(f, *x) for f in (10, 50, 51, 100, 101, 1600) for x in ((200, 100), (100, 50))]):
-                self.assertEqual(got, want)
-        self.assertEqual(run_volume_script(mca.VBS, dict(csvOk=0, dilFactor=3000, finalUl=100, tipMin=2, tipMax=200, oneStepMax=50)), {})
+                mca.dilution_steps({"format": 96, "roma": True, **bad}, MCA_KINDS, self.folder)
 
     def test_log_is_read(self):
         text = """E 17:19:18  0 Line    2 : Get DiTis
@@ -476,14 +516,14 @@ E 17:19:23  0 Line    4 : Dispense
               MCA96: Mix 50.00\xb5l 3x  2, 1 384 Well Plate [44,1]
                                   50.00\xb5l "Water free dispense" MCA96 DiTi <20.01 - 200.01\xb5l> Single 
               MCA96: Drop tips DiTi Nested Waste [8,17]
-              Transfer Labware 'DiTi 200ul Nested MCA96' from Grid 8, Site 1 (DiTi Nest 2+W MCA96 200) to Grid 8, Site 17
+              Transfer Labware 'DiTi 200ul Nested MCA96' from Grid 52, Site 1 (DiTi Nest 3 Pos MCA96 200) to Grid 58, Site 11 (DiTi Nest 2+W LiHa 350)
 """
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.log"
             path.write_text(text, encoding="cp1252")
             got = mca.read_log(path)
         self.assertEqual(got["moves"], [("Get", 8, 0), ("Dispense", 44, 0, (1, 2), 50.0, 1, "Water free dispense"),
-                                        ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 8, 0)])
+                                        ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 52, 0, 58, 10, "RoMa")])
         self.assertFalse(got["finished"])
 
 
@@ -624,7 +664,7 @@ class Http(Offline):
         self.assertEqual(self.call("/health", origin="https://example.com")[0], 403)
 
     def test_template(self):
-        self.assertEqual(self.call("/templates/dilution")[1]["total_ul"], 200)
+        self.assertEqual([self.call("/templates/dilution")[1][k] for k in ("total_ul", "base_df")], [200, 40])
         self.assertEqual(self.call("/templates/other")[0], 404)
 
     def test_nothing_runs_a_script(self):
@@ -673,7 +713,7 @@ class Live(unittest.TestCase):
         done = self.helper.create_mca_dilution(load(Path(__file__).parents[1] / "examples" / "evo-mca-384-dilution.json"))
         path = Path(done["path"])
         self.addCleanup(path.unlink)
-        self.assertEqual((checksum_ok(path.read_bytes()), read_steps(path), done["tip_layers"]), (True, done["lines"], 9))
+        self.assertEqual((checksum_ok(path.read_bytes()), read_steps(path), done["tip_sets"]), (True, done["lines"], 9))
 
 
 if __name__ == "__main__":

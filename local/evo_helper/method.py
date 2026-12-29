@@ -334,8 +334,8 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                 raw[2:10] = [f'"{number(v):g}"' for v in a[2:10]]
                 raw[17] = f'"{selection(kind, wells)}"'
                 out.append(f"{name}({','.join(raw[:18] + (raw[18:19] if name == 'Mix' else []))},0,0);")
-            elif name.startswith("MCA"):                # the 96-channel head: see mca.py
-                at = {"MCAGetDitis": [1], "MCADropDitis": [], "MCATransferLabware": [15]}.get(name, [1])
+            elif name.startswith("MCA") or name == "Transfer_Rack":                # the 96-channel head: see mca.py
+                at = {"MCAGetDitis": [1], "MCADropDitis": [], "Transfer_Rack": [15]}.get(name, [1])
                 for k in at:
                     raw[k] = f"{number(a[k]):g}"
                 out.append(f"{name}({','.join(raw)});")

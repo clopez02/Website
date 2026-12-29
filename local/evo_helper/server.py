@@ -7,7 +7,7 @@
                   /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
     POST /actions/create_tube_worklist   {"spec": {..., "racks", "dest", "tubes_csv" or "samples" and "volume_ul"}}
-    POST /actions/create_mca_dilution    {"spec": {"format", "factor", "plates", "first_layer"}}
+    POST /actions/create_mca_dilution    {"spec": {"format", "factor", "plates", "roma", "first_tips"}}
     POST /actions/create_method_script  /simulate_method       {"spec": {..., "parts"}}
     POST /actions/recommend_output                                 {"facts": {...}}
 

@@ -192,42 +192,62 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
   and comes out as .CSV, 4 is Excel), skip what was already exported, one record per well, n, then a grid
   and site (from 0) for each, and one "significant step" at the very end. With a step after each labware,
   only some of the files appear and there is no error.
-- **Plate reading dilutions** (Cyrus): 200 uL total in a 96 well plate, 100 uL in a 384. They are
-  `total96Ul` and `total384Ul`, base settings near the top of the script. 1 in 100 is 2 uL and 198 uL.
-- **Two tips.** *Ran.* `Water free dispense` starts at 3 uL, so samples go with `DiTi 50ul CL Filter LiHa` and
-  `Water free dispense DiTi 50 filter` (1 to 50 uL). 198 uL is over the 200 uL tip's 192.55, so diluent
-  goes in as 2 x 99. The worktable holds one rack of 96 small tips: 96 samples in one step, or 48 in two.
+- **Dilution math** (Cyrus, for every agent). It sits in plain Set Variable steps at the top, so a scientist changes a
+  setting and the logic stays the same:
+
+  ```
+  volSample    = volTotalUV / dilutionFactor             volBuffer    = volTotalUV - volSample
+  volSampleInt = volTotalUV / baseDF                     volBufferInt = volTotalUV - volSampleInt
+  volSampleR   = volTotalUV / (dilutionFactor / baseDF)  volBufferR   = volTotalUV - volSampleR
+  ```
+
+  Settings: `dilutionFactor`, `volTotalUV` (200 uL in 96 wells, 100 uL in 384), `baseDF` 40, `volMin` 2. One step while
+  `volSample` is at least `volMin`, otherwise 1 in `baseDF` in a middle plate and the rest in the read plate.
+  1 in 200 in 200 uL is 5 + 195, then 40 + 160. The highest factor is `volTotalUV * baseDF / volMin`: 4000 in 96 wells
+  and 2000 in 384. The script stops itself when a setting asks for less than `volMin` or leaves no room for buffer.
+- **EVOware's expressions** have + - * / % and parentheses, in Set Variable and on both sides of a Condition. *Read, and ran.*
+  No rounding and no square root, so counting whole columns still takes a VBScript.
+- **Two tips.** *Ran.* `Water free dispense` starts at 3 uL, so samples up to 50 uL go with `DiTi 50ul CL Filter LiHa` and
+  `Water free dispense DiTi 50 filter` (1 to 50 uL), and larger ones with the 200 uL tip. 198 uL is over the 200 uL tip's
+  192.55, so that buffer goes in as 2 x 99. The worktable holds one rack of 96 small tips.
 - **384 well plates** go with the MCA96, below. The 8 channel pattern is for 96 wells only.
 - **The log's script name has no `.esc`.** *Ran.*
 - **The menu refuses an answer over its limit.** *Ran.* With 2000 against a limit of 1600, OK left the menu
   open and showed no message. Its cells need real mouse and keyboard input, not background clicks.
 
-## MCA96 and nested tips
+## MCA96 and its tips
 
-- **Default** (Cyrus): for 96 channels, unless the request says otherwise, two stacks of 8 nested 200 uL layers,
-  for 2 uL and up. Getting a layer, and dropping tips and wafer, are their own scripts so other methods can call them.
-- **The carrier** is `DiTi Nest 2+W MCA96 200`. From 0, its even sites are stack A and its odd ones stack B, layer 1 on
-  top, and site 16 is the waste. *Ran.*
-- **The wafer.** *Ran.* A tip layer covers the next one until its empty wafer is gone. This carrier comes with a taught
-  move for the MCA96's own gripper (`MCATransferLabware`, vector `Narrow`), and it moves with no tips on. It has no RoMa
-  vector. An instrument without the gripper option needs a RoMa vector taught first.
-- **The two tip scripts.** *Ran.* `MCA-nested-tips-on.esc` and `MCA-nested-tips-off.esc` share the variable `tipSite`
-  with the script that calls them. The off script moves it down stack A and then stack B. After layer 16, the on
-  script asks for new stacks, and after OK it starts at layer 1 again.
+- **Nested tips need a RoMa** (Cyrus). Every layer leaves an empty wafer on the next one, and only a RoMa takes it to
+  the waste. Use nested tips only when the user has confirmed a RoMa. If they have not said, ask. Without one, use boxed
+  tips. The helper refuses anything else, so do not assume a RoMa because the simulator has one.
+- **Default with a RoMa** (Cyrus): two stacks of 8 nested 200 uL layers, for 2 uL and up.
+- **Getting tips, and getting rid of them,** are two scripts of their own that any method on the same deck can call:
+  `MCA-nested-tips-on/off.esc` or `MCA-boxed-tips-on/off.esc`. They share the variable `tipNext`, the next full layer
+  (1-8 stack A, 9-16 stack B) or box (1-10). When all are used, the on script asks for new ones. *Ran for nested tips.*
+- **RoMa discard.** *Ran.* `Transfer_Rack` from `DiTi Nest 3 Pos MCA96 200` (three positions, layer 1 on top; the third is
+  not used) to the waste on `DiTi Nest 2+W LiHa 350`. Those two carriers come with a RoMa move, `Narrow`. No MCA96 waste
+  does: not `DiTi Nest 2+W MCA96 200`, nor `DiTi SBS 2P+Waste MCA96`. On a real instrument the RoMa moves have to be
+  taught or checked for the lab's own stacks and waste before the first run.
+- **A LiHa needs its waste on the deck, even when the method never uses it.** *Ran.* Without one, EVOware stops at start-up
+  with "Please define a Waste for diluter initialization first". Its check does not notice, and a run after an earlier one
+  in the same session does not either.
+- **The head does not reach the far left.** *Ran.* A waste on grid 2 gave "Cannot move to x-position 375", on grid 9 it is fine.
+- `DiTi Nest 2+W MCA96 200` also has a move for the MCA96's own gripper, an option on some instruments. It worked in
+  EVOsim, but is not used: Cyrus's rule is RoMa or no nested tips.
 - **A site from a variable counts from 1, a plain number from 0.** *Ran.* `MCAGetDitis(8,0,..)` and
   `MCAGetDitis(8,tipSite,..)` with tipSite = 1 get the same layer. A variable of 0 gives "Illegal tip length for
-  MCA96!". In `MCATransferLabware` sites always count from 1.
+  MCA96!". In `Transfer_Rack`, a site also counts from 1.
 - **EVOware checks a script with its starting values, before any VBScript has run.** *Ran.* A volume that starts at 0
-  gives "Liquid Class not found, volume: 0". Start computed variables at the values for the default answers.
+  gives "Liquid Class not found, volume: 0". Volumes worked out in Set Variable steps do not have this problem.
 - **Step format.** *Ran.* `MCAAspirate` and `MCADispense` end with loop options and arm after the selection, with no
   cycle count, though the help lists one. `MCAMix` has it. A trough's selection has to hold all 96 positions.
 - **384 well plates.** *Ran.* The head reaches every second well, so four 96 well plates fill one 384: sample plate 1
   starts at A1, 2 at B1, 3 at A2, 4 at B2.
-- **At 100 uL total, 2 uL is 1 in 50.** Past that the 384 method takes two equal steps, so 1 in 100 is 10 and then 10,
-  through a 96 well middle plate. At 200 uL, 1 in 100 still fits in one step.
+- **At 100 uL total, 2 uL is 1 in 50.** Past that the 384 method takes two steps, so 1 in 100 is 2.5 + 97.5 in a 96 well
+  middle plate, then 40 + 60. At 200 uL, 1 in 100 still fits in one step.
 - **Liquid classes.** `Water free dispense` for buffer. `Water wet contact` for samples: small volumes may not fall
   off a tip. Both go from 1 to 200 uL. *Read. Whether they suit the real liquid is untested.*
 - **The log** gives one line for the whole head, with the back left well as column, row.
-- **The deck** is this agent's own, `EvoAgent\MCA-384-deck.esc`, built from `wt_templates\Empty.ewt`. The API saved
-  and signed it. On a lab's own worktable the grids will differ, so ask for theirs.
+- **The decks** are this agent's own, `MCA-nested-deck.esc` and `MCA-boxed-deck.esc` in `EvoAgent`, built from
+  `wt_templates\Empty.ewt`. The API saved and signed them. On a lab's own worktable the grids will differ, so ask for theirs.
 - One API sign-in can check and run many scripts. A script that does not exist opens an error box that waits.
