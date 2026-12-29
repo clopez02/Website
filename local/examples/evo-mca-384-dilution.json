@@ -1,0 +1,12 @@
+{
+  "name": "MCA96 dilution into 384",
+  "format": 384,
+  "factor": {
+    "default": 100,
+    "low": 10,
+    "high": 1600
+  },
+  "plates": 4,
+  "roma": true,
+  "first_tips": 1
+}
