@@ -18,9 +18,13 @@ Task 3 is done bar one check: the log reports per-channel volumes, we can write
 a worktable map ourselves, and a transfer runs on exactly the eight channels
 asked for.
 
-**Task 4 starts by finishing task 3's check 5** -- opening that method in MM4 and
-saving it -- because task 3 found that MM4 runs a stale copy of a method it
-already has open, and that is worth pinning down before building on it.
+Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
+our generated method, let a step be edited and saved it.
+
+Next is **task 5**, worklist volumes. Cyrus, 2026-12-29: the training slides
+hold a **normalization exercise** written to teach a person. Do their exercise
+rather than invent one -- normalization is worklist-driven volumes, which is
+exactly what task 5 is for.
 
 The tasks go from "can MM4 even open what we write" to a method an operator can
 run from a file. They deliberately do not start from the LO5042 methods: those
@@ -54,7 +58,7 @@ same problem, the agent stops and reports.
 | 1 | **Does MM4 open what we write?** Read `Reagent Drain.met` with `tools/met.py`, write it back under a new name, open it in MM4, save it there, and compare all three files | Native | **Done, 2026-12-29.** MM4 opens it, runs it, and its save changes nothing that matters, once `Method.settle()` has been called. [`lessons/02`](lessons/02-what-mm4-changes-on-save.md) |
 | 2 | **One step from nothing.** A method of a single `Comment` with `OutputLog` set, built by `tools/met.py` with no source file | Native | **Done, 2026-12-29.** The comment is in the run log, and a method needs no worktable map at all. [`lessons/03`](lessons/03-a-method-from-nothing.md) |
 | 3 | **One column, one transfer.** Aspirate from a reservoir and dispense into column 1 of a plate, one volume, channels A01-H01 enabled and the rest off | Native | **Done, 2026-12-29**, except check 5. One aspirate and one dispense, 100 uL, A01-H01 and no other channel. [`lessons/04`](lessons/04-one-column-one-transfer.md) |
-| 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | 12 passes in the log from one loop, and the method has one transfer block, not twelve |
+| 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | **Done, 2026-12-29**. 12 passes of one transfer block; dispense columns 0-11, aspirate held at 0. [`lessons/05`](lessons/05-twelve-columns-one-loop.md) |
 | 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | The log's volumes match the worklist, including a deliberately uneven row |
 | 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | 8, 20 and 96 samples pass, and an out-of-range answer is refused before anything moves |
 | 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | A parent method runs both, and each runs on its own |

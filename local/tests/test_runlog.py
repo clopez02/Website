@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mm4-agent" / "tools"))
 
-from runlog import parse  # noqa: E402
+from runlog import parse, _columns  # noqa: E402
 
 
 SUCCESS = """\
@@ -178,3 +178,49 @@ class ReadingChannels(unittest.TestCase):
 
     def test_a_run_with_no_pipetting_reports_none(self):
         self.assertEqual(parse(SUCCESS)[0].pipetting(), [])
+
+
+LOOPED = """\
+12/29/2026 13:05:00.0 Process 'AGENT Task4 Twelve Columns.met' MethodStarted
+12/29/2026 13:05:00.1 [Lynx.Aspirate(VVP96).VVP96] Plate 'Source_Res', column/row offset (0, 0), X/Y offset (0.00 mm,0.00 mm), height: 2.00 mm.
+12/29/2026 13:05:00.2 [Lynx.Dispense(VVP96).VVP96] Plate 'Dest_Plate', column/row offset (0, 0), X/Y offset (0.00 mm,0.00 mm), height: 2.00 mm.
+12/29/2026 13:05:00.3 [Lynx.Aspirate(VVP96).VVP96] Plate 'Source_Res', column/row offset (0, 0), X/Y offset (0.00 mm,0.00 mm), height: 2.00 mm.
+12/29/2026 13:05:00.4 [Lynx.Dispense(VVP96).VVP96] Plate 'Dest_Plate', column/row offset (1, 0), X/Y offset (0.00 mm,0.00 mm), height: 2.00 mm.
+12/29/2026 13:05:00.5 Process 'AGENT Task4 Twelve Columns.met' MethodCompleted
+1 of 1 method(s) completed successfully.
+"""
+
+
+class ReadingPlateVisits(unittest.TestCase):
+    def setUp(self) -> None:
+        self.run = parse(LOOPED)[0]
+
+    def test_one_entry_per_pass_in_order(self):
+        self.assertEqual(
+            self.run.visits(),
+            [("Aspirate", "Source_Res", 0, 0), ("Dispense", "Dest_Plate", 0, 0),
+             ("Aspirate", "Source_Res", 0, 0), ("Dispense", "Dest_Plate", 1, 0)],
+        )
+
+    def test_the_destination_column_walks_and_the_source_does_not(self):
+        cols = lambda a: [c for act, _, c, _ in self.run.visits() if act == a]
+        self.assertEqual(cols("Dispense"), [0, 1])
+        self.assertEqual(cols("Aspirate"), [0, 0])
+
+
+class ParsingColumnSpecs(unittest.TestCase):
+    def test_a_range(self):
+        self.assertEqual(_columns("0-11"), list(range(12)))
+
+    def test_a_repeat(self):
+        self.assertEqual(_columns("0*3"), [0, 0, 0])
+
+    def test_a_plain_list(self):
+        self.assertEqual(_columns("0,2,4"), [0, 2, 4])
+
+    def test_the_forms_mix(self):
+        self.assertEqual(_columns("0-2,7*2,9"), [0, 1, 2, 7, 7, 9])
+
+    def test_a_negative_column_is_not_a_range(self):
+        """columnOffset can be -1; the minus must not be read as 0-1."""
+        self.assertEqual(_columns("-1,0"), [-1, 0])

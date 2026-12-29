@@ -48,6 +48,11 @@ _SUMMARY = re.compile(r"(?P<done>\d+) of (?P<total>\d+) method\(s\) completed su
 # [Lynx.Aspirate(VVP96).VVP96] Aspirate parameters (8): Ch:A01 100.0uL/1.2uL; Ch:B01 ...
 _PIPETTE = re.compile(r"(?P<action>Aspirate|Dispense) parameters \((?P<count>\d+)\):(?P<rest>.*)")
 _CHANNEL = re.compile(r"Ch:(?P<well>[A-H]\d{2}) (?P<volume>[\d.]+)uL")
+# [Lynx.Dispense(VVP96).VVP96] Plate 'Dest_Plate', column/row offset (3, 0), ...
+_VISIT = re.compile(
+    r"\.(?P<action>Aspirate|Dispense)\(.*?Plate '(?P<plate>[^']*)', "
+    r"column/row offset \((?P<column>-?\d+), (?P<row>-?\d+)\)"
+)
 
 
 @dataclass
@@ -120,6 +125,20 @@ class Run:
             out.append((hit.group("action"), channels))
         return out
 
+    def visits(self) -> list[tuple[str, str, int, int]]:
+        """Every plate a pipetting step went to: ``(action, plate, column, row)``.
+
+        One entry per pass, in order, so a loop over columns shows up as a
+        run of entries whose column changes.  The offsets are zero-based:
+        column 0 is the plate's column 1.
+        """
+        return [
+            (m.group("action"), m.group("plate"),
+             int(m.group("column")), int(m.group("row")))
+            for line in self.lines
+            for m in [_VISIT.search(line)] if m
+        ]
+
     def comments(self) -> list[str]:
         """What ``Comment`` steps with OutputLog wrote, in order."""
         out = []
@@ -189,6 +208,24 @@ def last_run(output_dir: str = DEFAULT_OUTPUT, method: str | None = None) -> Run
     return runs[-1]
 
 
+def _columns(text: str) -> list[int]:
+    """``"0-11"``, ``"0*12"`` or ``"0,1,2"`` as a list of column offsets."""
+    out: list[int] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part[1:]:
+            lo, _, hi = part.partition("-")
+            out.extend(range(int(lo), int(hi) + 1))
+        elif "*" in part:
+            value, _, times = part.partition("*")
+            out.extend([int(value)] * int(times))
+        else:
+            out.append(int(part))
+    return out
+
+
 def _spec(text: str) -> dict[str, float]:
     """``"A01:100,B01:50"`` as a dict.  Empty text means no channel at all."""
     out: dict[str, float] = {}
@@ -214,6 +251,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--aspirate", action="append", default=[], metavar="A01:100,B01:100",
                    help="the nth aspirate moved exactly these volumes and no others")
     p.add_argument("--dispense", action="append", default=[], metavar="A01:100,B01:100")
+    p.add_argument("--aspirate-columns", metavar="0-11",
+                   help="the columns the aspirates went to, in order; N-M is a range and N*K repeats")
+    p.add_argument("--dispense-columns", metavar="0-11")
     args = p.parse_args(argv)
 
     run = last_run(args.output_dir, args.method)
@@ -232,6 +272,17 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(f"no Comment step wrote {text!r}; it wrote {run.comments()}")
     if args.steps is not None and len(run.started_steps) != args.steps:
         problems.append(f"expected {args.steps} step starts, saw {len(run.started_steps)}")
+
+    for action, wanted in (("Aspirate", args.aspirate_columns),
+                           ("Dispense", args.dispense_columns)):
+        if wanted is None:
+            continue
+        seen = [c for a, _, c, _ in run.visits() if a == action]
+        expected = _columns(wanted)
+        if seen != expected:
+            problems.append(
+                f"{action.lower()} columns: expected {expected}, saw {seen}"
+            )
 
     for action, wanted in (("Aspirate", args.aspirate), ("Dispense", args.dispense)):
         seen = [c for a, c in run.pipetting() if a == action]

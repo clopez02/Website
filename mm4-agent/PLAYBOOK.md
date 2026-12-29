@@ -325,6 +325,31 @@ command's parameters; they are the only vendor documentation on this PC.
   count and listing only the channels that were on. The second number is the
   residual MM4 worked out, not what was asked for.
 
+## Variables
+
+**Ran, task 4.** See [`lessons/05`](lessons/05-twelve-columns-one-loop.md).
+
+- **Variables belong to the workspace, not the method.** They live in
+  `LO5042\WorkspaceVariables.config` as `<Variable><Name>..</Name>
+  <Value>..</Value></Variable>`; a method only ever holds the *binding*.
+- So **two methods using the same name share the variable**, and **values
+  persist between runs** -- that file still holds `VaccMet1..4 = Finished`
+  from a run in July. Anything read before it is written gets whatever the
+  last run left. Agent-written methods should prefix their variable names.
+- A parameter can be driven by a variable through a sibling parameter named
+  **`<param>Variable`** (`columnOffsetVariable`, `plateVariable`,
+  `heightVariable`, `volumeVariable`). When bound, the variable wins over the
+  literal.
+- `Begin Loop` seeds its variable itself, so a loop needs no setup.
+  `Loop Until` with `Operator '>'`, `VariableValue n-1` and `StepSize 1` from
+  0 gives exactly n passes. `UseValueVariable True` compares against another
+  variable instead of a constant.
+- `columnOffset` is **zero-based**: offset 0 is the plate's column 1.
+
+**Ran, task 4. A generated step needs no exhaustive parameter list.** MM4's
+save added only eight parameters to our hand-written Aspirate, six of them
+defaults, and it ran correctly without them. Write what matters.
+
 ## Two hazards worth knowing before anything else
 
 **Ran, task 3. MM4 runs a stale copy of a method it already has open.** A
@@ -341,8 +366,12 @@ failed run leaves MM4 stuck for every run after it.
 
 ## When a step seems to do less than it should
 
-**Read, from Cyrus, 2026-12-29.** The manuals in the Help folder are out of
-date. **Clicking a step in MM4 shows parameters the documentation does not.**
+**Read, from Cyrus, 2026-12-29, and it paid off the same day.** The manuals in
+the Help folder are out of date. **Clicking a step in MM4 shows parameters the
+documentation does not.** That is how `columnOffsetVariable` was found. Better
+still, **use the editor as the oracle**: bind the thing in the dialog, save to
+a probe method, and diff the file to learn the exact parameter name. Cheaper
+than reading the format.
 Do that before concluding a step cannot do something, and when an error makes
 no sense. `reference/commands.md` was harvested from methods people wrote, so
 it lists only parameters somebody has used; the step's own dialog is fuller.
