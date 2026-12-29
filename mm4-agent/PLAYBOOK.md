@@ -332,6 +332,10 @@ command's parameters; they are the only vendor documentation on this PC.
 - **Variables belong to the workspace, not the method.** They live in
   `LO5042\WorkspaceVariables.config` as `<Variable><Name>..</Name>
   <Value>..</Value></Variable>`; a method only ever holds the *binding*.
+- Cyrus's own answer to this, 2026-12-29: his four-plate design calls one C#
+  script with **modes**, an `init` mode clearing the variables it is about to
+  use before any step mode runs. Copy that rule: **clear every variable a
+  method reads, before the first step that reads one.**
 - So **two methods using the same name share the variable**, and **values
   persist between runs** -- that file still holds `VaccMet1..4 = Finished`
   from a run in July. Anything read before it is written gets whatever the
@@ -349,6 +353,44 @@ command's parameters; they are the only vendor documentation on this PC.
 **Ran, task 4. A generated step needs no exhaustive parameter list.** MM4's
 save added only eight parameters to our hand-written Aspirate, six of them
 defaults, and it ran correctly without them. Write what matters.
+
+## House conventions
+
+Cyrus's own, not MM4's: see [`reference/conventions.md`](reference/conventions.md).
+Lists are delimited with **`+`**, a skipped element is **`&`** (never an empty
+string, which shifts every slot after it), and an `init` mode clears the
+variables a run reads and declares the locations it will iterate over.
+
+## Per-channel volumes from a worklist
+
+**Ran, task 5.** See [`lessons/06`](lessons/06-worklist-volumes.md).
+
+- Volumes that differ well by well go in a **VI string**, the vendor's format:
+  `VI;<columns>;<rows>,<volume>;<air gap>;<trailing air gap>,...`, one group
+  per well. For a dispense the second field is the **blowout**.
+- **The VI string is row-major (A01, A02 ... A12, B01 ...). The log prints
+  column-major (A01, B01 ... H01, A02 ...).** Build it in the log's order and
+  88 of 96 wells get the wrong volume with no error anywhere. Always compare
+  by well name, never by position: `vistring.check_order()`.
+- A VI string **overwrites** the step's static per-channel volumes. Proved:
+  every static was 1.0 uL and no channel moved 1.0.
+- It reaches the step through a workspace variable:
+  `inputDataType` **Int32** `2` and `inputDataName` `,,;<variable>`.
+  Set the variable over TCP with
+  `mm4_remote_run.ps1 -SetVariable "AspVI=<string>"`; no C# needed.
+  `MM4Client` also has `GetVariable` and `VariableWatch`/`OnVariableChanged`,
+  so an outside agent can follow a running method.
+- **Air gaps count toward the tip's capacity.** 100 uL into a 100 uL tip fails
+  once a 10/5 air gap is added; the ceiling is tip max minus both.
+  `vistring.check_capacity()` raises before the method is written.
+
+## Types are read, not inferred
+
+**Ran, task 5.** `inputDataType` written as `System.String` instead of
+`System.Int32`, same value, makes MM4 **refuse to load the method** and report
+`UnknownMethod` / *"The method could not be found."* -- with the file sitting
+right there. A wrong type is not a type error; it is a file MM4 cannot see.
+Copy the declared type from a real step, never just the value.
 
 ## Two hazards worth knowing before anything else
 

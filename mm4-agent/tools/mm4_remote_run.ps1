@@ -13,7 +13,14 @@
 # StartMethod that triggers one will not return. See
 # ../lessons/01-remote-control.md.
 
-param([string]$Key, [string]$Method)
+param(
+  [string]$Key,
+  [string]$Method,
+  # name=value pairs set on the workspace before the method starts, for VI
+  # strings and other inputs. Workspace variables are shared and they persist,
+  # so set every one the method reads; never rely on a leftover value.
+  [string[]]$SetVariable = @()
+)
 
 $dll = "C:\Program Files (x86)\Dynamic Devices\MethodManager4\MethodMgr4Client.dll"
 $a = [Reflection.Assembly]::LoadFrom($dll)
@@ -36,6 +43,14 @@ $x = Call "GetApplicationState" @($null, $null, $null)
 $state = "$($x.Args[0])"
 "GetApplicationState: $($x.Result)  state=$state"
 if ($state -notmatch "SimulationMode") { "NOT in simulation - refusing to start."; $c.Disconnect(); exit 1 }
+
+foreach ($pair in $SetVariable) {
+  $i = $pair.IndexOf("=")
+  if ($i -lt 1) { throw "-SetVariable wants name=value, got '$pair'" }
+  $n = $pair.Substring(0, $i); $v = $pair.Substring($i + 1)
+  $x = Call "SetVariable" @($n, $v)
+  "SetVariable('$n'): $($x.Result)  [$($v.Length) chars]"
+}
 
 $x = Call "StartMethod" @($Method)
 "StartMethod('$Method'): $($x.Result)"

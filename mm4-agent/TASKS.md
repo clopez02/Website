@@ -21,10 +21,9 @@ asked for.
 Task 4 is done, and it closed task 3's outstanding check on the way: MM4 opened
 our generated method, let a step be edited and saved it.
 
-Next is **task 5**, worklist volumes. Cyrus, 2026-12-29: the training slides
-hold a **normalization exercise** written to teach a person. Do their exercise
-rather than invent one -- normalization is worklist-driven volumes, which is
-exactly what task 5 is for.
+Task 5 is done. The training deck's later exercises -- a daughter plate,
+several plates in one worklist, then a user interface over it -- are the right
+material for tasks 6 and 7, so keep using them rather than inventing tasks.
 
 The tasks go from "can MM4 even open what we write" to a method an operator can
 run from a file. They deliberately do not start from the LO5042 methods: those
@@ -59,7 +58,7 @@ same problem, the agent stops and reports.
 | 2 | **One step from nothing.** A method of a single `Comment` with `OutputLog` set, built by `tools/met.py` with no source file | Native | **Done, 2026-12-29.** The comment is in the run log, and a method needs no worktable map at all. [`lessons/03`](lessons/03-a-method-from-nothing.md) |
 | 3 | **One column, one transfer.** Aspirate from a reservoir and dispense into column 1 of a plate, one volume, channels A01-H01 enabled and the rest off | Native | **Done, 2026-12-29**, except check 5. One aspirate and one dispense, 100 uL, A01-H01 and no other channel. [`lessons/04`](lessons/04-one-column-one-transfer.md) |
 | 4 | **Whole plate in a loop.** The same transfer across 12 columns, as one `Begin Loop` / `Loop Until` with the column number as a variable | Native | **Done, 2026-12-29**. 12 passes of one transfer block; dispense columns 0-11, aspirate held at 0. [`lessons/05`](lessons/05-twelve-columns-one-loop.md) |
-| 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | The log's volumes match the worklist, including a deliberately uneven row |
+| 5 | **Volumes from a worklist.** The same plate, but the per-channel volumes come from a `VI` worklist written by `local/mm4_helper` | Worklist | **Done, 2026-12-29**, bar check 5. The deck's normalization exercise: 96 wells, 45 distinct volumes, all matching the worklist. [`lessons/06`](lessons/06-worklist-volumes.md) |
 | 6 | **Start-up input.** Sample count and volume asked once at the start, with limits, and used by the loop | Native | 8, 20 and 96 samples pass, and an out-of-range answer is refused before anything moves |
 | 7 | **Reusable parts.** Tasks 4 and 5 become submethods called by `Run Sub`, each still runnable alone | Native | A parent method runs both, and each runs on its own |
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | The variables the script sets appear in the log with the values the file gave |
