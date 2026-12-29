@@ -48,6 +48,14 @@ $state = "$($x.Args[0])"
 "GetApplicationState: $($x.Result)  state=$state"
 if ($state -notmatch "SimulationMode") { "NOT in simulation - refusing to start."; $c.Disconnect(); exit 1 }
 
+# Remember where the workspace log ends, so afterwards we can tell whether
+# this run actually produced anything. Nothing else is reliable: see the
+# checks below.
+$logDir = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "x"  # placeholder
+$logDir = "C:\MethodManager4\Workspaces\LO5042\Output"
+$logFile = Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$logLengthBefore = if ($logFile) { $logFile.Length } else { 0 }
+
 foreach ($pair in $SetVariable) {
   $i = $pair.IndexOf("=")
   if ($i -lt 1) { throw "-SetVariable wants name=value, got '$pair'" }
@@ -88,6 +96,10 @@ if ($p.Args[0]) {
 Start-Sleep -Seconds 3
 $x = Call "GetLastMethodResult" @($null, $null)
 $ranMethod = "$($x.Args[0])"
+# MM4 keeps the last error as text, so a failing run can be explained without
+# parsing the workspace log.
+$em = Call "GetLastErrorMessage" @($null)
+if ("$($em.Args[0])".Trim()) { "GetLastErrorMessage: $($em.Args[0])" }
 "GetLastMethodResult: $($x.Result)  method='$ranMethod'  result=$($x.Args[1])"
 
 # MM4 will answer StartMethod with OK and then run nothing at all -- no log
@@ -97,6 +109,29 @@ $ranMethod = "$($x.Args[0])"
 # result names the method we asked for. Seen 2026-12-29, task 6, where a
 # method that had run perfectly an hour earlier silently did nothing.
 $want = [IO.Path]::GetFileNameWithoutExtension($Method)
+
+# The log is the only honest witness. GetLastMethodResult can name the right
+# method and still be the PREVIOUS run of it, so re-running the same method
+# after a block looks like success. Require a MethodStarted line written
+# after we called StartMethod.
+$started = $false
+$logFile = Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($logFile) {
+  $fs = [IO.File]::Open($logFile.FullName, "Open", "Read", "ReadWrite")
+  $null = $fs.Seek($logLengthBefore, "Begin")
+  $new = (New-Object IO.StreamReader($fs)).ReadToEnd()
+  $fs.Close()
+  if ($new -match [Regex]::Escape("$want") -and $new -match "MethodStarted") { $started = $true }
+}
+if (-not $started) {
+  ""
+  "NOTHING RAN. The workspace log gained no MethodStarted line for '$want'."
+  "Most likely an MM4 editor tab has unsaved changes (a '*' on the tab)."
+  "Save or close it, then run again."
+  $c.Disconnect()
+  exit 1
+}
+
 if ($ranMethod -notlike "*$want*") {
   ""
   "NOTHING RAN. MM4 reported the last result as '$ranMethod', not '$want'."

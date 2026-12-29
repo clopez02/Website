@@ -449,6 +449,32 @@ it lists only parameters somebody has used; the step's own dialog is fuller.
 - `MM4Client.GetVariable` reads any workspace variable after a run, which makes
   a one-step probe method enough to settle a question like this.
 
+## Submethods
+
+**Ran, task 7.** See [`lessons/08`](lessons/08-submethods.md).
+
+- `Run Sub`'s `Filename` is **relative to the Methods folder**:
+  `Submethods\Thing.met`.
+- **`InheritWorktable` True means the child uses the PARENT's worktable**, not
+  its own. The parent must describe the union of every labware any child
+  names, or the child fails with *"Can not locate a top-most plate"*. 184 of
+  the 185 calls here pass True.
+- **`WaitForExecution` is False in most real calls**: `Run Sub` is
+  asynchronous, and `StatusVariable` is how the parent follows a child.
+  `VaccMet1..4` in `WorkspaceVariables.config` are exactly these.
+- A child's steps log as `SubProcess`, and an error names **both** files:
+  `Submethods\Child.met[3] , Parent.met[2]`.
+
+## An unsaved tab is a hard stop
+
+**Ran, task 7.** When MM4 has an editor tab with unsaved changes, nothing can
+be started remotely -- not even under a new filename. The remote API has no
+open, save or close for a method
+([`reference/remote-api.md`](reference/remote-api.md)), and MM4's document
+tabs are not in the accessibility tree, so they cannot be clicked or keyed in
+the background either. **Only a person at the machine can clear it.** Any plan
+that assumes an agent runs this unattended has to account for that.
+
 ## The command reference is not the whole catalogue
 
 **Read, task 6.** `reference/commands.md` was harvested from this workspace's
