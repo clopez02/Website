@@ -425,3 +425,33 @@ def in_priority_order(item: "Protocol | None") -> list["Step"]:
     if item is None:
         return []
     return sorted(item.steps, key=lambda s: -s.priority)
+
+
+def expected_transfers(protocols: list["Protocol | None"]
+                       ) -> list[tuple[str, str]]:
+    """Every ``(source plate, destination plate)`` the batch should do.
+
+    In the order the driver runs them, so a log can be compared against
+    it pair for pair rather than only counted. The nesting mirrors the
+    method exactly: step, then priority from the top down, then cycle,
+    then slot.
+    """
+    out = []
+    top, bottom = priority_bounds(protocols)
+    for k in range(1, longest(protocols) + 1):
+        for mask in range(top, bottom - 1, -1):
+            for cycle in range(1, max_cycles(protocols, k) + 1):
+                for slot, item in enumerate(protocols):
+                    step = _step_at(item, k)
+                    if step is None or step.priority != mask:
+                        continue
+                    if cycle > step.cycles:
+                        continue
+                    out.append((step.buffer_source, f"RPC_{slot + 1:02d}"))
+    return out
+
+
+def _step_at(item: "Protocol | None", k: int) -> "Step | None":
+    if item is None or len(item.steps) < k:
+        return None
+    return item.steps[k - 1]

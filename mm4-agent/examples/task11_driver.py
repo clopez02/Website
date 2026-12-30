@@ -41,6 +41,9 @@ SCRIPT = "AGENT_Protocol.cs"
 #: Whose worktable to inherit. Cyrus: assume the RPC plates are
 #: already loaded on the vac deck.
 WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
+#: MM4 has no Continue, so one is built from a Label at the end of the
+#: slot body and a Go To Label that jumps to it.
+CONTINUE = "Next slot"
 SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
 PROTOCOL_FILE = SCRIPTS_DIR + r"\AGENT_Protocols.txt"
 
@@ -137,43 +140,33 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         C.run_script(SCRIPT),
     ]
 
-    # The priority sweep, outermost. Priority reorders each protocol's
-    # own steps -- a step at priority 2 runs before the ones at 0,
-    # whatever order they were written in -- so it has to enclose k
-    # rather than sit inside it. Everything below then indexes the steps
-    # at the current priority, not the written step numbers.
-    #
-    # It counts UP. The sweep runs from the highest priority to the
-    # lowest, but MM4 accepts a StepSize of -1 and does not honour it,
-    # so a loop written max-to-min looks right and silently does the
-    # wrong thing. The counter runs 0..PrioRange and the priority is
-    # worked out by subtraction.
-    steps.append(C.begin_loop("pr"))
-    steps.append(C.expression("#PrioMax#-#pr#", "Cur_Prio"))
-    steps.append(C.assign("prio", "Cur_ProtocolMode"))
-    steps.append(C.run_script(SCRIPT))
-
-    # A priority nobody uses still comes round, because the sweep covers
-    # a contiguous range rather than the priorities that happen to be
-    # used: a batch with steps at 3 and at 0 sweeps 3, 2, 1, 0, and two
-    # of those have nothing in them. An MM4 loop is do-while, so an
-    # empty priority has to be branched around rather than looped zero
-    # times -- without this guard it runs one phantom step, which with
-    # every slot skipped is a pass that pipettes nothing and is easy to
-    # miss. Cyrus's own M1-M4 use 2, 1, 0 and -1, a full range with no
-    # gap, so the guard is exercised by gap.txt instead.
-    steps.append(C.if_("Cur_StepsAtPrio", "0", operator="Matches"))
-    steps.append(C.comment("no steps at this priority; nothing to do"))
-    steps.append(C.else_())
-
     steps.append(C.begin_loop("k"))
-    # One script call per pass, in place of an If chain per step of the
-    # protocol. It emits Cur_Reagents, Cur_VacProfs, Cur_Cycles and
-    # Cur_CyclesMax for this k at this priority, and writes what it
-    # emitted to the log -- which is the whole reason it is a script and
-    # not thirty steps.
+    # One script call per pass. It emits Cur_Reagents, Cur_VacProfs,
+    # Cur_Cycles, Cur_Priorities, Cur_CyclesMax and Cur_Volumes for this
+    # k, and writes what it emitted to the log -- which is the whole
+    # reason it is a script and not thirty steps.
     steps.append(C.assign("step", "Cur_ProtocolMode"))
     steps.append(C.run_script(SCRIPT))
+
+    # The priority sweep sits INSIDE k and OUTSIDE c, which is Cyrus's
+    # arrangement and not the one tried first.
+    #
+    # The first attempt put the sweep outermost, on the reading that
+    # priority reorders a protocol's own steps. It ran clean, but it
+    # made k count the steps at the current priority instead of the
+    # steps of the protocol, so k stopped meaning "which step are we
+    # on" and the slots drifted out of step with each other. Cyrus:
+    # "since we are parallelising by step, that should be our parent".
+    # Here priority orders the slots against each other within a step,
+    # and all of a priority's cycles finish before the next priority
+    # starts.
+    #
+    # The mask is the counter. It starts at the highest priority and is
+    # decremented after each cycles loop, so the sweep descends while
+    # the loop counter ascends -- MM4 accepts a StepSize of -1 and does
+    # not honour it.
+    steps.append(C.expression("#PrioMax#", "Cur_PriorityMask"))
+    steps.append(C.begin_loop("pm"))
 
     steps.append(C.begin_loop("c"))
     steps.append(C.begin_loop("p"))
@@ -188,21 +181,39 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         C.list_parser("Cur_Volumes", "p", "Cur_Volume"),
         C.assign(f"{SUBMETHODS}\\AGENT #Cur_VacProf##p#{tag}.met",
                  "Cur_VacProfPath"),
+        C.list_parser("Cur_Priorities", "p", "Cur_Priority"),
     ]
-    # Two different reasons to sit out, and they need separate tests.
+    # Three reasons to sit this pass out, each its own test, and the
+    # order matters.
     #
-    # A slot with no step k at all emits & for every field, and & is not a
-    # number -- comparing it to the cycle counter is not a comparison that
-    # means anything, so it has to be caught first. The Python side gets
-    # this for free because skip_slot checks for None before it looks at
-    # cycles; the method has to spell it out.
+    # 1. No step k at all. Every field for that slot is &, and & is not
+    #    a number. This has to come FIRST: == and >= are numeric, and
+    #    MM4 stops the method with "contents '&' can not be resolved as
+    #    a numeric value". That is what it did here, at k=4, where M1
+    #    has run out of steps -- three steps after the pass that looked
+    #    perfect.
     steps.append(C.if_("Cur_Cycle", P.SKIP, operator="Matches"))
-    steps.append(C.comment("slot empty or its protocol is finished"))
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+    # 2. Not this slot's turn at this priority: a lower priority waits
+    #    for a higher one to finish all of its cycles.
+    #
+    #    An equality with the jump in the Else, because MM4 has no
+    #    not-equal. The first version used "<>", which MM4 accepted and
+    #    then evaluated false every pass, so no slot ever sat out and
+    #    every priority did everyone's work -- and the method reported
+    #    Success. commands.OPERATORS now refuses the spelling.
+    steps.append(C.if_("Cur_Priority", operator="==",
+                       value_variable="Cur_PriorityMask"))
+    steps.append(C.comment("this slot's turn at this priority"))
     steps.append(C.else_())
-    # A slot that has run out of cycles sits out while another catches up.
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+    # 3. Out of cycles while another slot catches up.
     steps.append(C.if_("c", operator=">=", value_variable="Cur_Cycle"))
-    steps.append(C.comment("slot done at this step; another is still going"))
-    steps.append(C.else_())
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+
     # The real transfer. The script builds AspVI and DispVI now that the
     # slot's own volume has been parsed out of Cur_Volumes.
     steps.append(C.assign("vi", "Cur_ProtocolMode"))
@@ -238,15 +249,18 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
 
     steps.append(C.run_sub(filename_variable="Cur_VacProfPath",
                            wait=not concurrent))
-    steps.append(C.end_if())
-    steps.append(C.end_if())
 
+    # MM4 has no Continue. A label at the end of the body, immediately
+    # before the Loop Until, is how a slot sits this pass out.
+    steps.append(C.label(CONTINUE))
     steps.append(C.loop_until("p", "Cur_ActiveSlots"))
     steps.append(C.loop_until("c", "Cur_CyclesMax"))
-    # k now counts the steps at this priority, not the whole protocol.
-    steps.append(C.loop_until("k", "Cur_StepsAtPrio"))
-    steps.append(C.end_if())
-    steps.append(C.loop_until("pr", "PrioRange"))
+    # Down one priority, now that every cycle at this one is done.
+    steps.append(C.expression("#Cur_PriorityMask#-1", "Cur_PriorityMask"))
+    steps.append(C.loop_until("pm", "PrioRange"))
+    # k counts the protocol's own steps again, which is what makes it
+    # the thing the slots are kept in step on.
+    steps.append(C.loop_until("k", "maxSteps"))
 
     # Leave the instrument initialised. Every slot has to be Idle before
     # the pump stops, or the last vacuum is cut short by the method

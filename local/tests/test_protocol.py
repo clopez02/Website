@@ -395,3 +395,47 @@ class PriorityOrdering(unittest.TestCase):
         for item in self.batch:
             self.assertEqual(sorted(id(s) for s in P.in_priority_order(item)),
                              sorted(id(s) for s in item.steps))
+
+
+class TheExpectedTransferSequence(unittest.TestCase):
+    """What the driver should do, in order, so a log can be compared
+    pair for pair rather than only counted."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+        self.seq = P.expected_transfers(self.batch)
+
+    def test_the_count_is_every_step_times_its_cycles(self):
+        want = sum(s.cycles for item in self.batch for s in item.steps)
+        self.assertEqual(len(self.seq), want)
+        self.assertEqual(len(self.seq), 48)
+
+    def test_a_higher_priority_comes_first_within_its_step(self):
+        # At k=3 slot 2 is at priority 2 and slot 3 at -1, so slot 2's
+        # transfer precedes the priority-0 slots and slot 3's follows.
+        k3 = [i for i, (src, dst) in enumerate(self.seq)
+              if (src, dst) in (("Buffer_08", "RPC_03"),
+                                ("Buffer_07", "RPC_04"),
+                                ("Buffer_02", "RPC_01"))]
+        first_hi = min(i for i in k3
+                       if self.seq[i] == ("Buffer_08", "RPC_03"))
+        last_lo = max(i for i in k3
+                      if self.seq[i] == ("Buffer_07", "RPC_04"))
+        mid = [i for i in k3 if self.seq[i] == ("Buffer_02", "RPC_01")
+               and i > first_hi]
+        self.assertLess(first_hi, min(mid))
+        self.assertLess(max(mid), last_lo)
+
+    def test_all_of_a_prioritys_cycles_finish_before_the_next(self):
+        # Cyrus: priority outside cycles. Slot 2's three priority-2
+        # cycles are consecutive among that step's transfers.
+        hits = [i for i, t in enumerate(self.seq)
+                if t == ("Buffer_08", "RPC_03")]
+        self.assertEqual(len(hits), 3)
+        self.assertEqual(hits, list(range(hits[0], hits[0] + 3)))
+
+    def test_a_slot_that_has_run_out_contributes_nothing(self):
+        # M1 has three steps; by k=4 it is finished and must not appear.
+        from_m1 = [t for t in self.seq if t[1] == "RPC_01"]
+        self.assertEqual(len(from_m1), sum(s.cycles
+                                           for s in self.batch[0].steps))

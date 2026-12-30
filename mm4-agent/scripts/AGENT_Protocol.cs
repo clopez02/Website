@@ -56,28 +56,6 @@ public class MMScriptExecutor : IMMScriptExecutor
             return;
         }
 
-        // Every mode below works on one priority's worth of the batch.
-        // Filtering here rather than at each use means k indexes the
-        // steps at this priority, which is what the method's loop
-        // counts, instead of the written step numbers.
-        int prio = ParsePrio(app);
-        var atPrio = Filter(batch, prio);
-
-        if (mode == "prio")
-        {
-            // How many steps the busiest slot has at this priority.
-            // Zero is a real answer: the sweep covers a contiguous
-            // range, so a priority nobody uses still comes round. The
-            // method has to skip the loop rather than run it once,
-            // because an MM4 loop is do-while.
-            int most = atPrio.Max(p => p == null ? 0 : p.Count);
-            Set(app, "Cur_StepsAtPrio", most.ToString());
-            app.OutputMsg("AGENT_Protocol prio=" + prio
-                + " steps=" + most
-                + (most == 0 ? " (nobody at this priority; skipped)" : ""),
-                false);
-            return;
-        }
 
         if (mode == "vi")
         {
@@ -101,15 +79,16 @@ public class MMScriptExecutor : IMMScriptExecutor
         // k counts from 0 in the method; step numbers count from 1.
         int k = int.Parse(Get(app, "k")) + 1;
 
-        Set(app, "Cur_Reagents", Field(atPrio, k, s => s.Reagent));
-        Set(app, "Cur_VacProfs", Field(atPrio, k, s => s.Vacuum));
-        Set(app, "Cur_Cycles", Field(atPrio, k, s => s.Cycles.ToString()));
+        Set(app, "Cur_Reagents", Field(batch, k, s => s.Reagent));
+        Set(app, "Cur_VacProfs", Field(batch, k, s => s.Vacuum));
+        Set(app, "Cur_Cycles", Field(batch, k, s => s.Cycles.ToString()));
+        Set(app, "Cur_Priorities", Field(batch, k, s => s.Priority.ToString()));
 
         // The most cycles any slot wants at this step. Slots with no step
         // k are left out rather than counted as zero: an absent slot is
         // not a slot that wants no cycles, and counting it would drag the
         // maximum down and cut the loop short for everyone else.
-        var present = Steps(atPrio, k).Where(s => s != null).ToList();
+        var present = Steps(batch, k).Where(s => s != null).ToList();
         int maxCycles = present.Count == 0 ? 0 : present.Max(s => s.Cycles);
         Set(app, "Cur_CyclesMax", maxCycles.ToString());
 
@@ -117,12 +96,13 @@ public class MMScriptExecutor : IMMScriptExecutor
         // variable per slot; instead the driver asks for the slot it is
         // on, so the script emits the list and the method parses it the
         // same way it parses everything else.
-        Set(app, "Cur_Volumes", Field(atPrio, k, s => s.Volume.ToString()));
+        Set(app, "Cur_Volumes", Field(batch, k, s => s.Volume.ToString()));
 
-        app.OutputMsg("AGENT_Protocol prio=" + prio + " k=" + k
+        app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
             + " vacuums=" + Get(app, "Cur_VacProfs")
             + " cycles=" + Get(app, "Cur_Cycles")
+            + " priorities=" + Get(app, "Cur_Priorities")
             + " maxCycles=" + maxCycles
             + " volumes=" + Get(app, "Cur_Volumes"), false);
     }
@@ -210,23 +190,6 @@ public class MMScriptExecutor : IMMScriptExecutor
         };
     }
 
-    // One priority's worth of the batch: each slot keeps only its steps
-    // at this priority, in the order they were written. A slot with none
-    // keeps its place as an empty list rather than being dropped, so the
-    // slot numbering the method parses out stays put.
-    List<List<Step>> Filter(List<List<Step>> batch, int prio)
-    {
-        return batch.Select(p => p == null ? null
-                : p.Where(s => s.Priority == prio).ToList()).ToList();
-    }
-
-    // The method holds the priority as a number it worked out by
-    // subtraction, so it can arrive as "-1" or as "0".
-    int ParsePrio(IMMApp app)
-    {
-        string v = Get(app, "Cur_Prio");
-        return v.Length == 0 ? 0 : int.Parse(v.Trim());
-    }
 
     List<Step> Steps(List<List<Step>> batch, int k)
     {

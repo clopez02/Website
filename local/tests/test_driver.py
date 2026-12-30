@@ -68,15 +68,15 @@ class TheDriverIsWellFormed(unittest.TestCase):
             elif name in ("Else", "Else If"):
                 self.assertGreater(depth, 0, f"{name} outside an If")
 
-    def test_the_four_loops_are_pr_then_k_then_c_then_p(self):
+    def test_the_four_loops_are_k_then_pm_then_c_then_p(self):
         opened = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Begin Loop"]
-        self.assertEqual(opened, ["pr", "k", "c", "p"])
+        self.assertEqual(opened, ["k", "pm", "c", "p"])
 
     def test_the_loops_close_innermost_first(self):
         closed = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Loop Until"]
-        self.assertEqual(closed, ["p", "c", "k", "pr"])
+        self.assertEqual(closed, ["p", "c", "pm", "k"])
 
     def test_each_loop_counts_against_its_own_bound(self):
         # The counter in VariableName, the bound in ValueVariable. Reversed,
@@ -85,8 +85,8 @@ class TheDriverIsWellFormed(unittest.TestCase):
         bounds = {s.param("VariableName"): s.param("ValueVariable")
                   for s in self.m.steps if s.command_name == "Loop Until"}
         self.assertEqual(bounds, {"p": "Cur_ActiveSlots",
-                                  "c": "Cur_CyclesMax", "k": "Cur_StepsAtPrio",
-                          "pr": "PrioRange"})
+                                  "c": "Cur_CyclesMax", "pm": "PrioRange",
+                          "k": "maxSteps"})
 
     def test_every_step_has_a_vid(self):
         for s in self.m.steps:
@@ -136,12 +136,15 @@ class TheScriptEmitsTheLists(unittest.TestCase):
                        if s.param("Expression") == "init")
         self.assertLess(init_at, self.names.index("Begin Loop"))
 
-    def test_the_script_is_called_for_each_of_its_four_modes(self):
+    def test_the_script_is_called_for_each_of_its_three_modes(self):
         # init (once), step (per k), vi (per slot, once the volume is
         # parsed out). Three distinct modes, each with its own call.
-        self.assertEqual(self.names.count("Run Script"), 4)
+        # No "prio" mode any more: with the mask doing the choosing,
+        # the script hands over every slot's priority for the step and
+        # the method picks, rather than the script filtering the batch.
+        self.assertEqual(self.names.count("Run Script"), 3)
         modes = [v for k, v in self.pairs if k == "Cur_ProtocolMode"]
-        self.assertEqual(modes, ["init", "prio", "step", "vi"])
+        self.assertEqual(modes, ["init", "step", "vi"])
 
     def test_the_step_call_is_inside_loop_k_and_outside_loop_c(self):
         # Outside k it would emit one step's lists for the whole run;
@@ -530,64 +533,138 @@ class EveryOpenerNeedsItsCloser(unittest.TestCase):
 
 
 class ThePrioritySweep(unittest.TestCase):
-    """Task 13. Priority reorders each protocol's own steps, so the
-    sweep encloses k rather than sitting inside it."""
+    """Task 13, as Cyrus set it: the slots are parallelised by step, so
+    k is the parent and priority sits inside it and outside cycles."""
 
     def setUp(self):
         self.m = _driver()
         self.names = [s.command_name for s in self.m.steps]
 
-    def _loop(self, counter):
+    def _at(self, name, **params):
         return next(i for i, s in enumerate(self.m.steps)
-                    if s.command_name == "Begin Loop"
-                    and s.param("VariableName") == counter)
+                    if s.command_name == name
+                    and all(s.param(k) == v for k, v in params.items()))
 
-    def test_the_sweep_encloses_every_other_loop(self):
-        # A step at priority 2 runs before the ones at 0 whatever order
-        # they were written in, so priority cannot sit inside k.
-        self.assertLess(self._loop("pr"), self._loop("k"))
-        self.assertLess(self._loop("k"), self._loop("c"))
-        self.assertLess(self._loop("c"), self._loop("p"))
+    def test_the_step_loop_is_the_parent(self):
+        # The first attempt had the sweep outermost, which made k count
+        # the steps at the current priority rather than the steps of
+        # the protocol. Cyrus: "since we are parallelising by step,
+        # that should be our parent" -- otherwise the slots drift out
+        # of step with each other.
+        self.assertLess(self._at("Begin Loop", VariableName="k"),
+                        self._at("Begin Loop", VariableName="pm"))
 
-    def test_it_counts_up_and_subtracts(self):
-        # MM4 accepts a StepSize of -1 and does not honour it, so a
-        # max-to-min loop looks right and silently does the wrong thing.
-        bound = next(s for s in self.m.steps
-                     if s.command_name == "Loop Until"
-                     and s.param("VariableName") == "pr")
-        self.assertEqual(bound.param("ValueVariable"), "PrioRange")
-        formula = next(s for s in self.m.steps
-                       if s.command_name == "Expression"
-                       and s.param("AssignToVariable") == "Cur_Prio")
-        self.assertEqual(formula.param("Expression"), "#PrioMax#-#pr#")
+    def test_priority_is_outside_the_cycles_loop(self):
+        # So that every cycle of a priority finishes before the next
+        # priority starts.
+        self.assertLess(self._at("Begin Loop", VariableName="pm"),
+                        self._at("Begin Loop", VariableName="c"))
 
-    def test_the_priority_is_arithmetic_not_text(self):
-        # String Builder would assign the literal "#PrioMax#-#pr#".
-        formula = next(s for s in self.m.steps
-                       if s.param("AssignToVariable") == "Cur_Prio")
-        self.assertEqual(formula.command_name, "Expression")
+    def test_k_counts_the_protocols_own_steps(self):
+        self.assertEqual(
+            self.m.steps[self._at("Loop Until", VariableName="k")]
+            .param("ValueVariable"), "maxSteps")
 
-    def test_k_counts_the_steps_at_this_priority(self):
-        bound = next(s for s in self.m.steps
-                     if s.command_name == "Loop Until"
-                     and s.param("VariableName") == "k")
-        self.assertEqual(bound.param("ValueVariable"), "Cur_StepsAtPrio")
+    def test_the_mask_starts_at_the_top_and_is_decremented(self):
+        # The mask descends while the loop counter ascends, because
+        # MM4 accepts a StepSize of -1 and does not honour it.
+        self.assertEqual(
+            self.m.steps[self._at("Expression",
+                                  AssignToVariable="Cur_PriorityMask")]
+            .param("Expression"), "#PrioMax#")
+        dec = [s for s in self.m.steps if s.command_name == "Expression"
+               and s.param("AssignToVariable") == "Cur_PriorityMask"]
+        self.assertEqual(dec[-1].param("Expression"), "#Cur_PriorityMask#-1")
 
-    def test_an_empty_priority_is_branched_around(self):
-        # The sweep covers a contiguous range, so a priority nobody uses
-        # still comes round. An MM4 loop is do-while, so without this
-        # the method runs a phantom pass -- and still reports Success.
-        guard = next(i for i, s in enumerate(self.m.steps)
-                     if s.command_name == "If"
-                     and s.param("VariableName") == "Cur_StepsAtPrio")
-        self.assertEqual(self.m.steps[guard].param("VariableValue"), "0")
-        self.assertLess(guard, self._loop("k"))
+    def test_the_mask_is_set_once_per_step_not_once_per_run(self):
+        # Set outside k and it would keep descending across steps, so
+        # every step after the first would find no slot at its mask.
+        self.assertGreater(self._at("Expression",
+                                    Expression="#PrioMax#"),
+                           self._at("Begin Loop", VariableName="k"))
 
-    def test_the_script_is_asked_for_the_count_before_the_guard(self):
-        ask = next(i for i, s in enumerate(self.m.steps)
-                   if s.command_name == "Run Script"
-                   and self.m.steps[i - 1].param("Expression") == "prio")
-        guard = next(i for i, s in enumerate(self.m.steps)
-                     if s.command_name == "If"
-                     and s.param("VariableName") == "Cur_StepsAtPrio")
-        self.assertLess(ask, guard)
+    def test_every_path_reaches_the_decrement(self):
+        # The one way this stalls: a jump that leaves the priority loop
+        # without decrementing. The Continue label is inside the slot
+        # body, so the jump lands before Loop Until p and the two loops
+        # close normally before the decrement is reached.
+        jump = self._at("Go To Label")
+        label = self._at("Label")
+        p_end = self._at("Loop Until", VariableName="p")
+        c_end = self._at("Loop Until", VariableName="c")
+        dec = max(i for i, s in enumerate(self.m.steps)
+                  if s.command_name == "Expression"
+                  and s.param("AssignToVariable") == "Cur_PriorityMask")
+        self.assertLess(jump, label, "the jump must go forwards")
+        self.assertLess(label, p_end, "the label is the slot loop's Continue")
+        self.assertLess(p_end, c_end)
+        self.assertLess(c_end, dec, "the decrement is after the cycles loop")
+        self.assertLess(dec, self._at("Loop Until", VariableName="pm"))
+
+    def test_the_jump_target_is_the_label_that_exists(self):
+        # Go To Label and Label are one character from If and Comment
+        # in their ids; a jump to a name nothing defines is a method
+        # that loads and then does not do what it says.
+        self.assertEqual(
+            self.m.steps[self._at("Go To Label")].param("TargetLabel"),
+            self.m.steps[self._at("Label")].param("Data"))
+
+    def test_the_slot_sits_out_when_it_is_not_its_turn(self):
+        # An equality with the jump in the Else, because MM4 has no
+        # not-equal. "<>" was accepted and evaluated false every pass,
+        # so no slot ever sat out and the method still reported Success.
+        test = self._at("If", VariableName="Cur_Priority")
+        self.assertEqual(self.m.steps[test].param("Operator"), "==")
+        self.assertEqual(self.m.steps[test].param("UseValueVariable"),
+                         "True")
+        self.assertEqual(self.m.steps[test].param("ValueVariable"),
+                         "Cur_PriorityMask")
+        after = [i for i, st in enumerate(self.m.steps) if i > test]
+        els = next(i for i in after if self.m.steps[i].command_name == "Else")
+        jump = next(i for i in after
+                    if self.m.steps[i].command_name == "Go To Label")
+        self.assertLess(els, jump, "the jump is the Else of the equality")
+
+    def test_the_non_numeric_guard_comes_before_the_numeric_tests(self):
+        # == and >= are numeric, and a slot with no step k has & in
+        # every field. MM4 stops the method with "contents '&' can not
+        # be resolved as a numeric value" -- which it did, at k=4,
+        # three steps after a run that looked perfect.
+        skip = self._at("If", VariableName="Cur_Cycle")
+        self.assertEqual(self.m.steps[skip].param("Operator"), "Matches")
+        self.assertLess(skip, self._at("If", VariableName="Cur_Priority"))
+        self.assertLess(skip, self._at("If", VariableName="c"))
+
+    def test_all_three_sit_out_tests_jump_to_the_same_label(self):
+        jumps = [s.param("TargetLabel") for s in self.m.steps
+                 if s.command_name == "Go To Label"]
+        self.assertEqual(len(jumps), 3, "no step k, wrong priority, "
+                                        "out of cycles")
+        self.assertEqual(set(jumps), {self.m.steps[self._at("Label")]
+                                      .param("Data")})
+
+    def test_the_priorities_come_from_the_script(self):
+        parsed = {s.param("ListVariable") for s in self.m.steps
+                  if s.command_name == "ListParser"}
+        self.assertIn("Cur_Priorities", parsed)
+        assigned = {s.param("AssignToVariable") for s in self.m.steps
+                    if s.command_name == "String Builder"}
+        self.assertNotIn("Cur_Priorities", assigned)
+
+
+class OperatorsAreChecked(unittest.TestCase):
+    """An operator MM4 does not know never fires and never errors."""
+
+    def test_a_made_up_operator_is_refused(self):
+        for bad in ("<>", "!=", "~="):
+            with self.assertRaises(ValueError) as e:
+                C.if_("x", operator=bad, value_variable="y")
+            self.assertIn("not-equal", str(e.exception))
+
+    def test_an_operator_that_is_merely_wrong_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.if_("x", "1", operator="equals")
+
+    def test_the_real_ones_are_allowed(self):
+        for good in C.OPERATORS:
+            C.if_("x", "1", operator=good)

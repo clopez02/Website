@@ -118,61 +118,89 @@ takes longer than the vacuums (4-5 s per slot against 3 s and 7.2 s).
 On the instrument the vacuums are minutes and the pipetting seconds, so
 the four overlap fully.
 
-## Task 13, the priority loop -- runs p1a, g1b, g1c, 29 Dec 2026
+## Task 13, the priority loop -- 29 Dec 2026
 
-Priority reorders **each protocol's own steps**, not the slots against
-each other: M4 is written `05, 02, 07@-1, 07@2, 06` and runs
-`07, 05, 02, 06, 07`. So the sweep has to enclose the step loop, not
-sit inside it, and `k` counts the steps at the current priority rather
-than the written step numbers.
+### The arrangement, corrected by Cyrus
 
-`AGENT Task11 Driver p1a.met`, 77 steps, M1-M4. **`result=Success`**,
-0 errors. The sweep and every row it emitted:
+The first attempt put the priority sweep **outermost**, reading
+priority as something that reorders a protocol's own steps. It ran
+clean -- `result=Success`, every emitted row matching the protocols --
+and it was still wrong. Cyrus:
 
-| priority | steps | reagents by slot |
-|---|---|---|
-| 2 | 1 | `&+&+08+07` |
-| 1 | 1 | `&+&+02+&` |
-| 0 | 4 | `01+01+01+05`, `02+03+02+02`, `02+02+&+06`, `&+04+&+&` |
-| -1 | 1 | `&+&+&+07` |
+> I'd recommend against that unless you find something I didn't. It
+> made keeping track of which steps we are on more difficult as it
+> eventually desynced. Since we are parallelising by step, that should
+> be our parent.
 
-Python's `filter_to_priority` and `steps_at_priority_count` produce the
-same four rows, so the two sides agree on more than the shape.
+With the sweep outermost, `k` counted the steps at the current
+priority rather than the steps of the protocol, so `k` stopped meaning
+"which step are we on" and the slots had no shared index to be kept in
+step on. A method can run, report Success and emit correct-looking
+values while being built on the wrong idea.
 
-### The counter goes up
+The arrangement he uses, and that is now in the driver:
 
-Cyrus: *"we can't step -1 even if it accepts it"*. The sweep runs
-highest to lowest, so the loop counts `pr` from 0 to `PrioRange` and
-the method works the priority out as `#PrioMax#-#pr#`. That is an
-`Expression`, not a `String Builder`: a String Builder would assign the
-literal text.
+    Begin Loop k                        the parent: parallelise by step
+        script: step mode -> reagents, cycles, priorities, volumes
+        Cur_PriorityMask = PrioMax
+        Begin Loop pm                   priority, OUTSIDE cycles
+            Begin Loop c
+                Begin Loop p
+                    parse this slot's fields
+                    If Cur_Cycle Matches &        -> Next slot
+                    If Cur_Priority == Mask  else -> Next slot
+                    If c >= Cur_Cycle             -> Next slot
+                    tips, aspirate, dispense, vacuum
+                    Label "Next slot"
+                Loop Until p
+            Loop Until c
+            Cur_PriorityMask = Cur_PriorityMask - 1
+        Loop Until pm >= PrioRange
+    Loop Until k >= maxSteps
 
-### An empty priority has to be branched around
+Priority outside cycles means every cycle of a priority finishes
+before the next priority starts. The mask descends while `pm` ascends,
+because MM4 will not step -1.
 
-The sweep covers a contiguous range, so a priority nobody uses still
-comes round, and an MM4 loop is do-while. `gap.txt` is a batch with
-steps at 3 and 0, so 2 and 1 are empty.
+**The decrement is reachable from every path.** The Continue label is
+inside the slot body, immediately before `Loop Until p`, so a jump
+lands in the loop and both loops close normally before the decrement.
+The run bears this out: at k=1, 12 slot-turns, 36 jumps, and the
+decrement ran 4 times -- once per priority.
 
-`AGENT Task11 Driver g1b.met` (guarded), **`result=Success`**:
+### Two failures, one silent and one not
 
-    prio=3 steps=1 ... reagents=01+&
-    prio=2 steps=0 (nobody at this priority; skipped)
-    [Comment] no steps at this priority; nothing to do
-    prio=1 steps=0 (nobody at this priority; skipped)
-    [Comment] no steps at this priority; nothing to do
-    prio=0 steps=1 ... reagents=02+03
+**`<>` is not an MM4 operator.** The first version tested
+`Cur_Priority <> Cur_PriorityMask`. MM4 took it, evaluated it **false
+on every pass**, and the method reported Success while every priority
+did everyone's work -- 96 transfers at k=1 where 12 were due. MM4's
+operators are `==`, `>`, `>=`, `Matches`, `Contains`, `Omits`; there is
+no not-equal, so an inequality is the Else of an equality.
+`commands.OPERATORS` now refuses anything else at build time.
 
-`AGENT Task11 Driver g1c.met` is the same method with the guard, its
-comment, its Else and its End If removed -- still balanced, so nothing
-structural catches it. **It also reports `result=Success`**, and runs
-two phantom passes:
+**`==` is numeric, and a finished slot's field is `&`.** With the
+operator fixed, the run reached k=4 -- where M1 has run out of steps
+and its priority is `&` -- and stopped:
 
-    prio=2 steps=0 (nobody at this priority; skipped)
-    prio=2 k=1 reagents=&+& vacuums=&+& cycles=&+& maxCycles=0
-    prio=1 steps=0 (nobody at this priority; skipped)
-    prio=1 k=1 reagents=&+& vacuums=&+& cycles=&+& maxCycles=0
+    Command 'If', line 27: The method variable 'Cur_Priority' with
+    contents '&' can not be resolved as a numeric value for operator '=='
 
-That is the whole argument for the guard: without it the method does
-not fail, it quietly does a pass of nothing. Here every slot is `&` so
-nothing is pipetted, but the result code cannot tell the two methods
-apart, and neither can `methodcheck`.
+So the `Matches &` test has to come before any numeric comparison. All
+three sit-out tests are now flat and ordered: no step k, not my
+priority, out of cycles.
+
+### The run that counts
+
+`AGENT Task11 Driver m1c.met`, 77 steps, M1-M4. **`result=Success`**,
+`MethodCompleted`, **0 errors**.
+
+| | |
+|---|---|
+| transfers | 48, and the **whole ordered sequence** of (source, destination) pairs equals `protocol.expected_transfers` |
+| ordering | at k=3, slot 2's `Buffer_08` at priority 2 runs all three cycles before the priority-0 slots, and slot 3's `Buffer_07` at -1 runs last |
+| tips | 19 loads, 19 ejects -- down from 31 without priority, because grouping by priority clusters same-reagent work |
+| end state | head empty, pump Inactive |
+
+`expected_transfers` mirrors the method's nesting exactly, so the
+comparison is pair-for-pair rather than a count.
+

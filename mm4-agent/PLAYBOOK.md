@@ -964,6 +964,13 @@ reports `result=Success`, and the structural checks pass because the
 method is perfectly well formed. Only reading the emitted values shows
 it.
 
+A mask avoids the problem rather than guarding it: when the loop walks
+a fixed range and each pass asks "is this mine?", a value nobody uses
+is a pass where every slot sits out, which needs no special case.
+Cyrus on the cost: *"sometimes we run loops where no action takes
+place and that's ok as it costs fractions of a second, and in real
+usage the vacuums hold us up the most"*.
+
 ## Count up and subtract; never step -1
 
 Cyrus: *"we can't step -1 even if it accepts it"*. A descending sweep
@@ -978,3 +985,44 @@ derived:
 `Expression` for the arithmetic, not `String Builder` -- the latter
 would assign the nine characters `#PrioMax#-#pr#` had the variables not
 existed, and the literal text where they do not interpolate.
+
+
+## MM4's operators, and the one it does not have
+
+    ==   >   >=   Matches   Contains   Omits
+
+**There is no not-equal.** `<>`, `!=` and the rest are accepted
+without complaint and evaluate **false on every pass**, so the branch
+simply never fires. A whole run was lost to this: every priority did
+every slot's work and the method still reported `result=Success`.
+Write an inequality as the Else of an equality.
+`commands.OPERATORS` refuses the others at build time.
+
+`==`, `>` and `>=` are **numeric**. A variable holding a non-numeric
+marker -- `&` for a slot with no step left -- stops the method:
+
+    The method variable 'Cur_Priority' with contents '&' can not be
+    resolved as a numeric value for operator '=='
+
+So a `Matches` test for the marker has to come before any numeric
+comparison on the same variable. This one at least fails loudly, and
+three steps later than the mistake.
+
+## Continue is a Label plus a Go To Label
+
+MM4 has neither Continue nor Break. A label at the **end** of a loop
+body, immediately before its `Loop Until`, is a Continue: every jump
+to it leaves the rest of the body unrun and the loop closes normally,
+so anything after the loop -- a counter decrement, a tidy-up -- is
+still reached. That reachability is the thing to check when adding a
+jump.
+
+    Label        id b373a8f8-2f99-4c10-aecc-1b9a9273f5f8   name in Data
+    Go To Label  id e4119c3d-b767-4711-b7a6-068fa667c2fe   name in TargetLabel
+
+Both ids are one character from commands that already exist --
+`Comment` is `...aece`, `If` is `...4700` -- so a transcription slip
+gives a method that loads and runs as something else. They were copied
+from `Submethods\Initial Reagent Fill.met`, the only method in the
+workspace that uses them; the ids are not text anywhere in MM4's own
+files, so there is nothing else to copy them from.

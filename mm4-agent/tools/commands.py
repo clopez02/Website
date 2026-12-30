@@ -123,7 +123,26 @@ def else_if(variable: str, value: str = "", operator: str = "==",
     return _branch("Else If", variable, value, operator, value_variable)
 
 
+#: Every operator the workspace's own methods use, and as far as can be
+#: told the whole vocabulary. MM4 takes an operator it does not know
+#: without complaint and evaluates the test FALSE every time, so an
+#: invented one is a branch that never fires -- a method that runs, ends
+#: Success, and quietly does the wrong work. ``<>`` cost a whole run
+#: before this check existed: MM4 has no "not equal", so an inequality
+#: is written as the Else of an equality.
+OPERATORS = ("==", ">", ">=", "Matches", "Contains", "Omits")
+
+
 def _branch(name, variable, value, operator, value_variable) -> Step:
+    if operator not in OPERATORS:
+        extra = (" MM4 has no not-equal: put the work in the If and the "
+                 "jump in the Else." if operator in ("!=", "<>", "~=")
+                 else "")
+        raise ValueError(
+            f"{operator!r} is not an MM4 operator. Use one of "
+            f"{', '.join(OPERATORS)}.{extra} An unknown operator does not "
+            f"fail -- the branch simply never fires."
+        )
     return _step(name, VariableName=(STR, variable),
                  VariableValue=(STR, value), Operator=(STR, operator),
                  UseValueVariable=(BOOL, str(bool(value_variable))),
@@ -344,3 +363,31 @@ def clear_tip_type() -> Step:
     return Step(command_name="Set Tip Type(VVP96)",
                 command_id=_IDS["Set Tip Type(VVP96)"], device_id=VVP96,
                 parameters={"tipTypeName": (STR, "None")})
+
+
+_IDS["Label"] = "b373a8f8-2f99-4c10-aecc-1b9a9273f5f8"
+_IDS["Go To Label"] = "e4119c3d-b767-4711-b7a6-068fa667c2fe"
+
+
+def label(name: str) -> Step:
+    """A jump target. The name goes in ``Data``, not in a ``Name`` field.
+
+    Both ids are copied from ``Submethods\\Initial Reagent Fill.met``, the
+    one method in the workspace that uses them. They sit one character
+    away from Comment and If respectively (``...aecc`` against
+    ``...aece``, ``...4711`` against ``...4700``), so a transcription
+    slip gives a method MM4 loads and runs as something else entirely.
+    """
+    return _step("Label", Data=(STR, name))
+
+
+def go_to_label(name: str = "", name_variable: str = "") -> Step:
+    """Jump to a :func:`label`, by name or by a name held in a variable.
+
+    MM4 has no Continue, so a label placed at the end of a loop body,
+    immediately before its ``Loop Until``, is how a pass is skipped.
+    """
+    if bool(name) == bool(name_variable):
+        raise ValueError("give exactly one of name, name_variable")
+    return _step("Go To Label", TargetLabel=(STR, name),
+                 TargetLabelVariable=(STR, name_variable))
