@@ -38,19 +38,35 @@ WAIT_ID = "0dd20305-2731-4248-9fb1-83ee6e02560a"
 WAIT_FOR_VARIABLE_ID = "62f22693-1d98-4546-9661-35b35a3f246e"
 
 
-#: ``Expression`` is a **numeric** evaluator, so the status is a number.
+#: **Corrected 2026-12-30 by Cyrus's template.** I had concluded the status
+#: must be a number, because ``Expression`` rejected both ``idle`` and
+#: ``"idle"``. That was true of ``Expression`` and false of MM4: the command
+#: for assigning a string is **``String Builder``**, which takes the same
+#: three parameters and also interpolates ``#variable#``. His
+#: ``Train_Agent_Concurrent_Await`` writes ``Idle`` with it directly.
 #:
-#: Both string forms were tried on a fresh filename, so neither failure was a
-#: stale tab: a bare ``idle`` gives *Undefined symbol "idle" (column 1)*, and
-#: a quoted ``"idle"`` gives *Unexpected character encountered '"' (column
-#: 1)*. Every one of the thirteen distinct Expression steps in this workspace
-#: is arithmetic, which agrees.
+#: The lesson is not about MM4. I found that one command could not do a
+#: thing and concluded the platform could not, without looking for the
+#: command that could.
 #:
-#: The names stay ``active`` and ``idle`` everywhere a person reads them; the
-#: method writes 1 and 0. A ``Run Script`` step can write a real string with
-#: ``app.SetVariable`` if that is ever wanted, at the cost of a script per
-#: status change.
-STATUS_VALUE = {IDLE: "0", ACTIVE: "1"}
+#: Capitalised to match his template, which compares against ``Idle``.
+STATUS_VALUE = {IDLE: "Idle", ACTIVE: "Active"}
+
+STRING_BUILDER_ID = "d495d744-9ac3-4845-94f2-42e459af7b39"
+
+
+def string_builder(value: str, assign_to: str) -> Step:
+    """Assign a **string**, with ``#variable#`` interpolated.
+
+    This is what ``Expression`` is not: ``Expression`` evaluates arithmetic,
+    ``String Builder`` builds text. Cyrus's template uses it for every
+    status, list and built name -- ``TipsBuff_#cur_reagent#`` and the rest.
+    """
+    return Step(command_name="String Builder", command_id=STRING_BUILDER_ID,
+                device_id=SOFTWARE_DEVICE_ID, parameters={
+                    "Expression": (_STR, value),
+                    "AssignToVariable": (_STR, assign_to),
+                    "ClearVariable": (_BOOL, "True")})
 
 
 def expression(value: str, assign_to: str) -> Step:
@@ -72,7 +88,8 @@ def wait(seconds: float) -> Step:
                     "HideTimer": (_BOOL, "False")})
 
 
-def wait_for(variable: str, value: str = "0", timeout: int = 120) -> Step:
+def wait_for(variable: str, value: str = "Idle",
+             timeout: int = 1000) -> Step:
     """Wait for one slot's status. The driver uses this as late as it can."""
     return Step(command_name="Wait For Variable",
                 command_id=WAIT_FOR_VARIABLE_ID,
@@ -120,9 +137,9 @@ def build_vacuum_submethod(slot_index: int, status_variable: str,
     m.worktable_maps = template.worktable_maps
     m.steps = [
         comment(f"AGENT VAC SLOT {slot_index}"),
-        expression(STATUS_VALUE[ACTIVE], status_variable),
+        string_builder(STATUS_VALUE[ACTIVE], status_variable),
         wait(seconds),
-        expression(STATUS_VALUE[IDLE], status_variable),
+        string_builder(STATUS_VALUE[IDLE], status_variable),
     ]
     for step in m.steps:
         step.ensure_vid()
@@ -161,7 +178,8 @@ def build_driver(slots, status_name, template: Method,
     # the same init-before-you-run point as task 8, arrived at from the
     # other direction.
     for slot in occupied:
-        steps.append(expression(STATUS_VALUE[IDLE], status_name(slot.index)))
+        steps.append(string_builder(STATUS_VALUE[IDLE],
+                                    status_name(slot.index)))
     for slot in occupied:
         variable = status_name(slot.index)
         steps.append(comment(f"AGENT SLOT {slot.index} READY CHECK"))
@@ -216,14 +234,16 @@ def generate(workspace: Path, slot_file: Path, status_name,
 
 if __name__ == "__main__":
     workspace = Path(r"C:\MethodManager4\Workspaces\LO5042")
-    #: Until VacStatus0..3 exist in MM4, generate against variables that do.
+    #: Cyrus created VacStatus0..3 on 2026-12-30, so the real names are now
+    #: the default. The stand-ins stay for a workspace that lacks them.
     STAND_INS = {0: "AgentDone", 1: "AgentVolume", 2: "AgentCol",
                  3: "AgentSampleCount"}
-    real = len(sys.argv) > 1 and sys.argv[1] == "--real"
-    name = ((lambda i: f"VacStatus{i}") if real else STAND_INS.get)
-    tag = f" {sys.argv[2]}" if len(sys.argv) > 2 else ""
+    standin = "--standin" in sys.argv
+    name = (STAND_INS.get if standin else (lambda i: f"VacStatus{i}"))
+    extra = [a for a in sys.argv[1:] if not a.startswith("--")]
+    tag = f" {extra[0]}" if extra else ""
     for path in generate(workspace, workspace / "Scripts" / "AGENT_Slots.txt",
                          name, "AGENT Tips Clean 9f2d.met", tag=tag,
                          inherit="--no-inherit" not in sys.argv):
         print("wrote", path.name)
-    print("status variables:", "VacStatus0..3" if real else "stand-ins")
+    print("status variables:", "stand-ins" if standin else "VacStatus0..3")

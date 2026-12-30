@@ -64,21 +64,52 @@ overlapping -- is what caught it.
 `InheritWorktable` False on all three subs gave the same serial pattern
 (16:53:04 .. 16:53:25, 9 then 6 then 3).
 
-**Not yet ruled out**, in the order I would test them:
+**Answered on 2026-12-30.** None of my three guesses was right. The
+workspace is configured to do exactly this:
 
-1. **Test mode may serialise.** The simulator has no reason to overlap work
-   that costs no real time, and this would explain it completely.
-2. **Starting the parent over the remote API may serialise it.** Cyrus has
-   already said that API-driven execution needs one method to finish before
-   the next starts; whether that reaches down into subs is unknown.
-3. **Concurrency may need a different construct.** The logs mention
-   `Concurrent method 'Main' (Main)`, which suggests concurrency is a
-   property of a top-level method rather than of a `Run Sub` flag.
+```
+C:\MethodManager4\Workspaces\LO5042\WorkspaceSettings.config
 
-Cyrus's own constraint from earlier is consistent with all three:
-concurrency only from the parent method, never several levels down.
+  <StopSignalAfterCommandError>true</StopSignalAfterCommandError>
+  <RunConcurrentSubAsSequential>true</RunConcurrentSubAsSequential>
+  <ShowAllRuntimeMethods>false</ShowAllRuntimeMethods>
+```
 
-## The status variable is a number
+**`RunConcurrentSubAsSequential` is `true`.** `WaitForExecution` False was
+being honoured exactly as written and then overridden by the workspace. Not
+a Test-mode artefact, not the API, not the wrong construct -- a setting, and
+one that does not appear on the command in the editor, which is why Cyrus
+had not found it either.
+
+Worth noting what the three guesses had in common: each was a theory about
+MM4's *behaviour*, and none of them was "look for a setting". The evidence
+that would have pointed there was already in hand -- the same workspace
+settings file had been read twice today for other reasons.
+
+## The status variable is a string after all
+
+**Corrected 2026-12-30 by Cyrus's `Train_Agent_Concurrent_Await` template.**
+
+Everything in the section below about `Expression` is true. The conclusion
+drawn from it was not. The command for assigning a **string** is
+**`String Builder`**, which takes the same three parameters, interpolates
+`#variable#`, and is what his template uses for every status, list and
+built name:
+
+```
+String Builder   Expression='Idle'                 -> VacStatus0
+String Builder   Expression='TipsBuff_#cur_reagent#' -> TipSource
+String Builder   Expression='01+01+05+01'          -> Cur_Reagents
+```
+
+So the status is `Idle` and `Active`, as it should have been.
+
+The mistake is worth naming because it is not about MM4: **I found that one
+command could not do a thing and concluded the platform could not**, without
+going to look for the command that could. The workspace had 1,500 steps of
+evidence in it.
+
+## What Expression actually does
 
 `Expression` is a **numeric** evaluator, so `VacStatus` holds 0 for idle and
 1 for active. Both string forms were tried on a filename MM4 had never

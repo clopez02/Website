@@ -616,6 +616,60 @@ intact while MM4 was showing some of them empty.
 The cheapest workaround when a run misbehaves for no reason: **write to a
 filename MM4 has never opened**. A fresh name cannot have a stale tab.
 
+### String Builder assigns strings; Expression does arithmetic
+
+**Corrected by Cyrus's template, 2026-12-30.** Two commands, same three
+parameters, different jobs:
+
+| | |
+| --- | --- |
+| `Expression` | arithmetic. `#Loop#+1`. A string literal is refused, quoted or not. |
+| `String Builder` | text, with `#variable#` interpolated. `TipsBuff_#cur_reagent#`. |
+
+Cyrus also says `String Builder` is how a workspace **variable is created**:
+assigning to a name that does not exist yet makes it. Untested here -- the
+probe for it hit `ApplicationBlocked` -- but it would overturn what lesson 09
+concluded from the remote API's `UnknownVariable`, which is true of the API
+and false of MM4.
+
+I had concluded the opposite of both of these from `Expression` alone --
+that the platform could not hold a string status, and that a variable could
+only be made by hand. The general shape of the error: **one command cannot
+do a thing, therefore the platform cannot**, without looking for the command
+that can.
+
+### Concurrency is a workspace setting, not a step parameter
+
+`Run Sub` with `WaitForExecution` False runs **sequentially anyway** when
+the workspace says so:
+
+```
+Workspaces\<name>\WorkspaceSettings.config
+  <RunConcurrentSubAsSequential>true</RunConcurrentSubAsSequential>
+```
+
+It does not appear on the command in the editor. A whole afternoon of
+timing measurements in lesson 12 was spent on a parameter that was being
+honoured and then overridden.
+
+### The native commands worth knowing
+
+From Cyrus's `Train_Agent_Concurrent_Await`, the best worked example of the
+architecture in this workspace:
+
+| | |
+| --- | --- |
+| `String Builder` | assign text, interpolate `#var#`, create a variable |
+| `ListParser` | split a `+` list by index -- `SelectionVariableName` is the loop counter |
+| `Begin Loop` / `Loop Until` | the counter is `VariableName`, the bound is `ValueVariable` |
+| `If` / `Else If` / `Else` / `End If` | native conditionals |
+| `Run Sub` + `FilenameVariable` | call a submethod whose **name was built at run time** |
+
+That last one is what makes the whole design work: build
+`...\Submethods\#Cur_VacProf##p#` and one step calls any slot's vacuum.
+A variable's *name* cannot be built that way, though, which is why waiting
+on `VacStatus#p#` needs a four-branch `If` chain instead.
+
 ### How to choose an output, when nobody has said
 
 **Cyrus's rule, 2026-12-29.** The person asking can name the style they want
