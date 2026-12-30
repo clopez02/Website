@@ -38,6 +38,9 @@ IDLE, ACTIVE = "Idle", "Active"
 
 #: The script emits the lists; MM4 parses them. Cyrus's split.
 SCRIPT = "AGENT_Protocol.cs"
+#: Whose worktable to inherit. Cyrus: assume the RPC plates are
+#: already loaded on the vac deck.
+WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
 PROTOCOL_FILE = (r"C:\MethodManager4\Workspaces\LO5042\Scripts"
                  r"\AGENT_Protocols.txt")
 
@@ -56,17 +59,31 @@ def build_submethod(vacuum: str, slot: int, template: Method,
     """
     name = P.submethod_for(vacuum, slot)
     seconds = P.seconds_for(vacuum, simulated=True)
+    station = C.vacuum_station(slot)
     m = Method()
     m.properties = dict(template.properties)
     m.only_properties = template.only_properties
     m.worktable_maps = template.worktable_maps
     m.steps = [
-        C.comment(f"{name}: {P.seconds_for(vacuum)}s on the instrument, "
-                  f"{seconds}s simulated"),
+        C.comment(f"{name}: {station}, {P.seconds_for(vacuum)}s on the "
+                  f"instrument, {seconds}s simulated"),
+        # Each sub owns its own station name, as Cyrus asked. The slots
+        # are 0-based and the stations 1-based, so slot 0 drives
+        # VacStation1 -- an off-by-one here is a method that runs
+        # perfectly and vacuums somebody else's plate.
+        C.assign(station, "VacName"),
         C.assign(ACTIVE, status_variable(slot)),
-        # The vacuum itself. A Wait stands in for the real device call,
-        # which is the one thing simulation cannot do for us.
+        # Pump first, then the station: a station opened onto a pump that
+        # is not running is not a vacuum.
+        C.set_output(name=C.VACUUM_PUMP, active=True),
+        C.set_output(name_variable="VacName", active=True),
         C.wait(seconds),
+        C.set_output(name_variable="VacName", active=False),
+        # The pump is deliberately NOT turned off here. Another slot may
+        # still be vacuuming -- that is the whole point of the design --
+        # and switching the pump off under it would end its vacuum
+        # silently, with its own station still open and its status still
+        # Active. The driver turns the pump off once, at the end.
         C.assign(IDLE, status_variable(slot)),
     ]
     for s in m.steps:
@@ -87,6 +104,11 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps = [
         C.comment("AGENT Task11 driver. Slots run their own protocols; "
                   "one slot's vacuum must not hold up another."),
+        # Recovery, not tip handling: a previous run that failed with
+        # tips on leaves the simulated head holding them, and the next
+        # Load Tips fails for a reason that has nothing to do with this
+        # method. Costs nothing on the instrument.
+        C.clear_tip_type(),
         # What the script needs to find its input. These three are the
         # only values baked into the method; everything else it derives,
         # so changing the batch does not mean regenerating the driver.
@@ -95,6 +117,21 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         # Cyrus's init: never run stale. maxSteps, Cur_ActiveSlots and
         # every VacStatus are written before anything reads them, so a
         # value left by a crashed run cannot be mistaken for this one's.
+        # Two different things, and the run that confused them is why
+        # both are here. LocsRPC are deck *locations*, which is what a
+        # Move To Location wants. A Dispense wants the *plate* sitting
+        # at that location -- give it a location and it reports "can not
+        # locate a top-most plate", naming the location as though it
+        # were a plate that is missing.
+        C.assign("Loc_26+Loc_28+Loc_45+Loc_47", "LocsRPC"),
+        # RPC_01 for slot 0: one-based again, like the vacuum stations.
+        C.assign("+".join(f"RPC_{i + 1:02d}" for i in range(slots)),
+                 "DestPlates"),
+        # Never run stale: both tip variables are cleared here, so a
+        # value left by a previous run cannot make the first pass think
+        # it already has tips on.
+        C.assign("", "temp_TipSource"),
+        C.assign("no tips yet", "bool_TipsStart"),
         C.assign("init", "Cur_ProtocolMode"),
         C.run_script(SCRIPT),
     ]
@@ -115,6 +152,9 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         C.list_parser("Cur_Cycles", "p", "Cur_Cycle"),
         C.assign(P.TIPS_SOURCE_TEMPLATE, "TipSource"),
         C.assign(P.BUFFER_SOURCE_TEMPLATE, "BufferSource"),
+        C.list_parser("LocsRPC", "p", "Cur_LocDest"),
+        C.list_parser("DestPlates", "p", "Cur_DestPlate"),
+        C.list_parser("Cur_Volumes", "p", "Cur_Volume"),
         C.assign(f"{SUBMETHODS}\\AGENT #Cur_VacProf##p#{tag}.met",
                  "Cur_VacProfPath"),
     ]
@@ -132,7 +172,31 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.if_("c", operator=">=", value_variable="Cur_Cycle"))
     steps.append(C.comment("slot done at this step; another is still going"))
     steps.append(C.else_())
-    steps.append(C.comment("aspirate and dispense this slot here"))
+    # The real transfer. The script builds AspVI and DispVI now that the
+    # slot's own volume has been parsed out of Cur_Volumes.
+    steps.append(C.assign("vi", "Cur_ProtocolMode"))
+    steps.append(C.run_script(SCRIPT))
+
+    # Tips, following Cyrus's template. Same reagent as last time means
+    # the same tips, so they are reused rather than thrown away: these
+    # are buffer tips and the buffer has not changed. A different reagent
+    # means eject first -- but only if something is loaded, which is what
+    # bool_TipsStart is for. Ejecting with no tips is an error, and the
+    # first pass of the first slot always has none.
+    steps.append(C.if_("temp_TipSource", operator="Matches",
+                       value_variable="TipSource"))
+    steps.append(C.comment("same reagent as last time; keep the tips"))
+    steps.append(C.else_())
+    steps.append(C.if_("bool_TipsStart", "True", operator="Matches"))
+    steps.append(C.eject_tips("temp_TipSource"))
+    steps.append(C.end_if())
+    steps.append(C.load_tips("TipSource"))
+    steps.append(C.assign("True", "bool_TipsStart"))
+    steps.append(C.end_if())
+
+    steps.append(C.aspirate("BufferSource", vi_variable="AspVI"))
+    steps.append(C.dispense("Cur_DestPlate", vi_variable="DispVI"))
+    steps.append(C.assign("#TipSource#", "temp_TipSource"))
 
     # The variable's NAME cannot be interpolated, so one branch per slot.
     for slot in range(slots):
@@ -150,6 +214,25 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.loop_until("c", "Cur_CyclesMax"))
     steps.append(C.loop_until("k", "maxSteps"))
 
+    # Leave the instrument initialised. Every slot has to be Idle before
+    # the pump stops, or the last vacuum is cut short by the method
+    # tidying up behind it.
+    #
+    # No If chain here, unlike inside the loop. There the branch picks
+    # the one slot whose turn it is; here all four must be Idle, so the
+    # waits are sequential. An If chain would wait for whichever slot p
+    # happened to hold when the loop exited and leave the rest running
+    # -- a method that passes every structural check and still stops the
+    # pump mid-vacuum.
+    for slot in range(slots):
+        steps.append(C.wait_for_variable(status_variable(slot), IDLE))
+    steps.append(C.set_output(name=C.VACUUM_PUMP, active=False))
+    # Leave the instrument initialised: no tips on the head either.
+    steps.append(C.if_("bool_TipsStart", "True", operator="Matches"))
+    steps.append(C.eject_tips("temp_TipSource"))
+    steps.append(C.end_if())
+    steps.append(C.comment("pump off, stations closed, no tips mounted"))
+
     m.steps = steps
     for s in m.steps:
         s.ensure_vid()
@@ -159,7 +242,11 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
 def generate(names: list[str], tag: str = "", concurrent: bool = True):
     protocols = P.read(str(Path(__file__).with_name("protocols.txt")))
     batch = [protocols[n] for n in names]
-    template = Method.read(str(METHODS / "AGENT Tips Clean 9f2d.met"))
+    # The worktable has to be the real one: Buffer_01..12, RPC_01..04,
+    # TipsBuff_01..12. Nothing else on this deck has the plates a
+    # protocol names, and an Aspirate against a plate that is not on the
+    # worktable fails with "can not locate a top-most plate".
+    template = Method.read(str(METHODS / WORKTABLE_FROM))
 
     wanted = {(s.vacuum, i) for i, b in enumerate(batch) for s in b.steps}
     for vacuum, slot in sorted(wanted):

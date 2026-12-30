@@ -135,17 +135,38 @@ class TheScriptEmitsTheLists(unittest.TestCase):
                        if s.param("Expression") == "init")
         self.assertLess(init_at, self.names.index("Begin Loop"))
 
-    def test_the_script_is_called_once_for_init_and_once_per_step(self):
-        self.assertEqual(self.names.count("Run Script"), 2)
+    def test_the_script_is_called_for_init_for_each_step_and_for_the_vi(self):
+        # init (once), step (per k), vi (per slot, once the volume is
+        # parsed out). Three distinct modes, each with its own call.
+        self.assertEqual(self.names.count("Run Script"), 3)
+        modes = [v for k, v in self.pairs if k == "Cur_ProtocolMode"]
+        self.assertEqual(modes, ["init", "step", "vi"])
 
     def test_the_step_call_is_inside_loop_k_and_outside_loop_c(self):
         # Outside k it would emit one step's lists for the whole run;
         # inside c it would re-emit them on every cycle for no reason.
         opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
-        call = [i for i, n in enumerate(self.names)
-                if n == "Run Script"][-1]
+        call = next(i for i, s in enumerate(self.m.steps)
+                    if s.command_name == "Run Script"
+                    and self.m.steps[i - 1].param("Expression") == "step")
         self.assertGreater(call, opens[0], "the step call is outside loop k")
         self.assertLess(call, opens[1], "the step call is inside loop c")
+
+    def test_the_vi_call_is_inside_the_slot_loop(self):
+        # The VI depends on the slot's own volume, so it cannot be built
+        # before the slot is known.
+        opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
+        call = next(i for i, s in enumerate(self.m.steps)
+                    if s.command_name == "Run Script"
+                    and self.m.steps[i - 1].param("Expression") == "vi")
+        self.assertGreater(call, opens[2], "the vi call is outside loop p")
+
+    def test_the_vi_is_built_before_the_transfer_that_uses_it(self):
+        vi = next(i for i, s in enumerate(self.m.steps)
+                  if s.command_name == "Run Script"
+                  and self.m.steps[i - 1].param("Expression") == "vi")
+        asp = self.names.index("Aspirate(VVP96)")
+        self.assertLess(vi, asp)
 
     def test_the_mode_is_set_before_each_call(self):
         for i, name in enumerate(self.names):
@@ -155,18 +176,38 @@ class TheScriptEmitsTheLists(unittest.TestCase):
                                  "Cur_ProtocolMode")
 
     def test_tips_and_buffer_follow_the_current_reagent(self):
-        self.assertEqual(self.assigned["TipSource"], "Tips_#cur_reagent#")
+        # The deck's real names. Cyrus wrote Reagent_/Tips_ in the
+        # schema and Buffer_/TipsBuff_ in his template; the deck has
+        # Buffer_01..12 and TipsBuff_01..12 and no Reagent_ anything.
+        self.assertEqual(self.assigned["TipSource"],
+                         "TipsBuff_#Cur_Reagent#")
         self.assertEqual(self.assigned["BufferSource"],
-                         "Reagent_#cur_reagent#")
+                         "Buffer_#Cur_Reagent#")
 
-    def test_the_lists_are_parsed_in_mm4_not_built_there(self):
+    def test_the_protocol_lists_are_parsed_in_mm4_not_built_there(self):
         parsed = {s.param("ListVariable") for s in self.m.steps
                   if s.command_name == "ListParser"}
-        self.assertEqual(parsed, {"Cur_Reagents", "Cur_VacProfs",
-                                  "Cur_Cycles"})
-        # And none of them is assigned by the method itself.
-        for name in parsed:
+        from_script = {"Cur_Reagents", "Cur_VacProfs", "Cur_Cycles",
+                       "Cur_Volumes"}
+        self.assertTrue(from_script <= parsed, parsed)
+        # None of the script's lists is assigned by the method itself.
+        for name in from_script:
             self.assertNotIn(name, self.assigned)
+
+    def test_the_deck_lists_are_the_methods_own(self):
+        # LocsRPC and DestPlates describe the deck, not the protocol,
+        # so they are written by the method and parsed like the rest.
+        for name in ("LocsRPC", "DestPlates"):
+            self.assertIn(name, self.assigned)
+
+    def test_a_dispense_goes_to_a_plate_not_a_location(self):
+        # A Dispense given Loc_26 fails with "can not locate a top-most
+        # plate", naming the location as though it were a missing plate.
+        disp = next(s for s in self.m.steps
+                    if s.command_name == "Dispense(VVP96)")
+        self.assertEqual(disp.param("plateVariable"), "Cur_DestPlate")
+        self.assertEqual(self.assigned["DestPlates"],
+                         "RPC_01+RPC_02+RPC_03+RPC_04")
 
 
 class TheScriptAgreesWithThePython(unittest.TestCase):
@@ -226,9 +267,23 @@ class WaitingPerSlot(unittest.TestCase):
         self.waits = [s for s in self.m.steps
                       if s.command_name == "Wait For Variable"]
 
-    def test_one_wait_for_each_slot(self):
-        self.assertEqual([w.param("_variableName") for w in self.waits],
-                         [f"VacStatus{i}" for i in range(4)])
+    def test_one_wait_for_each_slot_in_the_loop_and_again_at_the_end(self):
+        # Four inside the branch, one per slot; four more before the
+        # pump stops, because every slot must be Idle by then.
+        names = [w.param("_variableName") for w in self.waits]
+        self.assertEqual(names, [f"VacStatus{i}" for i in range(4)] * 2)
+
+    def test_the_final_waits_are_not_behind_a_branch(self):
+        # Inside the loop the If chain picks the one slot whose turn it
+        # is. At the end all four must be waited on, so a branch there
+        # would leave three slots running and stop the pump under them.
+        first_wait = next(i for i, s in enumerate(self.m.steps)
+                          if s.command_name == "Wait For Variable"
+                          and i > max(j for j, t in enumerate(self.m.steps)
+                                      if t.command_name == "Loop Until"))
+        window = self.m.steps[first_wait:first_wait + 4]
+        self.assertEqual([s.command_name for s in window],
+                         ["Wait For Variable"] * 4)
 
     def test_each_waits_for_idle(self):
         for w in self.waits:
@@ -285,8 +340,41 @@ class TheVacuumSubmethods(unittest.TestCase):
         assigns = [(s.param("AssignToVariable"), s.param("Expression"))
                    for s in self.sub.steps
                    if s.command_name == "String Builder"]
-        self.assertEqual(assigns[0], ("VacStatus2", "Active"))
-        self.assertEqual(assigns[-1], ("VacStatus2", "Idle"))
+        status = [a for a in assigns if a[0].startswith("VacStatus")]
+        self.assertEqual(status[0], ("VacStatus2", "Active"))
+        self.assertEqual(status[-1], ("VacStatus2", "Idle"))
+
+    def test_it_names_its_own_station_one_based(self):
+        # Slot 2 drives VacStation3. An off-by-one here is a method that
+        # runs perfectly and vacuums somebody else's plate.
+        self.assertEqual(
+            next(s.param("Expression") for s in self.sub.steps
+                 if s.param("AssignToVariable") == "VacName"),
+            "VacStation3")
+
+    def test_the_pump_goes_on_before_the_station(self):
+        # A station opened onto a pump that is not running is not a
+        # vacuum, and nothing would report it.
+        outs = [s for s in self.sub.steps if s.command_name == "Set Output"]
+        self.assertEqual(outs[0].param("outputName"), "VacPump")
+        self.assertEqual(outs[1].param("outputNameVariable"), "VacName")
+
+    def test_the_sub_never_turns_the_pump_off(self):
+        # Another slot may still be vacuuming -- that is the point of
+        # the design -- and stopping the pump under it would end its
+        # vacuum silently, station still open, status still Active.
+        off = [s for s in self.sub.steps if s.command_name == "Set Output"
+               and s.param("stateActive") == "False"]
+        self.assertEqual([s.param("outputNameVariable") for s in off],
+                         ["VacName"])
+
+    def test_the_station_closes_before_the_status_goes_idle(self):
+        names = [s.command_name for s in self.sub.steps]
+        idle = next(i for i, s in enumerate(self.sub.steps)
+                    if s.param("Expression") == "Idle")
+        closed = max(i for i, s in enumerate(self.sub.steps)
+                     if s.command_name == "Set Output")
+        self.assertLess(closed, idle)
 
     def test_idle_is_the_last_step_of_all(self):
         # If anything followed it, a failure there would leave the slot
@@ -297,7 +385,8 @@ class TheVacuumSubmethods(unittest.TestCase):
         for slot in range(4):
             _, sub = D.build_submethod("Pulse_Vac", slot, _template(), "")
             written = {s.param("AssignToVariable") for s in sub.steps
-                       if s.command_name == "String Builder"}
+                       if s.command_name == "String Builder"
+                       and s.param("AssignToVariable").startswith("VacStatus")}
             self.assertEqual(written, {f"VacStatus{slot}"})
 
     def test_the_sub_is_named_for_its_profile_and_slot(self):

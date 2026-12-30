@@ -173,3 +173,156 @@ def wait(seconds: float) -> Step:
     return _step("Wait", Duration=(DOUBLE, str(seconds)),
                  DurationVariable=(STR, ""), TimestampVariable=(STR, ""),
                  HideTimer=(BOOL, "False"))
+
+
+UINT = "System.UInt32, mscorlib"
+
+_IDS["Set Output"] = "72f1aa93-92ca-4ab9-8a4b-ffc3b4d00329"
+_IDS["Aspirate(VVP96)"] = "453a73f0-be3e-0038-26c9-a717cfa4bcfb"
+_IDS["Dispense(VVP96)"] = "36d4aadc-134e-1706-4d47-6169e0b808cb"
+
+#: The pipetting commands belong to the head, not to the software device.
+VVP96 = "2776287b-aaeb-4fcc-9481-c994542e4ade"
+
+#: Outputs, from WorkspaceIoLabels.config. The stations are **1-based**
+#: while slots are 0-based, which is the kind of difference that produces
+#: a working method that vacuums the wrong plate.
+VACUUM_PUMP = "VacPump"
+
+
+def vacuum_station(slot: int) -> str:
+    """``VacStation1`` for slot 0. One-based; see above."""
+    if not 0 <= slot < SLOTS_ON_DECK:
+        raise ValueError(f"slot {slot} is outside 0-{SLOTS_ON_DECK - 1}")
+    return f"VacStation{slot + 1}"
+
+
+SLOTS_ON_DECK = 4
+
+
+def set_output(name: str = "", name_variable: str = "",
+               active: bool = True) -> Step:
+    """Turn an output on or off, by name or by a name held in a variable.
+
+    ``stateActive`` absent or False is off -- which is how the workspace's
+    own methods write it, and why ``active`` is spelled out here rather
+    than left to a default.
+    """
+    if bool(name) == bool(name_variable):
+        raise ValueError("give exactly one of name, name_variable")
+    step = Step(command_name="Set Output", command_id=_IDS["Set Output"],
+                device_id=VVP96, parameters={
+                    "outputName": (STR, name or "VacStation1"),
+                    "stateActive": (BOOL, str(active))})
+    if name_variable:
+        step.parameters["outputNameVariable"] = (STR, name_variable)
+    return step
+
+
+def _transfer(command: str, *, plate_variable: str, vi_variable: str,
+              height: float, profile: str, flowrate: str,
+              column_offset_variable: str = "") -> Step:
+    params = {
+        "plate": (STR, "Buffer_01"),
+        "plateVariable": (STR, plate_variable),
+        "height": (DOUBLE, str(height)),
+        "aspirateHeight": (DOUBLE, "2"),
+        "dispenseHeight": (DOUBLE, "2"),
+        "motionProfileName": (STR, profile),
+        "flowrateOrPressure": (STR, flowrate),
+        "flowrateOrPressure1": (STR, "Default"),
+        "clogErrorAction": (STR, "Off"),
+        "shortSampleErrorAction": (STR, "Off"),
+        "disposeTips": (BOOL, "False"),
+        "useTipBoxListFile": (BOOL, "False"),
+        "columnOffset": (INT, "0"),
+        # inputDataType 2 with ",,;Name" is how the workspace's own
+        # methods feed a VI from a variable instead of per-well numbers.
+        "inputDataType": (INT, "2"),
+        "inputDataName": (STR, f",,;{vi_variable}"),
+        "commandFlagsSrc": (UINT, "15"),
+        "commandFlagsDst": (UINT, "15"),
+    }
+    if column_offset_variable:
+        params["columnOffsetVariable"] = (STR, column_offset_variable)
+    return Step(command_name=command, command_id=_IDS[command],
+                device_id=VVP96, parameters=params)
+
+
+def aspirate(plate_variable: str, vi_variable: str = "AspVI",
+             height: float = 2, profile: str = "Fast Speed",
+             flowrate: str = "Mid-Range Volumes") -> Step:
+    return _transfer("Aspirate(VVP96)", plate_variable=plate_variable,
+                     vi_variable=vi_variable, height=height,
+                     profile=profile, flowrate=flowrate)
+
+
+def dispense(plate_variable: str, vi_variable: str = "DispVI",
+             height: float = 2, profile: str = "Fast Speed",
+             flowrate: str = "Mid-Range Volumes",
+             column_offset_variable: str = "") -> Step:
+    return _transfer("Dispense(VVP96)", plate_variable=plate_variable,
+                     vi_variable=vi_variable, height=height,
+                     profile=profile, flowrate=flowrate,
+                     column_offset_variable=column_offset_variable)
+
+
+_IDS["Load Tips(VVP96)"] = "1d04aba5-dc42-e044-e57e-311ff530b30f"
+_IDS["Eject Tips(VVP96)"] = "6ba4bf72-4115-3e40-0495-ad84983cf2e8"
+
+#: Cyrus's profiles. Not the workspace's most common choice for eject
+#: (that is "Mid Speed", 79 steps against 27) -- his, because he said so.
+LOAD_PROFILE = "Tip Load"
+EJECT_PROFILE = "Tip Eject"
+
+
+def load_tips(plate_variable: str) -> Step:
+    return _tips("Load Tips(VVP96)", plate_variable, LOAD_PROFILE,
+                 {"loadZForceFraction": (DOUBLE, "0.3")})
+
+
+def eject_tips(plate_variable: str) -> Step:
+    """Eject back to the box the tips came from, so buffer tips are reused.
+
+    Not to waste: these are buffer tips and the buffer has not changed.
+    Disposable sample tips are the other case and get their own box and
+    counter.
+    """
+    return _tips("Eject Tips(VVP96)", plate_variable, EJECT_PROFILE, {})
+
+
+def _tips(command: str, plate_variable: str, profile: str, extra) -> Step:
+    params = {
+        "plate": (STR, "TipsBuff_01"),
+        "plateVariable": (STR, plate_variable),
+        "motionProfileName": (STR, profile),
+        "commandFlags": (UINT, "11"),
+        "commandFlagsSrc": (UINT, "15"),
+        "commandFlagsDst": (UINT, "15"),
+        "collisionAvoidanceDisabled": (BOOL, "False"),
+    }
+    params.update(extra)
+    return Step(command_name=command, command_id=_IDS[command],
+                device_id=VVP96, parameters=params)
+
+
+_IDS["Set Tip Type(VVP96)"] = "6d780e53-2cc5-c0be-42fc-636b5f1c7709"
+
+
+def clear_tip_type() -> Step:
+    """Forget whatever tip the head thinks it is holding.
+
+    **Not** a substitute for Load Tips and Eject Tips -- Cyrus was clear
+    that the pair is how tips are handled, and this is not that. It is
+    recovery: the *simulated* head keeps its tip type between runs, so a
+    run that fails with tips on leaves the next one unable to load, with
+    an error about an existing tip type that has nothing to do with the
+    new method. One of these at the top of a method makes it startable
+    from a dirty simulator.
+
+    On the instrument the head is physically empty at the start, so this
+    costs nothing there.
+    """
+    return Step(command_name="Set Tip Type(VVP96)",
+                command_id=_IDS["Set Tip Type(VVP96)"], device_id=VVP96,
+                parameters={"tipTypeName": (STR, "None")})

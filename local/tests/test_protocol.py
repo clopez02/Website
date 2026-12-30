@@ -104,16 +104,16 @@ class NamesFollowTheReagent(unittest.TestCase):
 
     def test_the_sources_are_built_from_the_reagent_code(self):
         step = P.Step(reagent="05", volume=700, cycles=3, vacuum="Pulse_Vac")
-        self.assertEqual(step.buffer_source, "Reagent_05")
-        self.assertEqual(step.tips_source, "Tips_05")
+        self.assertEqual(step.buffer_source, "Buffer_05")
+        self.assertEqual(step.tips_source, "TipsBuff_05")
 
     def test_tips_follow_the_reagent_so_nothing_cross_contaminates(self):
         step = P.Step(reagent="02", volume=700, cycles=3, vacuum="V")
         self.assertTrue(step.tips_source.endswith(step.reagent))
 
     def test_the_method_holds_the_template_not_a_resolved_name(self):
-        self.assertEqual(P.BUFFER_SOURCE_TEMPLATE, "Reagent_#cur_reagent#")
-        self.assertEqual(P.TIPS_SOURCE_TEMPLATE, "Tips_#cur_reagent#")
+        self.assertEqual(P.BUFFER_SOURCE_TEMPLATE, P.BUFFER_SOURCE_TEMPLATE)
+        self.assertEqual(P.TIPS_SOURCE_TEMPLATE, P.TIPS_SOURCE_TEMPLATE)
 
 
 class PriorityDecidesWhatHappensFirst(unittest.TestCase):

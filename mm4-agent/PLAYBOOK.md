@@ -894,3 +894,61 @@ The same misattribution bit for a different reason an hour earlier: a run
 failed at the driver's `Loop Until` because a *submethod* three levels down
 could not load. The step named in an MM4 error is where execution stopped,
 which is not the same question as what is broken.
+
+## MM4 runs the copy it has open, not the one on disk
+
+Three runs were lost to this. Write a method to a filename MM4 has
+open in a tab and MM4 keeps running the version in the tab. The log
+shows steps that are not in the file, which reads as the generator
+having failed when it did not. Nothing warns you.
+
+So: **give each generated method a fresh name.** A short tag in the
+filename costs nothing and makes every run unambiguous. Check what ran
+rather than what was written -- if the log mentions a step the file does
+not have, the file is not what ran.
+
+## A location is not a plate
+
+`Loc_26` is a deck position. `RPC_01` is the plate sitting on it.
+`Move To Location` wants the first; `Aspirate` and `Dispense` want the
+second. Give a Dispense a location and the error is
+
+    Can not locate a top-most plate with either ...
+
+which reads as the plate being missing from the worktable. It is not
+missing; it was never a plate.
+
+## The worktable travels with the method
+
+A `.met` carries its own worktable map. A method generated from a
+template inherits that template's deck, so a protocol naming
+`Buffer_05` must start from a method whose worktable has
+`Buffer_05` on it -- here, `NGS Multiple Column Types_GN.met`, which
+carries all 43 pieces of labware.
+
+## With concurrency on, shared hardware cannot be switched off locally
+
+The vacuum pump serves all four stations. A submethod that turns its
+station on, waits, then turns the pump off will end whatever other
+slots are vacuuming -- silently, with their stations still open and
+their statuses still Active. Nothing errors, and the plates are simply
+under-processed.
+
+The rule that falls out: **a submethod may switch on shared hardware
+and switch off only what is its own.** Each sub turns the pump on
+(idempotent) and its own station off; the driver turns the pump off
+once, after waiting for every slot to go Idle.
+
+The same reasoning says those final waits must not sit behind an If
+chain. Inside the loop the branch picks the slot whose turn it is; at
+the end all four must be waited on.
+
+## A failed run leaves tips on the simulated head
+
+The instrument starts empty. The simulator does not: a run that fails
+with tips on leaves the head holding them, and the next method's
+`Load Tips` fails with a message about an existing tip type that has
+nothing to do with the new method. One `Set Tip Type(None)` at the top
+of a generated method makes it startable from a dirty simulator and
+costs nothing on the instrument. This is recovery, not tip handling --
+loading and ejecting is still `Load Tips` / `Eject Tips`.

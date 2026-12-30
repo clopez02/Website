@@ -103,21 +103,45 @@ class Step:
 
     @property
     def buffer_source(self) -> str:
-        """``Reagent_01``, the plate this step aspirates from."""
-        return f"Reagent_{self.reagent}"
+        """``Buffer_01``, the plate this step aspirates from.
+
+        Resolved from the same template the method interpolates, so the
+        two cannot drift apart: a name that is right here and wrong in
+        the method is a run that aspirates from the wrong plate.
+        """
+        return _resolve(BUFFER_SOURCE_TEMPLATE, self.reagent)
 
     @property
     def tips_source(self) -> str:
-        """``Tips_01``. Tips follow the reagent, so the same buffer reuses
+        """``TipsBuff_01``. Tips follow the reagent, so the same buffer reuses
         the same tips and nothing cross-contaminates."""
-        return f"Tips_{self.reagent}"
+        return _resolve(TIPS_SOURCE_TEMPLATE, self.reagent)
 
 
 #: What the method itself holds, rather than a resolved name: MM4 fills
 #: ``#cur_reagent#`` in at run time, so one pair of steps serves every
 #: reagent instead of one pair per reagent.
-BUFFER_SOURCE_TEMPLATE = "Reagent_#cur_reagent#"
-TIPS_SOURCE_TEMPLATE = "Tips_#cur_reagent#"
+#: Cyrus wrote ``Reagent_#cur_reagent#`` and ``Tips_#cur_reagent#`` when
+#: he gave the schema, and ``Buffer_#cur_reagent#`` /
+#: ``TipsBuff_#cur_reagent#`` in his own working template. The deck has
+#: Buffer_01..12 and TipsBuff_01..12 and no Reagent_ or Tips_ anything, so
+#: the template's names are the real ones and the schema's were generic.
+#: Kept here as the deck has them; the pattern is what he meant.
+BUFFER_SOURCE_TEMPLATE = "Buffer_#Cur_Reagent#"
+TIPS_SOURCE_TEMPLATE = "TipsBuff_#Cur_Reagent#"
+
+
+def _resolve(template: str, reagent: str) -> str:
+    """Fill a ``#variable#`` template the way MM4 would.
+
+    Case-insensitively, because MM4 is: the template Cyrus wrote says
+    ``#cur_reagent#`` and the variable the method creates is
+    ``Cur_Reagent``, and his method works.
+    """
+    return _PLACEHOLDER.sub(reagent, template)
+
+
+_PLACEHOLDER = re.compile(r"#[A-Za-z_][A-Za-z0-9_]*#")
 
 
 @dataclass

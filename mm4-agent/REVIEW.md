@@ -87,3 +87,33 @@ editor's variable picker.
 - Eight core commands still have no example anywhere here:
   `Abort Method`, `Begin ForEach`, `Break`, `Exit method`, `Info`,
   `Output Worktable`, `Run Exe`, `Time past`, `Write To Output`.
+
+## Task 11 with real movements -- run 3c8e, 29 Dec 2026
+
+`AGENT Task11 Driver 3c8e.met`, 68 steps, protocols M1-M4.
+`result=Success`, `MethodCompleted 18:57:37.0`, **0 errors**.
+
+Checked against the protocol rather than eyeballed:
+
+| | |
+|---|---|
+| transfers | 48 aspirates, 48 dispenses -- exactly the 48 the protocol asks for |
+| source plates | the full ordered sequence matches `Buffer_<reagent>` for every step, cycle and slot |
+| dest plates | the full ordered sequence matches `RPC_01..04` by slot |
+| tip reuse | 31 loads for 48 transfers, so 17 reuses; every load has its eject |
+| end state | last tip action is an eject, pump ends Inactive |
+| concurrency | 48 vacuum runs, peak 2 concurrent, 12 overlapping pairs |
+
+The tip reuse is visible in the log at `k=1`, where the reagents are
+`01+01+01+05`:
+
+    Load TipsBuff_01 -> Buffer_01 -> RPC_01
+                        Buffer_01 -> RPC_02     (tips kept)
+                        Buffer_01 -> RPC_03     (tips kept)
+    Eject TipsBuff_01, Load TipsBuff_05
+                        Buffer_05 -> RPC_04     (reagent changed)
+
+Peak concurrency is 2 rather than 4 because in simulation the pipetting
+takes longer than the vacuums (4-5 s per slot against 3 s and 7.2 s).
+On the instrument the vacuums are minutes and the pipetting seconds, so
+the four overlap fully.

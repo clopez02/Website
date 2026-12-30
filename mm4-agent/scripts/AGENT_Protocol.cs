@@ -42,6 +42,25 @@ public class MMScriptExecutor : IMMScriptExecutor
             return;
         }
 
+        if (mode == "vi")
+        {
+            // Called inside the p loop, once Cur_Volume is parsed out.
+            // A skipped slot has no volume and no VI; the driver has
+            // already branched away by then, so this is belt and braces.
+            string vol = Get(app, "Cur_Volume");
+            if (vol == SKIP || vol.Length == 0)
+            {
+                app.OutputMsg("AGENT_Protocol vi: slot skipped", false);
+                return;
+            }
+            double v = double.Parse(vol);
+            Set(app, "AspVI", Vi("VI", v));
+            Set(app, "DispVI", Vi("VI", v));
+            app.OutputMsg("AGENT_Protocol vi: " + v + " uL to all 96 wells, "
+                + Get(app, "AspVI").Length + " chars", false);
+            return;
+        }
+
         // k counts from 0 in the method; step numbers count from 1.
         int k = int.Parse(Get(app, "k")) + 1;
 
@@ -57,12 +76,41 @@ public class MMScriptExecutor : IMMScriptExecutor
         int maxCycles = present.Count == 0 ? 0 : present.Max(s => s.Cycles);
         Set(app, "Cur_CyclesMax", maxCycles.ToString());
 
+        // The VI strings for this step. One per slot would need one
+        // variable per slot; instead the driver asks for the slot it is
+        // on, so the script emits the list and the method parses it the
+        // same way it parses everything else.
+        Set(app, "Cur_Volumes", Field(batch, k, s => s.Volume.ToString()));
+
         app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
             + " vacuums=" + Get(app, "Cur_VacProfs")
             + " cycles=" + Get(app, "Cur_Cycles")
-            + " maxCycles=" + maxCycles, false);
+            + " maxCycles=" + maxCycles
+            + " volumes=" + Get(app, "Cur_Volumes"), false);
     }
+
+    // VI;<columns>;<rows>,<vol>;<airgap>;<trailing>,... one group per
+    // well, in landscape order. Every well is named: a VI has no way to
+    // leave one out, so a well that should not be pipetted gets 0.
+    string Vi(string code, double volume)
+    {
+        var parts = new List<string>();
+        parts.Add(code + ";12;8");
+        for (int i = 0; i < 96; i++)
+            parts.Add(Num(volume) + ";0;0");
+        return string.Join(",", parts);
+    }
+
+    // "700" not "700.0", and never a comma for the decimal point -- the
+    // comma is not the separator inside a group, but a decimal comma
+    // would still split a group in two on a machine with that locale.
+    string Num(double v)
+    {
+        return v.ToString("0.####",
+            System.Globalization.CultureInfo.InvariantCulture);
+    }
+
 
     class Step
     {
