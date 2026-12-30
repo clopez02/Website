@@ -32,6 +32,7 @@ _IDS = {
     "Run Sub": "4a90f3a3-434f-492a-84b6-c7ef0d34b1e4",
     "Wait For Variable": "62f22693-1d98-4546-9661-35b35a3f246e",
     "Run Script": "d0c5a4f4-d8f0-496c-a957-3231fec42ea9",
+    "Wait": "0dd20305-2731-4248-9fb1-83ee6e02560a",
 }
 
 
@@ -162,3 +163,13 @@ def run_script(filename: str) -> Step:
     """
     return _step("Run Script", Filename=(STR, filename),
                  FilenameVariable=(STR, ""))
+
+
+DOUBLE = "System.Double, mscorlib"
+
+
+def wait(seconds: float) -> Step:
+    """Hold for a fixed time. ``Duration`` is a Double, not a string."""
+    return _step("Wait", Duration=(DOUBLE, str(seconds)),
+                 DurationVariable=(STR, ""), TimestampVariable=(STR, ""),
+                 HideTimer=(BOOL, "False"))

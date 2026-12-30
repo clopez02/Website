@@ -64,7 +64,9 @@ def build_submethod(vacuum: str, slot: int, template: Method,
         C.comment(f"{name}: {P.seconds_for(vacuum)}s on the instrument, "
                   f"{seconds}s simulated"),
         C.assign(ACTIVE, status_variable(slot)),
-        C.run_sub(filename=str(Path(SUBMETHODS) / f"AGENT Vac Wait{tag}.met")),
+        # The vacuum itself. A Wait stands in for the real device call,
+        # which is the one thing simulation cannot do for us.
+        C.wait(seconds),
         C.assign(IDLE, status_variable(slot)),
     ]
     for s in m.steps:

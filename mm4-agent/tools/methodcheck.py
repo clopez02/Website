@@ -14,6 +14,7 @@ from met import Method
 # hand-written step used "plateName", which no real step uses, and MM4
 # refused to load the method.
 _PLATE_PARAMS = ("plate", "plateName", "plateBarcode")
+_METHODS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Methods"
 
 _CATALOGUE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "..", "reference", "command-parameters.json")
@@ -175,3 +176,32 @@ if __name__ == "__main__":
         print(line)
     print("ok" if not found else f"{len(found)} problem(s)")
     raise SystemExit(1 if found else 0)
+
+
+def missing_submethods(method, methods_dir=None) -> list[str]:
+    """Every submethod a `Run Sub` names by filename must exist.
+
+    This is the check that was not here on 2026-12-30, when a generated
+    vacuum submethod called `AGENT Vac Wait.met` -- a file nothing had
+    ever written. The method loaded, started, ran its first two steps and
+    failed at the third, which looked like a concurrency fault and was
+    not. A one-line existence test would have found it before the run.
+
+    Only a literal `Filename` can be checked. A `FilenameVariable` is
+    built at run time and is not knowable from the file, which is the
+    price of the dynamic call and worth paying.
+    """
+    if methods_dir is None:
+        methods_dir = _METHODS_DIR
+    problems = []
+    for i, step in enumerate(method.steps):
+        if step.command_name != "Run Sub":
+            continue
+        name = step.param("Filename")
+        if not name:
+            continue
+        path = name if os.path.isabs(name) else os.path.join(methods_dir, name)
+        if not os.path.exists(path):
+            problems.append(f"step {i}: Run Sub names {name!r}, "
+                            f"which does not exist")
+    return problems

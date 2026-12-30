@@ -289,3 +289,63 @@ Incidentally the editor was showing the generated driver correctly --
 `Cur_ProtocolMode = init`, `Run script 'AGENT_Protocol.cs'`, the three
 nested loops, `Parse [Cur_Reagents] using '+' ... save element [p]`.
 Independent confirmation that what `met.py` writes is what MM4 reads.
+
+## It overlaps. 2026-12-30, 18:26-18:31
+
+With `ConcurrentProcessesAllowed` set to True in
+`AppData\Local\MethodManager4\methodmanager.config` while MM4 was shut,
+and MM4 reopened:
+
+```
+AGENT Task11 Driver c7f0.met  MethodCompleted  18:31:11.6
+48 submethod runs, no errors, peak 2 concurrent, 12 overlapping pairs
+
+Standard_Vac0  18:26:31.7 -> 18:26:36.4
+Standard_Vac1  18:26:35.7 -> 18:26:40.4     starts 0.7s before Vac0 ends
+Pulse_Vac2     18:26:41.0 -> 18:26:50.3
+Pulse_Vac3     18:26:45.4 -> 18:26:53.8     starts 4.9s before Vac2 ends
+```
+
+Against the same design measured two runs earlier, where three
+submethods took 9s, 6s and 3s **back to back** and the total was exactly
+their sum, this is the behaviour Cyrus asked for: *"one slot doesn't
+hold up another"*.
+
+The profile durations survive too. Standard spans about 4.7s around a
+3.0s wait, Pulse about 9.3s around 7.2s -- Pulse stays the longer one,
+which is what `SIMULATION_SCALE` was written to preserve and the reason
+a flat simulated wait would have been useless here.
+
+### Peak is 2, not 4, and that is correct
+
+Worth being precise rather than claiming four-way parallelism. The `p`
+loop visits one slot at a time and takes roughly 4-5 seconds a slot in
+simulation, while a simulated vacuum lasts 3s or 7.2s. So a slot's
+vacuum is still running when the next slot launches, and usually
+finished by the slot after that.
+
+On the instrument the numbers invert: 25s and 60s vacuums against the
+same few seconds of loop, so three or four would be in flight at once.
+What the run proves is the property, not the number -- a slot launches
+while another is vacuuming, which is exactly what could not happen
+before.
+
+### What broke on the way, and the check it bought
+
+The first run with concurrency on failed at the driver's `Loop Until`,
+which looked like a concurrency fault. It was not. The vacuum submethod
+called `AGENT Vac Wait.met`, a file nothing had ever written -- I had
+invented a nested submethod instead of simply waiting. The sub loaded,
+ran two steps, failed on the third, and the error surfaced in the
+*parent's* loop a step later.
+
+`methodcheck.missing_submethods` now reports any `Run Sub` whose literal
+`Filename` does not exist, and its test asserts it **fails** on that
+exact path. A `FilenameVariable` is deliberately not flagged: it is
+built at run time and unknowable from the file, and crying wolf on the
+one dynamic call in the design would be worse than silence.
+
+The vacuum sub is now `Active -> Wait -> Idle`, with a test that the
+wait sits between the two. A sub calling a sub was an invention with
+nothing behind it, in a file whose own docstring says every id was
+copied from a method that runs.

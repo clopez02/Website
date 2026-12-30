@@ -306,3 +306,65 @@ class TheVacuumSubmethods(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EverySubmethodNamedMustExist(unittest.TestCase):
+    """The check that was missing on 2026-12-30.
+
+    A generated vacuum submethod called `AGENT Vac Wait.met`, a file
+    nothing had ever written. The method loaded, started, ran its first
+    two steps and failed at the third -- which surfaced as an error in
+    the *driver's* loop and looked like a concurrency fault. One
+    existence test would have caught it before the run.
+    """
+
+    def setUp(self):
+        import methodcheck
+        self.check = methodcheck.missing_submethods
+
+    def _method(self, step):
+        m = Method()
+        m.steps = [step]
+        return m
+
+    def test_a_name_that_does_not_exist_is_reported(self):
+        problems = self.check(self._method(
+            C.run_sub(filename=r"C:\nowhere\AGENT Vac Wait.met")))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Vac Wait", problems[0])
+
+    def test_a_name_built_at_run_time_is_not_reported(self):
+        # Cur_VacProfPath is only knowable while running. Flagging it
+        # would make the check cry wolf on the one call that matters.
+        self.assertEqual(self.check(self._method(
+            C.run_sub(filename_variable="Cur_VacProfPath"))), [])
+
+    def test_a_method_with_no_subs_is_clean(self):
+        self.assertEqual(self.check(self._method(C.comment("hi"))), [])
+
+    def test_the_generated_submethods_pass(self):
+        for vacuum in ("Standard_Vac", "Pulse_Vac"):
+            for slot in range(4):
+                _, sub = D.build_submethod(vacuum, slot, _template(), "")
+                with self.subTest(sub=f"{vacuum}{slot}"):
+                    self.assertEqual(self.check(sub), [])
+
+    def test_the_submethod_waits_rather_than_calling_another_sub(self):
+        # The fix: the vacuum is a Wait, not a nested submethod. A sub
+        # calling a sub was an invention of mine with nothing behind it.
+        _, sub = D.build_submethod("Standard_Vac", 0, _template(), "")
+        self.assertNotIn("Run Sub", [s.command_name for s in sub.steps])
+        waits = [s for s in sub.steps if s.command_name == "Wait"]
+        self.assertEqual(len(waits), 1)
+        self.assertEqual(float(waits[0].param("Duration")),
+                         P.seconds_for("Standard_Vac", simulated=True))
+
+    def test_the_wait_sits_between_active_and_idle(self):
+        _, sub = D.build_submethod("Pulse_Vac", 1, _template(), "")
+        names = [s.command_name for s in sub.steps]
+        active = next(i for i, s in enumerate(sub.steps)
+                      if s.param("Expression") == "Active")
+        idle = next(i for i, s in enumerate(sub.steps)
+                    if s.param("Expression") == "Idle")
+        self.assertLess(active, names.index("Wait"))
+        self.assertLess(names.index("Wait"), idle)
