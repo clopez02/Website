@@ -52,7 +52,7 @@ IDLE = "idle"
 #: The profiles are named uniformly so the driver can build the name rather
 #: than branch on it: ``Standard_Vac0`` .. ``Standard_Vac4``,
 #: ``pulse1min_Vac0`` .. ``pulse1min_Vac4``.
-VACUUM_PROFILE_FAMILIES = ("Standard_Vac", "pulse1min_Vac")
+VACUUM_PROFILE_FAMILIES = ("Standard_Vac", "Pulse_Vac")
 
 
 def vacuum_profile(family: str, slot: int) -> str:

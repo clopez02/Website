@@ -27,6 +27,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import protocol
+
 #: Cyrus's list conventions, the same as ``initlist``: ``+`` separates,
 #: because it is the least common character in parsed files, and ``&`` means
 #: this position is empty rather than dropping it.
@@ -39,7 +41,13 @@ IDLE = "idle"
 #: Four slots, numbered from 0, because the submethod names are.
 SLOTS = 4
 
-VACUUM_FAMILIES = ("Standard_Vac", "pulse1min_Vac")
+#: The profile names come from the Protocol schema, which is the single
+#: source of truth. Cyrus wrote ``pulse1min_Vac`` in conversation on
+#: 2026-12-30 and ``Pulse_Vac`` in the schema later the same day; the schema
+#: wins, and the older spelling is deliberately **not** accepted as an
+#: alias, so a file using it fails loudly with the known names listed rather
+#: than quietly running the wrong profile.
+VACUUM_FAMILIES = tuple(sorted(protocol.VACUUM_SECONDS))
 
 
 @dataclass(frozen=True)
@@ -64,11 +72,7 @@ class Slot:
         """``Standard_Vac2``, built from the protocol and the slot."""
         if self.empty:
             raise ValueError(f"slot {self.index} is empty")
-        if self.protocol not in VACUUM_FAMILIES:
-            raise ValueError(
-                f"slot {self.index} wants protocol {self.protocol!r}, "
-                f"which is not one of {VACUUM_FAMILIES}")
-        return f"{self.protocol}{self.index}"
+        return protocol.submethod_for(self.protocol, self.index)
 
     @property
     def wells(self) -> int:

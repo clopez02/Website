@@ -46,6 +46,42 @@ SLOTS = 4
 #: Blank priority. Cyrus: "default = 0 or null".
 DEFAULT_PRIORITY = 0
 
+#: How long each vacuum profile really takes, in seconds (Cyrus,
+#: 2026-12-30). These are the numbers the instrument will use.
+VACUUM_SECONDS = {"Standard_Vac": 25.0, "Pulse_Vac": 60.0}
+
+#: In simulation the wait is scaled down -- what matters is that the right
+#: sub is **called**, not that it takes the right time. Keeping the real
+#: numbers in one table and scaling them means the simulated run still shows
+#: which profile is longer, so a parallelisation check that depends on one
+#: slot outlasting another still means something.
+SIMULATION_SCALE = 0.12
+
+#: Appended to the profile to name the submethod: Standard_Vac + 2.
+def submethod_for(vacuum: str, slot: int) -> str:
+    """``Standard_Vac2``. Cyrus: append the slot and call that sub."""
+    if not 0 <= slot < SLOTS:
+        raise ValueError(f"slot {slot} is outside 0-{SLOTS - 1}")
+    if vacuum not in VACUUM_SECONDS:
+        # Loudly, with the known names listed. Cyrus wrote pulse1min_Vac in
+        # conversation and Pulse_Vac in the schema; accepting both as
+        # aliases would mean a typo quietly runs the wrong profile, so the
+        # schema's spelling is the only one.
+        raise ValueError(
+            f"unknown vacuum profile {vacuum!r}; known: "
+            f"{', '.join(sorted(VACUUM_SECONDS))}")
+    return f"{vacuum}{slot}"
+
+
+def seconds_for(vacuum: str, *, simulated: bool = False) -> float:
+    """How long that profile waits. Unknown profiles are an error, not 0."""
+    if vacuum not in VACUUM_SECONDS:
+        raise ValueError(
+            f"no duration known for {vacuum!r}; known: "
+            f"{', '.join(sorted(VACUUM_SECONDS))}")
+    seconds = VACUUM_SECONDS[vacuum]
+    return round(seconds * SIMULATION_SCALE, 1) if simulated else seconds
+
 _NAME = re.compile(r'^\s*"([^"]+)"\s*$')
 _STEP = re.compile(
     r'^\s*s\(\s*"(?P<reagent>[^"]*)"\s*,'
@@ -186,6 +222,15 @@ def field_for(protocols: list[Protocol | None], k: int,
         step = protocol.step(k) if protocol else None
         out.append(str(get(step)) if step else SKIP)
     return SEPARATOR.join(out)
+
+
+def vacuum_profiles_for(protocols: list[Protocol | None], k: int) -> str:
+    """``Cur_VacProfiles`` for step ``k``: ``a+b+c+d`` across the slots.
+
+    The driver appends its slot number to its own entry and calls that
+    submethod, so one emitted list drives four different vacuums.
+    """
+    return field_for(protocols, k, lambda step: step.vacuum)
 
 
 def longest(protocols: list[Protocol | None]) -> int:

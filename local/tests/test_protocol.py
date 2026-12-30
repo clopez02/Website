@@ -159,3 +159,75 @@ class PriorityDecidesWhatHappensFirst(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HowLongEachVacuumTakes(unittest.TestCase):
+    """Cyrus, 2026-12-30: Standard_Vac 25 s, Pulse_Vac a minute."""
+
+    def test_the_real_durations(self):
+        self.assertEqual(P.seconds_for("Standard_Vac"), 25.0)
+        self.assertEqual(P.seconds_for("Pulse_Vac"), 60.0)
+
+    def test_simulation_shortens_them(self):
+        self.assertLess(P.seconds_for("Standard_Vac", simulated=True),
+                        P.seconds_for("Standard_Vac"))
+
+    def test_simulation_keeps_pulse_longer_than_standard(self):
+        # A parallelisation check depends on one slot outlasting another, so
+        # scaling must not flatten them to the same number.
+        self.assertGreater(P.seconds_for("Pulse_Vac", simulated=True),
+                           P.seconds_for("Standard_Vac", simulated=True))
+
+    def test_a_simulated_wait_is_still_long_enough_to_see(self):
+        for name in P.VACUUM_SECONDS:
+            self.assertGreaterEqual(P.seconds_for(name, simulated=True), 1.0)
+
+    def test_an_unknown_profile_is_an_error_not_zero(self):
+        # Returning 0 would mean a vacuum that silently does not happen.
+        with self.assertRaises(ValueError):
+            P.seconds_for("No_Such_Vac")
+
+
+class NamingTheSubmethod(unittest.TestCase):
+    """Cyrus: append the slot to the profile and call that sub."""
+
+    def test_the_slot_goes_on_the_end(self):
+        self.assertEqual(P.submethod_for("Standard_Vac", 2), "Standard_Vac2")
+
+    def test_every_slot_of_every_profile_is_distinct(self):
+        names = {P.submethod_for(v, s)
+                 for v in P.VACUUM_SECONDS for s in range(P.SLOTS)}
+        self.assertEqual(len(names), len(P.VACUUM_SECONDS) * P.SLOTS)
+
+    def test_a_slot_outside_the_deck_is_refused(self):
+        for slot in (-1, P.SLOTS):
+            with self.assertRaises(ValueError):
+                P.submethod_for("Standard_Vac", slot)
+
+    def test_the_older_spelling_is_refused_rather_than_aliased(self):
+        # Cyrus wrote pulse1min_Vac in conversation and Pulse_Vac in the
+        # schema. Accepting both would let a typo run the wrong profile.
+        with self.assertRaises(ValueError) as caught:
+            P.submethod_for("pulse1min_Vac", 0)
+        self.assertIn("Pulse_Vac", str(caught.exception))
+
+
+class EmittingTheVacuumProfiles(unittest.TestCase):
+    """Cur_VacProfiles = a+b+c+d, one list driving four different vacuums."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_first_step_of_the_batch(self):
+        self.assertEqual(
+            P.vacuum_profiles_for(self.batch, 1),
+            "Standard_Vac+Standard_Vac+Pulse_Vac+Pulse_Vac")
+
+    def test_each_slot_appends_its_own_number(self):
+        emitted = P.vacuum_profiles_for(self.batch, 1).split("+")
+        self.assertEqual([P.submethod_for(v, i) for i, v in enumerate(emitted)],
+                         ["Standard_Vac0", "Standard_Vac1", "Pulse_Vac2",
+                          "Pulse_Vac3"])
+
+    def test_a_finished_slot_emits_a_skip(self):
+        self.assertTrue(P.vacuum_profiles_for(self.batch, 5).startswith("&+"))

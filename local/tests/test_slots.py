@@ -26,7 +26,7 @@ def _write(body):
 
 
 _GOOD = ("Plates=RPC_1+RPC_2+RPC_3+&\n"
-         "Protocols=Standard_Vac+Standard_Vac+pulse1min_Vac+&\n"
+         "Protocols=Standard_Vac+Standard_Vac+Pulse_Vac+&\n"
          "Channels=" + "1" * 96 + "+" + "0" * 96 + "+"
          + "1" * 24 + "0" * 72 + "+&\n")
 
@@ -63,7 +63,7 @@ class ReadingTheMockInput(unittest.TestCase):
 
     def test_the_submethod_is_built_from_protocol_and_slot(self):
         self.assertEqual(self.slots[0].submethod, "Standard_Vac0")
-        self.assertEqual(self.slots[2].submethod, "pulse1min_Vac2")
+        self.assertEqual(self.slots[2].submethod, "Pulse_Vac2")
 
     def test_an_empty_slot_has_no_submethod(self):
         with self.assertRaises(ValueError):

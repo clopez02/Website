@@ -128,8 +128,8 @@ class CyrusVacuumConvention(unittest.TestCase):
     def test_profiles_are_built_not_looked_up(self):
         self.assertEqual(endstate.vacuum_profile("Standard_Vac", 2),
                          "Standard_Vac2")
-        self.assertEqual(endstate.vacuum_profile("pulse1min_Vac", 0),
-                         "pulse1min_Vac0")
+        self.assertEqual(endstate.vacuum_profile("Pulse_Vac", 0),
+                         "Pulse_Vac0")
 
     def test_all_five_slots_of_each_family(self):
         names = {endstate.vacuum_profile(f, s)
