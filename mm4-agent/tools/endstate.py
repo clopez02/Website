@@ -17,8 +17,9 @@ What this module can check, from the method alone:
 - the gripper is empty at the end (``Get Plate`` matched by ``Put Plate``);
 - a plate created at run time is removed again;
 - whether a concurrently launched submethod is ever awaited -- as a **note**,
-  not a verdict, because fire-and-forget is a real pattern here and this
-  workspace uses it on purpose.
+  because fire-and-forget is sometimes deliberate. It is not always: Cyrus
+  confirmed on 2026-12-30 that the NGS methods here **really did have
+  awaiting errors**. A note means look, not ignore.
 
 Tips are checked in :mod:`tipfix`. **Plate adapters are not checked**: no
 command in the LO5042 workspace mounts one, so there is nothing here to go
@@ -38,6 +39,33 @@ RUN_SUB = "Run Sub"
 
 #: What ``Wait For Variable`` waits for a finished submethod to say.
 FINISHED = "Finished"
+
+#: Cyrus's rewritten convention, 2026-12-30. Every vacuum submethod sets its
+#: status to ``active`` on entry and back to ``idle`` on completion, and the
+#: driver waits for a slot's status to be ``idle`` before it processes that
+#: slot again. The point is that a slot waits only for **itself**: the other
+#: slots can be aspirated and dispensed meanwhile, and work is held up only
+#: when the slot that is next to be processed is still vacuuming.
+ACTIVE = "active"
+IDLE = "idle"
+
+#: The profiles are named uniformly so the driver can build the name rather
+#: than branch on it: ``Standard_Vac0`` .. ``Standard_Vac4``,
+#: ``pulse1min_Vac0`` .. ``pulse1min_Vac4``.
+VACUUM_PROFILE_FAMILIES = ("Standard_Vac", "pulse1min_Vac")
+
+
+def vacuum_profile(family: str, slot: int) -> str:
+    """``Standard_Vac2`` and the like, built rather than looked up.
+
+    Uniform names are what let one driver loop over four slots. Slots are
+    numbered from 0.
+    """
+    if family not in VACUUM_PROFILE_FAMILIES:
+        raise ValueError(f"unknown vacuum profile family {family!r}")
+    if not 0 <= slot <= 4:
+        raise ValueError(f"slot {slot} is outside 0-4")
+    return f"{family}{slot}"
 
 
 def gripper_left_holding(method: Method) -> int:
@@ -96,13 +124,18 @@ def awaited_variables(method: Method, after: int = -1) -> set[str]:
 def concurrency_notes(method: Method) -> list[str]:
     """Concurrent submethods nothing waits for. **Notes, not problems.**
 
-    Every one of the eight methods in this workspace that launches work
-    concurrently trips this, and they are not broken: ``Background
-    Autofill`` is meant to keep running, and a vacuum charge is started and
-    left to get on with it. The note is worth printing because the same
-    shape is also what an unfinished method looks like -- but calling it a
-    failure would be calling Cyrus's production methods failures, which it
-    is not.
+    I first softened this to a note on the reasoning that the eight methods
+    tripping it were Cyrus's production methods and therefore right.
+    **That reasoning was wrong**, and he said so on 2026-12-30: the NGS
+    methods really did have awaiting errors. He has since rewritten them
+    around a uniform status convention (see :data:`ACTIVE` and
+    :data:`IDLE`).
+
+    It stays a note rather than a problem because fire-and-forget is
+    *sometimes* deliberate -- ``Background Autofill`` is meant to keep
+    running -- and the method alone cannot tell which. A note means look,
+    not ignore. The standing instruction from the start of this work
+    applies: **do not treat the existing methods as correct**.
     """
     notes = []
     for index, filename, status in concurrent_subs(method):

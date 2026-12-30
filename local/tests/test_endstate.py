@@ -74,7 +74,14 @@ class RuntimePlatesAreRemoved(unittest.TestCase):
 
 
 class ConcurrencyIsANoteNotAVerdict(unittest.TestCase):
-    """Fire-and-forget is a real pattern, and this workspace uses it."""
+    """A note means look, not ignore.
+
+    I first made this a note because the methods tripping it were Cyrus's
+    production methods and so, I assumed, correct. They were not: he
+    confirmed the NGS methods really did have awaiting errors. It stays a
+    note because fire-and-forget is *sometimes* deliberate and the method
+    alone cannot tell which.
+    """
 
     def _sub(self, wait="False", status=""):
         return _step(endstate.RUN_SUB, Filename="Submethods\\X.met",
@@ -113,6 +120,34 @@ class ConcurrencyIsANoteNotAVerdict(unittest.TestCase):
         m = Method()
         m.steps = [self._sub(wait="True", status="")]
         self.assertEqual(concurrency_notes(m), [])
+
+
+class CyrusVacuumConvention(unittest.TestCase):
+    """Uniform profile names and an active/idle status per slot."""
+
+    def test_profiles_are_built_not_looked_up(self):
+        self.assertEqual(endstate.vacuum_profile("Standard_Vac", 2),
+                         "Standard_Vac2")
+        self.assertEqual(endstate.vacuum_profile("pulse1min_Vac", 0),
+                         "pulse1min_Vac0")
+
+    def test_all_five_slots_of_each_family(self):
+        names = {endstate.vacuum_profile(f, s)
+                 for f in endstate.VACUUM_PROFILE_FAMILIES
+                 for s in range(5)}
+        self.assertEqual(len(names), 10)
+
+    def test_a_slot_outside_the_range_is_refused(self):
+        for slot in (-1, 5):
+            with self.assertRaises(ValueError):
+                endstate.vacuum_profile("Standard_Vac", slot)
+
+    def test_an_unknown_family_is_refused(self):
+        with self.assertRaises(ValueError):
+            endstate.vacuum_profile("Vac", 0)
+
+    def test_the_two_status_values(self):
+        self.assertEqual((endstate.ACTIVE, endstate.IDLE), ("active", "idle"))
 
 
 class AgainstTheRealWorkspace(unittest.TestCase):

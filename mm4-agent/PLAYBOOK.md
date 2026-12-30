@@ -530,18 +530,48 @@ while looking like the broken one.
 | a concurrent submethod nothing waits for | **note**, not a problem |
 
 **Every method in this workspace passes the first three**, which is the
-evidence that they are the right things to insist on. The fourth is a note
-because **fire-and-forget is a real pattern here** -- `Background Autofill`
-is meant to keep running, and a vacuum charge is started and left to it.
-Eight of the workspace's methods trip it and none of them is broken.
+evidence that they are the right things to insist on.
 
-The house way to await a concurrent sub: give the `Run Sub` a
-**`StatusVariable`**, then a later **`Wait For Variable`** matching
+The fourth stays a note, but **not** for the reason I first gave. I softened
+it on the reasoning that the eight methods tripping it were Cyrus's
+production methods and so must be right. That reasoning was wrong: he
+confirmed on 2026-12-30 that **the NGS methods really did have awaiting
+errors**. The standing instruction from the beginning of this work covers
+it -- *do not treat the existing methods as correct* -- and I had quietly
+stopped applying it to code that looked authoritative.
+
+It is a note rather than a problem only because fire-and-forget is
+*sometimes* deliberate (`Background Autofill` is meant to keep running) and
+the method alone cannot tell which. **A note means look, not ignore.**
+
+### Waiting per slot, not per method
+
+**Cyrus's rewritten design, 2026-12-30.** The naive await blocks the whole
+driver while one slot vacuums. His does not:
+
+- vacuum profiles are named uniformly -- `Standard_Vac0` .. `Standard_Vac4`,
+  `pulse1min_Vac0` .. `pulse1min_Vac4` -- so the driver **builds** the name
+  instead of branching on it;
+- every vacuum submethod sets its status to **`active`** on entry and back
+  to **`idle`** on completion;
+- the driver waits for slot `p`'s status to be `idle` **only when it is about
+  to process that slot again**.
+
+So a slot waits for itself and nothing else. The other slots can be
+aspirated and dispensed while one is vacuuming, and work is held up only
+when the slot next in line is still busy. `endstate.vacuum_profile()` builds
+the names; `ACTIVE` and `IDLE` are the two values.
+
+The older mechanism, still what the unrewritten methods use: a
+`StatusVariable` on the `Run Sub` and a later `Wait For Variable` matching
 `Finished`.
 
-**Plate adapters are not checked.** No command in this workspace mounts one,
-so there is nothing to go on, and a check invented without evidence would be
-worse than none.
+**Plate adapters are not checked**, and on MM4 there is nothing to check:
+what the NGS methods mount is a **positive pressure plate, categorised under
+tips** -- which is why `Positive Pressure Manifold` appears among this
+workspace's tipbox types rather than anywhere else. Cyrus raised adapters
+looking ahead to **Fluent**, where the MCA384 head uses them to cover volume
+ranges. Worth knowing now, nothing to build here.
 
 ### Tips: clear, load, pipette, eject
 

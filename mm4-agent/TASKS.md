@@ -47,6 +47,23 @@ it.
 
 **Reuse tips** where the source and destination are the same sample.
 
+### And the piece task 11 should also carry
+
+Cyrus's per-slot waiting, 2026-12-30, because task 11's splitting loop is
+exactly where a naive await would block everything:
+
+- vacuum profiles named uniformly, `Standard_Vac0` .. `4` and
+  `pulse1min_Vac0` .. `4`, so the driver **builds** the name;
+- each submethod sets its status `active` on entry, `idle` on completion;
+- the driver waits for slot `p` to be `idle` **only when it is next to
+  process that slot**, so the other slots keep working meanwhile.
+
+Doing task 11 this way exercises, in one method, every single thing that
+tasks 1-9 got wrong or never touched: a real tip cycle, a disposable-tip
+counter, ejection to waste, a split-volume double loop, and a wait that does
+not block. That is the argument for one more task rather than calling the
+training done.
+
 The training deck's later exercises -- a daughter plate,
 several plates in one worklist, then a user interface over it -- are the right
 material for tasks 6 and 7, so keep using them rather than inventing tasks.
