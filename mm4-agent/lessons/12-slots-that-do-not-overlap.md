@@ -257,3 +257,35 @@ at the top of REVIEW.md within an hour of being written there.
 Not changed: it is an application-level setting belonging to the user,
 and MM4 rewrites that file on close, so it has to be set in MM4's own
 UI or with MM4 shut.
+
+### The application switch has no control in the UI
+
+Looked, with Cyrus's go-ahead to set it. MM4's ribbon has exactly one
+`Options...`, and it opens **Workspace Options: LO5042**:
+
+```
+[ ] Show command prompts even if there are no parameters to set.
+[ ] Show all methods at runtime.
+[ ] If Concurrent Methods option not set then run all concurrent methods
+    sequentially (don't treat as an error).
+[x] Method errors stop all concurrent methods immediately ...
+...
+            Concurrent methods option is not enabled.
+```
+
+Two things in one dialog. The third checkbox is
+`RunConcurrentSubAsSequential` and it is **unchecked**, which confirms
+the file edit took and is what MM4 is actually using. And the line at
+the bottom is not a control -- it is a statement of the application's
+state, with nothing to click.
+
+The other ribbon gears are `Initialize Hardware...` and `Show
+Worktables`. There is no application-options dialog in this build, so
+`ConcurrentProcessesAllowed` can only be set in
+`AppData\Local\MethodManager4\methodmanager.config`, which MM4
+overwrites on close. It therefore has to be set **while MM4 is shut**.
+
+Incidentally the editor was showing the generated driver correctly --
+`Cur_ProtocolMode = init`, `Run script 'AGENT_Protocol.cs'`, the three
+nested loops, `Parse [Cur_Reagents] using '+' ... save element [p]`.
+Independent confirmation that what `met.py` writes is what MM4 reads.
