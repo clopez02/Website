@@ -155,3 +155,28 @@ Whether practice happens in LO5042 or in a workspace made for it. LO5042 carries
 a real machine's deck and one placeholder tip box; a practice workspace would be
 simpler to reason about but needs labware definitions of its own, which is the
 thing currently in short supply. Decide it as part of task 0.
+
+## Task 13 — where does the priority loop go?
+
+**Set by Cyrus, 2026-12-30**, deliberately after task 11 passes and the
+aspirate/dispense steps are real: *"I left out handling reagent priority
+where you'd need a min and a max and logical place to put that loop --
+after you get passing results and add in the aspirate/dispense, try to
+place that as a training check!"*
+
+So this is a placement problem, not a parsing one. `protocol.py` already
+has the bounds, the sweep and the blocks. The question is where the loop
+belongs among `k`, `c` and `p`, and the answer has to follow from what
+priority *means*: steps of the same priority may run together, steps of
+different priorities never may.
+
+**The quirk that makes it a real exercise.** MM4 cannot count down.
+Cyrus: *"we can't step -1 even if it accepts it, so we can't go from max
+to min; instead we calculate the range and have a separate counter know
+when we're done"*. A `Loop Until` with `StepSize` -1 is accepted without
+complaint and then not honoured -- the method loads, runs, and sweeps the
+wrong way. `commands.loop_until` now refuses a non-positive step at build
+time, and `protocol.priority_range` gives the count-up bound, with the
+priority derived as `maxPrio - counter`.
+
+Not started. Blocked on task 11 producing a passing parallel run.

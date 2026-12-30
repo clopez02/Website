@@ -308,3 +308,42 @@ class ThePrioritySweep(unittest.TestCase):
                 seen = sum(len(P.steps_at_priority(item, p))
                            for p in P.priority_sweep(self.batch))
                 self.assertEqual(seen, len(item))
+
+
+class MM4CannotCountDown(unittest.TestCase):
+    """Cyrus, 2026-12-30: "we can't step -1 even if it accepts it"."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_range_is_the_number_of_passes(self):
+        # 2 down to -1 inclusive is four passes.
+        self.assertEqual(P.priority_range(self.batch), 4)
+
+    def test_counting_up_and_deriving_gives_the_sweep(self):
+        top, _ = P.priority_bounds(self.batch)
+        derived = [top - n for n in range(P.priority_range(self.batch))]
+        self.assertEqual(derived, P.priority_sweep(self.batch))
+
+    def test_a_single_priority_still_takes_one_pass(self):
+        plain = P.parse('"A"\n\ts("01",700,3,"Standard_Vac",)\n')["A"]
+        self.assertEqual(P.priority_range([plain]), 1)
+
+    def test_the_range_is_never_zero(self):
+        # A zero-pass loop would do no work at all and raise nothing.
+        for batch in ([None], self.batch, [self.batch[0]]):
+            self.assertGreaterEqual(P.priority_range(batch), 1)
+
+
+class StepSizeIsGuarded(unittest.TestCase):
+
+    def test_a_negative_step_is_refused_at_build_time(self):
+        import commands as C
+        with self.assertRaises(ValueError) as caught:
+            C.loop_until("prio", "minPrio", step_size=-1)
+        self.assertIn("does not honour it", str(caught.exception))
+
+    def test_zero_is_refused_too(self):
+        import commands as C
+        with self.assertRaises(ValueError):
+            C.loop_until("prio", "minPrio", step_size=0)

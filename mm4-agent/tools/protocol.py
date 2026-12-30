@@ -334,7 +334,24 @@ def priority_sweep(protocols: list[Protocol | None]) -> list[int]:
     step through in the same order.
     """
     top, bottom = priority_bounds(protocols)
-    return list(range(top, bottom - 1, -1))
+    return [top - n for n in range(priority_range(protocols))]
+
+
+def priority_range(protocols: list[Protocol | None]) -> int:
+    """How many passes the sweep takes -- the loop bound.
+
+    **MM4 cannot count down.** Cyrus, 2026-12-30: *"we can't step -1 even
+    if it accepts it"*. A `Loop Until` with a negative `StepSize` is taken
+    without complaint and then not honoured, so the obvious max-to-min loop
+    looks right and silently does the wrong thing.
+
+    So the method counts **up** from 0 to this number and derives the
+    priority as ``maxPrio - counter``. That is why the sweep is defined in
+    terms of a range rather than a descending iterator: the Python and the
+    emitted method then agree by construction instead of by coincidence.
+    """
+    top, bottom = priority_bounds(protocols)
+    return top - bottom + 1
 
 
 def steps_at_priority(item: Protocol | None, priority: int) -> list[Step]:
