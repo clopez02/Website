@@ -19,4 +19,5 @@ failed:
 | [08-dilution.md](08-dilution.md) | a UV plate from one dilution factor: how many stages, every volume from three settings, and the integer-division trap |
 | [09-head384-iswap.md](09-head384-iswap.md) | the CO-RE 384 head and the iSWAP as native steps: where their blocks come from, the Variables group that decides the target, splitting a volume into strokes |
 | [10-errors.md](10-errors.md) | what an empty rack, a wrong target and an operator abort do to a headless run, and why the tips come off in the abort handler |
+| [11-submethods.md](11-submethods.md) | a function of the method's own: where it lives, how results come back, and what it keeps out of the variable list |
 | [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |

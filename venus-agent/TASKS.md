@@ -85,7 +85,8 @@ in HSL in the meantime.
 | 8 Serial dilution from a factor | **passed**, editor-native: 7 factors run, 1 to 3 stages, 200000 refused before Initialize | `lessons/08-dilution.md`, `tools/t08_check.py` |
 | 9 384 head and iSWAP | **passed**, editor-native: 120 uL split into three strokes, pick and place match, an out-of-reach site refused | `lessons/09-head384-iswap.md`, `tools/t09_check.py` |
 | 10 Error handling | **part done**: all three failures forced and run, and an aborted run now ejects its tips; the planned recovery is waiting on a decision | `lessons/10-errors.md` |
-| 11 onwards | not started | - |
+| 11 Submethods with parameters | **passed**: task 8's maths in one call, identical transfers on all 7 factors, 14 steps shorter | `lessons/11-submethods.md`, `tools/t11_check.py` |
+| 12 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
 13 would be built. The answer is the first route: **the agent writes complete native
@@ -125,7 +126,7 @@ so there was nothing to probe it with; it belongs with task 9.
 | 8 | Serial dilution from a factor, split to hold the minimum volume | passed, editor-native |
 | 9 | 384 head and iSWAP as native steps | passed, editor-native |
 | 10 | Error handling: missing tips, unreachable plate, operator abort | part done: the three failures run; recovery open |
-| 11 | Submethods that take parameters | not started |
+| 11 | Submethods that take parameters | passed, editor-native |
 | 12 | A library of callable modules, chained end to end | not started |
 | 13 | Workcell method, parameters from a file or the workcell database | not started |
 | 14 | Volumes bigger than one transfer, and keeping the tip when the wells repeat | not started |

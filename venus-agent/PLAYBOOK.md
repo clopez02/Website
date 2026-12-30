@@ -234,6 +234,11 @@ here when a task proves it wrong.
   are taken by reference, so they must be variables. Cancel comes back as
   something that is not a number: test `GetType(answer)`, never `answer == ""`.
   *Ran.*
+- **A submethod goes in the `.sub`**: a forward declaration, then a
+  `Begin` / `InitLocals` / `End` block. Results come back through
+  `variable&`, and anything declared in `InitLocals` stays out of the
+  method's variable list. The call is step
+  `{7C4EF7A7-39BE-406a-897F-71F3A35B4093}`. *Ran, task 11.*
 - 384 head and iSWAP: settings cloned from `Demo_Movements` work with new
   labware names and volumes. Strokes stop at 50 uL with the tips in use. *Ran.*
 - **The SmartStep library has no block for the 384 head or the iSWAP.** Clone

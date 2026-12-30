@@ -106,6 +106,7 @@ GENERAL = {
     "FileClose":   "{B31F3538-5D80-11d4-A5EB-0050DA737D89}",
     "Abort":       "{930D6C31-8EFB-11d4-A3BA-002035848439}",
     "UserOutput":  "{21E07B31-8D2E-11d4-A3B8-002035848439}",
+    "SubmethodCall": "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}",
 }
 
 # a worklist column's type, as the File: Open step writes it
@@ -189,6 +190,7 @@ class NativeMethod:
     decls: list[str] = field(default_factory=list)
     libs: list[str] = field(default_factory=list)
     on_abort: list[str] = field(default_factory=list)
+    subs: list[tuple[str, str, list[str], list[str]]] = field(default_factory=list)
     _lib: dict[str, bytes] = field(default_factory=_library)
     _demo: dict[str, list[str]] = field(default_factory=_demo)
     _n: int = 0
@@ -301,6 +303,25 @@ class NativeMethod:
         if pars:
             self.general.append(hxtext.emit("HxPars", 3, g, pars))
         return g
+
+    def submethod(self, name: str, signature: str, body: list[str],
+                  locals_: list[str] | None = None) -> None:
+        """A function of the method's own, written into the `.sub`.
+
+        `signature` is the parameter list as HSL wants it; a result comes
+        back through a `variable&`. Anything in `locals_` is declared inside
+        the function, so it never reaches the method's variable list.
+        """
+        self.subs.append((name, signature, list(locals_ or []), list(body)))
+
+    def call(self, code: str, label: str | None = None) -> str:
+        """A Submethod Call step: one line in the method for a whole block."""
+        text = label or code
+        return self._general("SubmethodCall", code,
+                             ["3ParsCommandVersion", "1", "(BlockData", "(1",
+                              "1-533921780", text, "1-533921781", "Submethod Call",
+                              "1-533921782", "Submethod.bmp", "1-533921779", code,
+                              ")", ")", "1Timestamp", "2026-12-28 00:00:00", ")"])
 
     def declare(self, name: str) -> None:
         """Declare a variable without writing a step that sets it.
@@ -677,6 +698,21 @@ class NativeMethod:
             mark = '// {{{ 5 "OnAbort" "End"'
             body = "".join(line + "\r\n" for line in self.on_abort)
             sub = sub.replace(mark, body + mark)
+        if self.subs:
+            fwd = '// {{{ 2 "SubmethodForwardDeclaration" ""'
+            tail = '/* {{ 2 "SubmethodInsertLine" "" */'
+            decls, bodies = [], []
+            for name, signature, locals_, body in self.subs:
+                decls.append(f"function {name}( {signature} ) void ;")
+                bodies += [f'// {{{{{{ 5 "{name}" "Begin"',
+                           f"function {name}( {signature} ) void {{",
+                           '// }} ""',
+                           f'// {{{{ 5 "{name}" "InitLocals"']
+                bodies += [f"variable {v};" for v in locals_]
+                bodies += ['// }} ""'] + body + [f'// {{{{{{ 5 "{name}" "End"',
+                                                "}", '// }} ""']
+            sub = sub.replace(fwd, fwd + "\r\n" + "\r\n".join(decls))
+            sub = sub.replace(tail, "\r\n".join(bodies) + "\r\n" + tail)
         (out_dir / f"{self.name}.sub").write_bytes(sign_bytes(sub.encode("cp1252"), "//"))
         (out_dir / f"{self.name}.res").write_bytes(sign_bytes(b"", "//"))
         return hsl
