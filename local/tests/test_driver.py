@@ -91,62 +91,110 @@ class TheDriverIsWellFormed(unittest.TestCase):
             self.assertTrue(s.param("VID"))
 
 
-class WhatTheDriverEmits(unittest.TestCase):
+class TheScriptEmitsTheLists(unittest.TestCase):
+    """Cyrus: parse in MM4, emit from C#, because it is easier to debug.
+
+    So the driver no longer carries the lists. It tells the script where
+    the protocols are and which slots to read, and calls it. What the
+    script emits is covered by the protocol tests, which test the same
+    logic in Python; what is tested here is that the method sets the
+    script up correctly and in the right order.
+    """
 
     def setUp(self):
         self.m = _driver()
-        # A list, not a dict. Cur_Reagents is assigned once per step of
-        # the protocol, and a dict would keep only the last -- which is
-        # how the first version of this test managed to fail on code that
-        # was right.
         self.pairs = [(s.param("AssignToVariable"), s.param("Expression"))
                       for s in self.m.steps
                       if s.command_name == "String Builder"]
         self.assigned = dict(self.pairs)
+        self.names = _names(self.m)
 
-    def values_for(self, variable):
-        return [v for k, v in self.pairs if k == variable]
+    def test_the_script_is_told_where_the_protocols_are(self):
+        self.assertTrue(self.assigned["Cur_ProtocolFile"].endswith(".txt"))
 
-    def test_max_steps_is_the_longest_protocol(self):
-        # Cyrus: "you should be emitting that value as the longest active
-        # protocol step count". M4 has five steps.
-        self.assertEqual(self.assigned["maxSteps"], "5")
+    def test_the_script_is_told_which_slots_to_read(self):
+        self.assertEqual(self.assigned["Cur_ProtocolNames"], "M1+M2+M3+M4")
 
-    def test_active_slots_counts_the_plates(self):
-        self.assertEqual(self.assigned["Cur_ActiveSlots"], "4")
+    def test_an_empty_slot_is_named_with_the_skip_marker(self):
+        protocols = P.read(FIXTURE)
+        m = D.build_driver([protocols["M1"], None, protocols["M3"], None],
+                           _template(), tag="", names=("M1", P.SKIP,
+                                                       "M3", P.SKIP))
+        names = next(s.param("Expression") for s in m.steps
+                     if s.param("AssignToVariable") == "Cur_ProtocolNames")
+        self.assertEqual(names, "M1+&+M3+&")
 
-    def test_max_steps_is_set_before_the_loop_that_reads_it(self):
-        names = _names(self.m)
-        setter = next(i for i, s in enumerate(self.m.steps)
-                      if s.param("AssignToVariable") == "maxSteps")
-        self.assertLess(setter, names.index("Begin Loop"))
+    def test_init_runs_before_the_step_loop(self):
+        # Init writes maxSteps, Cur_ActiveSlots and every VacStatus. If
+        # the loop started first it would read whatever a previous run
+        # left -- the stale-variable problem Cyrus wanted an init for.
+        modes = [v for k, v in self.pairs if k == "Cur_ProtocolMode"]
+        self.assertEqual(modes[0], "init")
+        init_at = next(i for i, s in enumerate(self.m.steps)
+                       if s.param("Expression") == "init")
+        self.assertLess(init_at, self.names.index("Begin Loop"))
 
-    def test_every_status_variable_is_initialised(self):
-        # Cyrus's init rule: never run stale. A VacStatus left Active by a
-        # crashed run would hang the next one on Wait For Variable.
-        for slot in range(4):
-            self.assertEqual(self.assigned[f"VacStatus{slot}"], "Idle")
+    def test_the_script_is_called_once_for_init_and_once_per_step(self):
+        self.assertEqual(self.names.count("Run Script"), 2)
 
-    def test_the_first_step_emits_his_own_example(self):
-        self.assertIn("01+01+01+05", self.values_for("Cur_Reagents"))
+    def test_the_step_call_is_inside_loop_k_and_outside_loop_c(self):
+        # Outside k it would emit one step's lists for the whole run;
+        # inside c it would re-emit them on every cycle for no reason.
+        opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
+        call = [i for i, n in enumerate(self.names)
+                if n == "Run Script"][-1]
+        self.assertGreater(call, opens[0], "the step call is outside loop k")
+        self.assertLess(call, opens[1], "the step call is inside loop c")
+
+    def test_the_mode_is_set_before_each_call(self):
+        for i, name in enumerate(self.names):
+            if name == "Run Script":
+                before = self.m.steps[i - 1]
+                self.assertEqual(before.param("AssignToVariable"),
+                                 "Cur_ProtocolMode")
 
     def test_tips_and_buffer_follow_the_current_reagent(self):
         self.assertEqual(self.assigned["TipSource"], "Tips_#cur_reagent#")
         self.assertEqual(self.assigned["BufferSource"],
                          "Reagent_#cur_reagent#")
 
-    def test_a_list_is_emitted_for_every_step_of_the_longest_protocol(self):
-        batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
-        self.assertEqual(self.values_for("Cur_Reagents"),
-                         [P.reagents_for(batch, k) for k in range(1, 6)])
+    def test_the_lists_are_parsed_in_mm4_not_built_there(self):
+        parsed = {s.param("ListVariable") for s in self.m.steps
+                  if s.command_name == "ListParser"}
+        self.assertEqual(parsed, {"Cur_Reagents", "Cur_VacProfs",
+                                  "Cur_Cycles"})
+        # And none of them is assigned by the method itself.
+        for name in parsed:
+            self.assertNotIn(name, self.assigned)
 
-    def test_the_emitted_lists_are_in_step_order(self):
-        # Out of order they would still all be present, and the method
-        # would run the protocol's steps in the wrong sequence.
-        batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
-        self.assertEqual(self.values_for("Cur_VacProfs"),
-                         [P.vacuum_profiles_for(batch, k)
-                          for k in range(1, 6)])
+
+class TheScriptAgreesWithThePython(unittest.TestCase):
+    """Two implementations of one rule drift apart silently.
+
+    The C# cannot be run from here, so this checks the constants it was
+    written with still match the Python's. It is a weak test and it is
+    worth having: if SEPARATOR or SKIP changed on one side only, every
+    emitted list would be wrong and nothing else here would notice.
+    """
+
+    def setUp(self):
+        self.source = (ROOT / "scripts" / "AGENT_Protocol.cs").read_text()
+
+    def test_the_separator_matches(self):
+        self.assertIn(f'const string SEP = "{P.SEPARATOR}"', self.source)
+
+    def test_the_skip_marker_matches(self):
+        self.assertIn(f'const string SKIP = "{P.SKIP}"', self.source)
+
+    def test_the_slot_count_matches(self):
+        self.assertIn(f"const int SLOTS = {P.SLOTS}", self.source)
+
+    def test_the_script_keeps_the_reagent_a_string(self):
+        # int.Parse on the reagent would turn "01" into Reagent_1.
+        self.assertIn("Reagent = f[0]", self.source)
+
+    def test_the_script_leaves_absent_slots_out_of_the_maximum(self):
+        self.assertIn("Where(s => s != null)", self.source)
 
 
 class SittingOutHasTwoReasons(unittest.TestCase):

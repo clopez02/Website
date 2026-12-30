@@ -36,6 +36,11 @@ METHODS = Path(r"C:\MethodManager4\Workspaces\LO5042\Methods")
 
 IDLE, ACTIVE = "Idle", "Active"
 
+#: The script emits the lists; MM4 parses them. Cyrus's split.
+SCRIPT = "AGENT_Protocol.cs"
+PROTOCOL_FILE = (r"C:\MethodManager4\Workspaces\LO5042\Scripts"
+                 r"\AGENT_Protocols.txt")
+
 
 def status_variable(slot: int) -> str:
     return f"VacStatus{slot}"
@@ -68,8 +73,10 @@ def build_submethod(vacuum: str, slot: int, template: Method,
 
 
 def build_driver(batch: list[P.Protocol | None], template: Method,
-                 tag: str, concurrent: bool = True) -> Method:
+                 tag: str, concurrent: bool = True,
+                 names: tuple[str, ...] = ()) -> Method:
     slots = len(batch)
+    names = names or tuple(b.name if b else P.SKIP for b in batch)
     m = Method()
     m.properties = dict(template.properties)
     m.only_properties = template.only_properties
@@ -78,24 +85,25 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps = [
         C.comment("AGENT Task11 driver. Slots run their own protocols; "
                   "one slot's vacuum must not hold up another."),
-        # Cyrus's init: never run stale. Every variable the loops read is
-        # written here first, so a value left by a previous run cannot be
-        # mistaken for this run's.
-        C.assign(str(P.longest(batch)), "maxSteps"),
-        C.assign(str(sum(1 for b in batch if b)), "Cur_ActiveSlots"),
+        # What the script needs to find its input. These three are the
+        # only values baked into the method; everything else it derives,
+        # so changing the batch does not mean regenerating the driver.
+        C.assign(PROTOCOL_FILE, "Cur_ProtocolFile"),
+        C.assign(P.SEPARATOR.join(names), "Cur_ProtocolNames"),
+        # Cyrus's init: never run stale. maxSteps, Cur_ActiveSlots and
+        # every VacStatus are written before anything reads them, so a
+        # value left by a crashed run cannot be mistaken for this one's.
+        C.assign("init", "Cur_ProtocolMode"),
+        C.run_script(SCRIPT),
     ]
-    for slot in range(slots):
-        steps.append(C.assign(IDLE, status_variable(slot)))
 
     steps.append(C.begin_loop("k"))
-    # One emitted list per field, rebuilt at each step of the protocol.
-    for k in range(1, P.longest(batch) + 1):
-        steps.append(C.if_("k", str(k - 1)))
-        steps.append(C.assign(P.reagents_for(batch, k), "Cur_Reagents"))
-        steps.append(C.assign(P.vacuum_profiles_for(batch, k), "Cur_VacProfs"))
-        steps.append(C.assign(P.cycles_for(batch, k), "Cur_Cycles"))
-        steps.append(C.assign(str(P.max_cycles(batch, k)), "Cur_CyclesMax"))
-        steps.append(C.end_if())
+    # One script call per pass, in place of an If chain per step of the
+    # protocol. It emits Cur_Reagents, Cur_VacProfs, Cur_Cycles and
+    # Cur_CyclesMax for this k, and writes what it emitted to the log --
+    # which is the whole reason it is a script and not thirty steps.
+    steps.append(C.assign("step", "Cur_ProtocolMode"))
+    steps.append(C.run_script(SCRIPT))
 
     steps.append(C.begin_loop("c"))
     steps.append(C.begin_loop("p"))
@@ -157,7 +165,8 @@ def generate(names: list[str], tag: str = "", concurrent: bool = True):
         sub.write(str(METHODS / "Submethods" / filename))
         print("sub   ", filename)
 
-    driver = build_driver(batch, template, tag, concurrent)
+    driver = build_driver(batch, template, tag, concurrent,
+                          names=tuple(names))
     name = f"AGENT Task11 Driver{tag}.met"
     driver.write(str(METHODS / name))
     print("driver", name, f"({len(driver.steps)} steps)")

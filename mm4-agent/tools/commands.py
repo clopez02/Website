@@ -31,6 +31,7 @@ _IDS = {
     "Comment": "b373a8f8-2f99-4c10-aece-1b9a9273f5f1",
     "Run Sub": "4a90f3a3-434f-492a-84b6-c7ef0d34b1e4",
     "Wait For Variable": "62f22693-1d98-4546-9661-35b35a3f246e",
+    "Run Script": "d0c5a4f4-d8f0-496c-a957-3231fec42ea9",
 }
 
 
@@ -149,3 +150,15 @@ def run_sub(filename_variable: str = "", filename: str = "",
                  InheritWorktable=(BOOL, str(inherit_worktable)),
                  StatusVariable=(STR, ""), MethodLabel=(STR, ""),
                  FilenameVariable=(STR, filename_variable))
+
+
+def run_script(filename: str) -> Step:
+    """Run a C# script from the workspace's Scripts folder.
+
+    Cyrus, 2026-12-30: *"we can parse lists in MM4, but emit the list from
+    C# -- makes troubleshooting a bit easier"*. The script logs what it
+    emitted and why; thirty `String Builder` steps behind an `If` chain log
+    nothing and have to be read in the editor one at a time.
+    """
+    return _step("Run Script", Filename=(STR, filename),
+                 FilenameVariable=(STR, ""))
