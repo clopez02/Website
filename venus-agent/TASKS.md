@@ -76,12 +76,14 @@ in HSL in the meantime.
 | --- | --- | --- |
 | 0 Practice worktable | **passed**, except the iSWAP reach column | `examples/00-practice-deck/`, `lessons/00-practice-deck.md` |
 | 1 Native file test | **passed**: the agent can write editor-native methods | `examples/01-editor-native/`, `lessons/01-editor-native.md` |
-| 2 One channel, one well | **passed** | `examples/02-one-channel/` |
-| 3 One column, 8 channels | **passed**, 16 tip positions | `examples/03-one-column/` |
-| 4 Loop instead of blocks | **passed**, 5 step calls against 49 | `examples/04-loop/` |
-| 5 Whole plate from a count | **passed** at 8, 20 and 96 | `examples/05-plate/` |
-| 6 Start-up menus | **passed**, by menu and by input, limits and Cancel | `examples/06-menus/` |
-| 7 onwards | not started | - |
+| 2 One channel, one well | **passed**, as HSL and editor-native | `examples/02-one-channel/`, `lessons/02-06-editor-native.md` |
+| 3 One column, 8 channels | **passed**, 16 tip positions, editor-native too | `examples/03-one-column/` |
+| 4 Loop instead of blocks | **passed**, 5 step calls against 49, editor-native too | `examples/04-loop/` |
+| 5 Whole plate from a count | **passed** at 8, 20 and 96, editor-native too | `examples/05-plate/` |
+| 6 Start-up menus | **passed**, as HSL and editor-native: typing 15 in the dialog pipettes 15.0 uL | `examples/06-menus/` |
+| 7 Volumes from a worklist | **passed**, editor-native: 4 rows in, 3 transfers out, 4 bad files refused before Initialize | `lessons/07-worklists.md`, `worklists/` |
+| 8 Serial dilution from a factor | **passed**, editor-native: 7 factors run, 1 to 3 stages, 200000 refused before Initialize | `lessons/08-dilution.md`, `tools/t08_check.py` |
+| 9 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
 13 would be built. The answer is the first route: **the agent writes complete native
@@ -99,8 +101,9 @@ added to it by hand. That example also showed that a `.med` and a `.stp` can be 
 **plain text** rather than patched as binary, which is how the agent should write them from
 now on.
 
-Tasks 2 to 6 are written as signed `.hsl` that call `MlStar::Step*`. They run, but they
-are the API form, not the editor form, so converting them is still work to do.
+Tasks 2 to 7 exist in the editor form as well as the API form. Task 7 is the first that
+is editor-native only, because a worklist is itself one of the shapes a method is handed
+over in: the method is fixed and the file carries the work.
 
 Still open from task 0: the iSWAP part of the reach map. No task so far has moved a plate,
 so there was nothing to probe it with; it belongs with task 9.
@@ -109,20 +112,21 @@ so there was nothing to probe it with; it belongs with task 9.
 
 | # | Task | Status |
 | --- | --- | --- |
-| 0 | Practice worktable, plus a reach map of the deck | not started |
-| 1 | Native file test: how much can be written outside the Method Editor | not started |
-| 2 | One channel, one well: 50 uL A1 to A1 | not started |
-| 3 | One column, 8 channels, a volume each, then fresh tips | not started |
-| 4 | One loop instead of repeated aspirate-dispense blocks | not started |
-| 5 | Whole plate from a sample count | not started |
-| 6 | Start-up menus: plates, samples, volumes, mix | not started |
-| 7 | Volumes from a worklist CSV, bad files rejected | not started |
-| 8 | Serial dilution from a factor, split to hold the minimum volume | not started |
+| 0 | Practice worktable, plus a reach map of the deck | passed, bar the iSWAP reach column |
+| 1 | Native file test: how much can be written outside the Method Editor | passed |
+| 2 | One channel, one well: 50 uL A1 to A1 | passed |
+| 3 | One column, 8 channels, a volume each, then fresh tips | passed |
+| 4 | One loop instead of repeated aspirate-dispense blocks | passed |
+| 5 | Whole plate from a sample count | passed |
+| 6 | Start-up menus: plates, samples, volumes, mix | passed |
+| 7 | Volumes from a worklist CSV, bad files rejected | passed, editor-native |
+| 8 | Serial dilution from a factor, split to hold the minimum volume | passed, editor-native |
 | 9 | 384 head and iSWAP as native steps | not started |
 | 10 | Error handling: missing tips, unreachable plate, operator abort | not started |
 | 11 | Submethods that take parameters | not started |
 | 12 | A library of callable modules, chained end to end | not started |
 | 13 | Workcell method, parameters from a file or the workcell database | not started |
+| 14 | Volumes bigger than one transfer, and keeping the tip when the wells repeat | not started |
 
 ### 0. Practice worktable
 
@@ -264,3 +268,28 @@ workcell database (`wc` schema on `localhost\HAMILTON`), not from an operator
 menu. Abstracting them into menus is a later job, if it is wanted at all.
 **Passes when** three parameter sets, each read from a file, give three runs
 whose traces match their expected results, with no dialog in the way.
+
+### 14. Volumes bigger than one transfer, and keeping the tip
+
+Asked for by Cyrus on 2026-12-29, for every platform, not only VENUS.
+
+A row may ask for more than a tip can hold, and the method has to break it
+into as many aspirate-dispense cycles as it takes rather than refuse it or
+silently pipette the tip's capacity. The other half is the opposite saving:
+when consecutive transfers share the same source and the same destination,
+or the same source on its own, the tip does not need changing, and a method
+that ejects and picks up again burns a rack for nothing.
+
+Both decisions belong to the method, not to whoever writes the worklist.
+
+**Passes when**, for a worklist that mixes ordinary rows with oversized ones:
+
+- a volume above the tip's working capacity comes out as several transfers
+  whose volumes add back to the row's figure, none of them above capacity
+  and none below `minTransferVol`,
+- the split is visible in the trace as repeated aspirate-dispense pairs on
+  the same pair of wells,
+- consecutive rows that share a source and a destination keep one tip, and
+  the tip count in the trace matches what the rule predicts,
+- a row that changes either well takes a fresh tip, and the carry-over rule
+  is written down where an operator can read it.

@@ -26,6 +26,18 @@ here when a task proves it wrong.
    arithmetic buried in a step. A scientist changes the settings and nothing
    else. `tools/dilution.py` holds the formulas and the names, the same ones
    the EVO and MM4 agents use.
+10. **Every method leaves the instrument initialized.** No tips and no plate
+    adapters left mounted, every device waited on until it reports complete,
+    and all labware put back on the deck, into storage, or into waste. A
+    method that ends mid-air is a failure however well it pipetted. Cyrus's
+    standing rule, 2026-12-29, for every platform.
+
+11. **A method is verified only once it has actually run.** Static checks, a
+    clean open in the Method Editor and a read of the generated code prove
+    nothing on their own. Start the method through VENUS itself, native Run or
+    the WebAPI, and read the trace. Until that has happened the method is
+    written, not verified, and must be described that way. Cyrus's standing
+    rule, 2026-12-29, for every platform.
 
 ## Method files
 
@@ -71,6 +83,41 @@ here when a task proves it wrong.
   `<handle>.InitCustomDialog("<guid>"); <handle>.ShowCustomDialog();`. Its
   defaults and XAML are in `Config\HxCustomDialogCompCmd.cfg`, and
   `dialog-test-method` is a working example to copy. *Ran.*
+- Every step needs an entry in the `.med`, even one whose parameters are all in
+  the `.stp`. VENUS writes `"33","1","(1","10","",")",")"` for a plain one, and
+  without it the editor refuses to open the method. *Ran.*
+- **Where the 1000 uL channel steps come from.** The only real blocks on this
+  machine are in `Library\SmartStepCustomizedErrorHandling\SmartStepCustomErrorHandling.stp`,
+  a text HxCfgFile. Copy one, change the guid and the values. *Ran.*
+- **A key's tag has to match its value**: `1` text, `3` integer, `5` float. The
+  library's blocks tie every value to a variable, which is always `1`, so a
+  literal needs the key retagged or the run stops with "Integer value expected:
+  '0' found in key AlwaysInitialize". *Ran.*
+- **A variable as a value needs a line in the step's Variables group.** Keeping
+  the tag at `1` is not enough: VENUS reads the name as text and stops, or reads
+  it as zero and pipettes 0.0 uL in silence. Under `-534118398` goes one entry
+  per variable with a path to each place that reads it; under `-534118399` go the
+  deck sequences. *Ran.*
+- All sixteen channel rows of an aspirate or a dispense need a value, whatever
+  the channel pattern says. The rows are the group `-534183936`, named `1` to
+  `16`; the volume key is `-534183924` on an aspirate and `-534183908` on a
+  dispense. *Ran.*
+- A channel pattern is read one letter at a time, so one left as a variable name
+  gives "ArgumentOutOfRangeException ... Actual value was t". Give every step a
+  pattern even where the channel use ignores it. *Ran.*
+- A real newline inside a value destroys the file: one value to a line means it
+  splits in two and the value is lost, and VENUS blames the checksum. These files
+  spell it `\n`. *Ran.*
+- **The editor is stricter than the runtime.** A `.med` with a stray newline ran
+  perfectly and the Method Editor refused it. A method that runs has not been
+  shown to open: open it. *Ran.*
+- **A dialog's boxes are tied to variables by code, not by the XAML.** An
+  `HxVariableBinding` written into the XAML by hand does nothing. The step's own
+  code carries it: `handle.SetCustomDialogProperty( "numvolume.Value", volume );`
+  before `ShowCustomDialog()`, and
+  `volume = handle.GetCustomDialogProperty( "numvolume.Value" );` after. The id
+  is the control's `Name` in the XAML. Set the defaults before the dialog, so
+  the operator opens it on sensible numbers. *Ran.*
 - Hand-written code survives the editor: saving a hand-built method from the
   Method Editor wrote back the same `.hsl` byte for byte, footer aside. *Ran.*
 - `execution/analyze` takes the `.hsl` path. Give it the `.med` and it fails the
@@ -90,8 +137,57 @@ here when a task proves it wrong.
   into a middle plate, then the rest of the factor into the read plate. With
   `baseDF` 40, 1 in 200 in 200 uL is 5 + 195 and then 40 + 160. *Ran*, in
   `check_dilution.py`, at factors 10, 100, 200 in 96 wells and 400 in 384.
-- The highest factor a setting allows is `volTotalUV * baseDF / volMin`, which
-  is 4000 at the defaults. Above it the method must refuse, not round. *Read.*
+- Three stages is the ceiling. Every stage but the last is a straight 1 in
+  `baseDF`; the last carries whatever is left, so the stages always multiply
+  back to exactly the factor asked for. *Ran*, task 8, at 10, 100, 101, 200,
+  1000 and 50000.
+- The highest factor the settings allow is `volTotalUV / volMin * baseDF ^
+  (stages - 1)`: 100 in one stage, 4000 in two, 160000 in three. Above it the
+  method refuses with its own message naming the limit, before Initialize, and
+  does not round. *Ran*, task 8, at 200000.
+- **Multiply the factor by 1.0 before any division.** A factor typed as a whole
+  number makes every division an integer division, so 101 / 40 comes out as 2
+  and the method quietly pipettes a 1 in 100. *Ran*, task 8.
+- A volume resolves to 0.1 uL in the trace and in the pump, so a stage factor
+  read back from a volume is only that accurate: a 1 in 101 lands as 1 in
+  101.01. Check the arithmetic to that tolerance and no looser. *Ran*, task 8.
+
+## Worklists
+
+- A worklist keeps the method fixed and lets a file carry the work. `File:
+  Open` ties each **column** of a delimited text file to a **variable** of
+  the method, matched by the name in the header line; every `File: Read`
+  fills them with the next row, and `File: Close` drops the fields.
+- The column name in `AddField` is an *expression*, so give each column a
+  variable of its own holding its name, and never name that variable after
+  the variable the column's value goes into. The editor's own dialog will
+  write `AddField(volume, volume, hslFloat)` and say nothing.
+- Line one is always the header, whatever the "No header row" box says.
+- There is no `while (!Eof())` in the editor. Read the file **twice**: a
+  first pass before Initialize that checks and counts the rows, guarded by
+  `0 == file1.Eof()` inside a Loop with a cap, and a second that loops
+  exactly as many times as the first counted and does the work. A file the
+  method cannot run then costs nothing but a message and an `abort;`.
+- A missing column is the one fault the method cannot phrase itself: it
+  kills `File: Open` with VENUS's own error. Every other rejection should
+  name the row and say what is wrong with it.
+- A channel pattern of `10000000` still steps the sequence on by eight. A
+  single-channel method must tell its tip and waste sequences where to
+  stand, or it exhausts them.
+- String work needs `HSLStrLib.hsl`. Library includes go above the `.res`
+  include, one per line, as ` namespace _Method { #include "..." } `.
+
+## Look it up before guessing
+
+- **What a step is called**: every general step is a registered class.
+  `HKLM\SOFTWARE\Classes\WOW6432Node\CLSID`, default value
+  `Hamilton Method Editor Compound Step <...>`. The whole list is in
+  `lessons/general-steps.md`.
+- **What a step writes**: drop it into a scratch method in the editor, save,
+  and read the files. The editor saves `.med` and `.stp` **packed**, not as
+  text; `hxtext.unpack` reads that form.
+- **What code a step generates**: grep the installed methods under
+  `C:\Program Files (x86)\Hamilton\Methods` for its class id.
 
 ## Decks
 
