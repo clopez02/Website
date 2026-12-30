@@ -17,4 +17,5 @@ failed:
 | [02-06-editor-native.md](02-06-editor-native.md) | the same five tasks written as methods the editor opens: where the step templates come from, key tags, variable bindings |
 | [07-worklists.md](07-worklists.md) | a fixed method driven by a CSV: the File steps, reading the file twice so a bad one is refused before Initialize, one tip per transfer |
 | [08-dilution.md](08-dilution.md) | a UV plate from one dilution factor: how many stages, every volume from three settings, and the integer-division trap |
+| [09-head384-iswap.md](09-head384-iswap.md) | the CO-RE 384 head and the iSWAP as native steps: where their blocks come from, the Variables group that decides the target, splitting a volume into strokes |
 | [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |

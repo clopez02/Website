@@ -41,6 +41,22 @@ STEP = {
     "TipEject":   ("541143FC-7FA2-11D3-AD85-0004ACB1DCB2", "dca2e4a9_b507_482b_9e41838ddcb08e5b"),
 }
 
+# Steps the SmartStep library has no block for: the CO-RE 384 head and the
+# iSWAP. VENUS wrote these itself in Demo_Movements, with literals already in
+# place, so a step here is that block with its guid and its labware swapped.
+DEMO = HAM / "Methods" / "VenusAgent" / "T01_Native" / "Demo_Movements.stp"
+STEP_DEMO = {
+    "Head384TipPickUp": ("BAE15959-BFAF-451b-AEBC-25AE7E04EB82", "331b29f9_d319_4266_89ec86aee3fc900a"),
+    "Head384Aspirate":  ("149227F1-42F6-45d3-A8D9-5B97230BA8FF", "5f1eab6d_20b8_47c9_99c47bfc231f6061"),
+    "Head384Dispense":  ("A755BA24-6FEB-4031-A672-BF3D7FC150C5", "553d1817_831b_4b90_95b149ec005a08a2"),
+    "Head384TipEject":  ("F80572BC-ED64-4dc5-8D51-2BB7EA308DCD", "883e66e2_51fd_421f_b2c24bb94d6308e9"),
+    "iSWAPTransport":   ("8A76E9A2-8053-4a32-B36F-AD9556B09C99", "62392c15_b373_4200_81d4240f7e979b13"),
+}
+
+# the 384 head names its volume with the same ids the channels use
+VOLUME_KEY_384 = {"Head384Aspirate": "5-534183924", "Head384Dispense": "5-534183908"}
+VOLUME_GROUP_384 = "-534183935"
+
 # What the library binds to a variable, and the literal to put there instead.
 # The pipetting numbers are the ones VENUS itself wrote in Hamilton's own
 # Demo_Movements, under the same parameter ids.
@@ -152,6 +168,11 @@ def guid() -> str:
     return f"{g[:8]}_{g[8:12]}_{g[12:16]}_{g[16:32]}"
 
 
+def _demo() -> dict[str, list[str]]:
+    """Every step block VENUS wrote in Demo_Movements, by guid."""
+    return {e[1]: e[3] for e in hxtext.unpack(DEMO.read_bytes())}
+
+
 def _library() -> dict[str, bytes]:
     return hxtext.read(SMART)
 
@@ -168,6 +189,7 @@ class NativeMethod:
     decls: list[str] = field(default_factory=list)
     libs: list[str] = field(default_factory=list)
     _lib: dict[str, bytes] = field(default_factory=_library)
+    _demo: dict[str, list[str]] = field(default_factory=_demo)
     _n: int = 0
 
     # ------------------------------------------------------------- the steps
@@ -214,10 +236,56 @@ class NativeMethod:
         self.steps.append((f"ML_STAR:{{{clsid}}}", g, self._code(kind, clsid, g)))
         return g
 
+    def step_demo(self, kind: str, labware: dict[str, str] | None = None,
+                  volume: str | None = None,
+                  values: dict[str, str] | None = None) -> str:
+        """A CO-RE 384 head or iSWAP step, cloned from the one VENUS wrote.
+
+        `labware` maps the labware Demo_Movements used to the one this method
+        wants, by value: the iSWAP names its source and its target with the
+        same keys, so only the value tells them apart. The Variables group
+        names a sequence as `3ML_STAR.<id>`, so both forms are swapped.
+        """
+        clsid, template = STEP_DEMO[kind]
+        g = guid()
+        toks = list(self._demo[template])
+        toks = hxtext.set_first(toks, "1CommandStepFileGuid", g)
+        for old, new in (labware or {}).items():
+            toks = hxtext.replace_token(toks, old, new)
+            toks = hxtext.replace_token(toks, "3" + old, "3" + new)
+            # in the Variables group the labware is the group's own name,
+            # written "(ML_STAR.X"; VENUS reads the target from there, so a
+            # block whose TargetData alone is swapped still goes to the old site
+            toks = hxtext.replace_token(toks, "(" + old, "(" + new)
+        if volume is not None:
+            key = VOLUME_KEY_384[kind]
+            if re.fullmatch(r"-?\d+(\.\d+)?", volume):
+                toks = hxtext.set_all(toks, key, volume)
+            else:
+                # A value tied to a variable keeps the text tag and is named in
+                # the Variables group; the path walks the volume group and then
+                # the key inside it. Without the entry the run pipettes 0 uL.
+                toks = hxtext.replace_token(toks, key, "1" + key[1:])
+                toks = hxtext.set_all(toks, "1" + key[1:], volume)
+                i = toks.index("(Variables")
+                toks = (toks[:i + 1]
+                        + ["(-534118398", f"({volume}",
+                           "(0", "30", VOLUME_GROUP_384, "31", key[1:], ")", ")", ")"]
+                        + toks[i + 1:])
+        for key, value in (values or {}).items():
+            toks = hxtext.set_all(toks, key, value)
+        toks = hxtext.set_all(toks, "1StepName", kind)
+        self.blocks.append(hxtext.emit("HxPars", 3, g, toks))
+        self.general.append(hxtext.emit("HxPars", 3, g, ["33", "1", "(1", "10", "", ")", ")"]))
+        self._n += 1
+        self.steps.append((f"ML_STAR:{{{clsid}}}", g, self._code(kind, clsid, g)))
+        return g
+
     @staticmethod
     def _code(kind: str, clsid: str, g: str) -> str:
         call = f'ML_STAR._{clsid.replace("-", "_")}("{g}"); // {kind}'
-        if kind in ("Initialize", "TipPickUp", "Aspirate", "Dispense", "TipEject"):
+        if kind.startswith("Head384") or kind in (
+                "Initialize", "TipPickUp", "Aspirate", "Dispense", "TipEject"):
             return "{\r\n\tvariable arrRetValues[];\r\n\tarrRetValues = " + call + "\r\n}"
         return "{\r\n\t" + call + "\r\n}"
 

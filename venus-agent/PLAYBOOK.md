@@ -236,6 +236,21 @@ here when a task proves it wrong.
   *Ran.*
 - 384 head and iSWAP: settings cloned from `Demo_Movements` work with new
   labware names and volumes. Strokes stop at 50 uL with the tips in use. *Ran.*
+- **The SmartStep library has no block for the 384 head or the iSWAP.** Clone
+  theirs out of `Demo_Movements.stp`, which VENUS wrote itself; `hslnative.
+  STEP_DEMO` holds the five guids. *Ran, task 9.*
+- **An iSWAP's target comes from the Variables group**, where the labware is
+  the group's own name, `(ML_STAR.OD_Active`. Change `TargetData` alone and
+  the plate still goes to the old site, silently. *Ran, task 9.*
+- **A 384 head step walks its sequence on by 384**, so a second stroke on the
+  same plate runs it out. Put the position back to 1 before each one. *Ran,
+  task 9.*
+- **A 384 head volume tied to a variable needs its own binding**, under
+  `-534118398` with the path `(0 30 -534183935 31 -534183924)`, and the key
+  retagged from `5` to `1`. Without it the run finishes and pipettes 0.00 uL
+  without an error. *Ran, task 9.*
+- `3ParkISwapAfterUse` on the last transport leaves the gripper home, which is
+  what rule 10 asks of a method that uses it. *Ran, task 9.*
 - 1000 uL channels: Hamilton's `HSLMlStarStepLib.hs_` has `StepTipPickup`,
   `StepAspirate`, `StepDispense` and `StepTipEject` as functions, with their
   settings on disk. *Read.*
