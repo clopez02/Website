@@ -187,3 +187,73 @@ file edit can do:
    open method and of the workspace state, and writes them on save or on
    close. The stale-tab incident earlier today was the same mechanism in
    the other direction.
+
+## Running it, 2026-12-30
+
+### The script compiles only once its API is copied, not guessed
+
+First run: `There were 5 compile errors`, step 4. I had written the C#
+against an API I assumed:
+
+| what I wrote | what MM4 has |
+| --- | --- |
+| `using MethodManager.Scripting;` | `using MMScriptObjects;` |
+| `app.GetVariable(name)` | `app.GetVariableValue(name)` |
+| `app.WriteToOutput(text)` | `app.OutputMsg(text, isError)` |
+
+The class and method signatures were right, because those I had copied
+from `AGENT_PlateVI.cs`. The three I got wrong are the three I filled in
+from memory.
+
+`commands.py` opens by saying every CommandId was copied from a method
+that runs and none was invented. I wrote that, and in the same sitting
+invented a C# API instead of reading the script sitting next to mine in
+the same folder.
+
+### The emitted lists match the Python exactly
+
+With the API fixed the script ran, and this is the first cross-check
+between the two implementations of the rule:
+
+```
+log     AGENT_Protocol init: maxSteps=5 activeSlots=4
+python  maxSteps=5 activeSlots=4
+
+log     k=1 reagents=01+01+01+05
+        vacuums=Standard_Vac+Standard_Vac+Pulse_Vac+Pulse_Vac
+        cycles=3+3+3+3 maxCycles=3
+python  identical
+```
+
+Also Cyrus's own worked example, `01+01+01+05`, now produced by the
+instrument rather than by a test. The three `ListParser` steps then ran
+and completed.
+
+### There are two concurrency switches, not one
+
+Step 32: *"Concurrent sub-methods are not allowed with the current
+application settings"*.
+
+```
+Workspaces\LO5042\WorkspaceSettings.config
+  <RunConcurrentSubAsSequential>false</RunConcurrentSubAsSequential>   <- changed
+
+C:\Users\<user>\AppData\Local\MethodManager4\methodmanager.config
+  <Simple name="ConcurrentProcessesAllowed" value="False" />           <- the blocker
+```
+
+The first is per workspace and is now off. The second is per
+**application and per user**, and it is the one `Run Sub` checks. The
+error message says "application settings" and means it literally.
+
+Worth noting how close this came to looking solved. The workspace
+setting was found, changed, lost to an overwrite, re-applied, verified
+in the file, and verified to survive a launch -- a tidy chain of
+evidence for a conclusion that was still wrong, because nothing in it
+tested the thing the error turned out to be about. Only running the
+method found the second switch. That is Cyrus's rule earning its place
+at the top of REVIEW.md within an hour of being written there.
+
+Not changed: it is an application-level setting belonging to the user,
+and MM4 rewrites that file on close, so it has to be set in MM4's own
+UI or with MM4 shut.

@@ -17,7 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using MethodManager.Scripting;
+using MMScriptObjects;
 
 public class MMScriptExecutor : IMMScriptExecutor
 {
@@ -37,8 +37,8 @@ public class MMScriptExecutor : IMMScriptExecutor
             Set(app, "maxSteps", longest.ToString());
             Set(app, "Cur_ActiveSlots", batch.Count(p => p != null).ToString());
             for (int s = 0; s < SLOTS; s++) Set(app, "VacStatus" + s, "Idle");
-            app.WriteToOutput("AGENT_Protocol init: maxSteps=" + longest
-                + " activeSlots=" + batch.Count(p => p != null));
+            app.OutputMsg("AGENT_Protocol init: maxSteps=" + longest
+            + " activeSlots=" + batch.Count(p => p != null), false);
             return;
         }
 
@@ -57,11 +57,11 @@ public class MMScriptExecutor : IMMScriptExecutor
         int maxCycles = present.Count == 0 ? 0 : present.Max(s => s.Cycles);
         Set(app, "Cur_CyclesMax", maxCycles.ToString());
 
-        app.WriteToOutput("AGENT_Protocol k=" + k
+        app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
             + " vacuums=" + Get(app, "Cur_VacProfs")
             + " cycles=" + Get(app, "Cur_Cycles")
-            + " maxCycles=" + maxCycles);
+            + " maxCycles=" + maxCycles, false);
     }
 
     class Step
@@ -141,7 +141,7 @@ public class MMScriptExecutor : IMMScriptExecutor
 
     string Get(IMMApp app, string name)
     {
-        var v = app.GetVariable(name);
+        var v = app.GetVariableValue(name);
         return v == null ? "" : v.ToString();
     }
 
