@@ -21,6 +21,9 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
    has none.
 8. Do not write a checksum by hand. EVOware uses it to notice files changed
    outside EVOware, so let EVOware's API save the file.
+9. Every method leaves the instrument in an initialized state (Cyrus, for all agents): no
+   tips or plate adapters mounted, every device waited for until it is done, and labware back
+   on the deck, in storage or in the waste. This includes the ways a script can stop early.
 
 ## The three outputs
 
