@@ -1,0 +1,9 @@
+# Which protocol is on which plate. The protocols themselves live in
+# AGENT_Protocol.cs; a name this file asks for that the script does not
+# define leaves that plate empty and says so in the log.
+#
+# plate  protocol
+1        M1
+2        M2
+3        M3
+4        M4

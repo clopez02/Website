@@ -1,0 +1,22 @@
+# Cyrus's Protocol Class, as given on 2026-12-30.
+# s(<reagent>,<volume>,<cycles>,<sub vacuum profile>,<priority>)
+"M1"
+	s("01",700,3,"Standard_Vac",)
+	s("02",700,3,"Standard_Vac",)
+	s("02",700,3,"Standard_Vac",)
+"M2"
+	s("01",700,3,"Standard_Vac",)
+	s("03",700,3,"Standard_Vac",)
+	s("02",700,3,"Pulse_Vac",)
+	s("04",700,3,"Standard_Vac",)
+"M3"
+	s("01",700,3,"Pulse_Vac",)
+	s("02",700,3,"Standard_Vac",)
+	s("08",700,3,"Standard_Vac",2)
+	s("02",700,3,"Standard_Vac",1)
+"M4"
+	s("05",700,3,"Pulse_Vac",)
+	s("02",700,3,"Standard_Vac",)
+	s("07",700,3,"Standard_Vac",-1)
+	s("07",700,3,"Pulse_Vac",2)
+	s("06",700,3,"Standard_Vac",)
