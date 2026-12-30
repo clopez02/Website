@@ -14,6 +14,10 @@ from .config import REPLAY_DIR
 
 MAX_TRACE_LINES = 4000
 
+#: The recording format every platform helper writes. Version 2 names the
+#: platform in one block, so EVO and Method Manager runs read the same way.
+SCHEMA = "lab-automation/method-run@2"
+
 #: The folder part of any Windows path in the recording (trace lines carry
 #: them) is replaced, so publishing a run does not publish this PC's layout.
 #: Only the folders go: the file name is part of what the run shows.
@@ -27,6 +31,9 @@ def _shorten_paths(text: str) -> str:
 def sanitize(recording: dict) -> dict:
     """Drop this PC's file paths; keep everything the replay screens show."""
     out: dict[str, Any] = json.loads(json.dumps(recording))
+    out["platform"] = platform_of(out)          # version-1 recordings are upgraded here
+    out.pop("venus_version", None)
+    out["schema"] = SCHEMA
     method = out.get("method") or {}
     if "path" in method:
         method["file"] = Path(method.pop("path")).name
@@ -44,14 +51,30 @@ def sanitize(recording: dict) -> dict:
     return out
 
 
+def platform_of(recording: dict) -> dict:
+    """The platform block, filled in from a version-1 recording if need be."""
+    named = recording.get("platform")
+    if isinstance(named, dict):
+        return named
+    spec_platform = (recording.get("spec") or {}).get("platform") or {}
+    return {
+        "id": spec_platform.get("id") or "hamilton-venus6",
+        "name": spec_platform.get("name") or "Hamilton VENUS 6",
+        "software_version": recording.get("venus_version"),
+    }
+
+
 def summary(recording: dict) -> dict:
     run, method, spec = recording.get("run") or {}, recording.get("method") or {}, recording.get("spec") or {}
+    platform = platform_of(recording)
+    prompt = ((spec.get("request") or {}).get("prompt") or "").strip()
     return {
         "id": recording.get("id"),
         "title": spec.get("title") or method.get("name"),
-        "platform": (spec.get("platform") or {}).get("name", "Hamilton VENUS 6"),
+        "prompt": prompt[:220] + ("…" if len(prompt) > 220 else ""),
+        "platform": platform.get("name"),
         "recorded_at": recording.get("recorded_at"),
-        "venus_version": recording.get("venus_version"),
+        "software_version": platform.get("software_version"),
         "simulation": recording.get("simulation", True),
         "state": run.get("state"),
         "ok": run.get("ok"),

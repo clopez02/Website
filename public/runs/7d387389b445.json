@@ -1,9 +1,8 @@
 {
-  "schema": "lab-automation/method-run@1",
+  "schema": "lab-automation/method-run@2",
   "id": "7d387389b445",
   "recorded_at": "2026-12-28T20:01:27+00:00",
   "simulation": true,
-  "venus_version": "6.4.0.1914",
   "layout": "DNA_Formulation_Workcell",
   "method": {
     "method_id": "d292ef0023b2",
@@ -2174,5 +2173,10 @@
       "warnings": ""
     }
   ],
-  "failed_movements": 0
+  "failed_movements": 0,
+  "platform": {
+    "id": "hamilton-venus6",
+    "name": "Hamilton VENUS 6",
+    "software_version": "6.4.0.1914"
+  }
 }

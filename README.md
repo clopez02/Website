@@ -16,9 +16,11 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `src/platforms.ts` | Supported platforms and short notes the model gets for each |
 | `public/` | Static site (HTML, CSS, JS) |
 | `public/runs/` | Recordings of real VENUS simulation runs, for the public replay |
+| `scripts/Start-Site.ps1` | One-command launcher: helper + dev server + browser |
 | `local/` | The local helpers: the only part that touches vendor software ([local/README.md](local/README.md)) |
 | `local/venus_helper/` | Hamilton VENUS 6: writes methods and runs them in VENUS simulation |
 | `local/mm4_helper/` | Dynamic Devices Method Manager 4: writes and checks VVP worklists |
+| `mm4-agent/` | What the MM4 agent knows, as plain text: playbook, practice tasks, command and scripting references, and `tools/met.py` ([mm4-agent/README.md](mm4-agent/README.md)) |
 
 ## Workflow planner
 
@@ -74,9 +76,23 @@ only methods it created itself, and refuses to start a run unless VENUS is in
 simulation. What VENUS 6.4 does and does not allow from outside its GUI is
 written up in [local/README.md](local/README.md).
 
+Quickest way to start both and open the browser:
+
+```powershell
+.\scripts\Start-Site.ps1
+```
+
+It starts the VENUS helper and the dev server (reusing whatever is already up),
+waits for the site, prints whether it came up live or in replay, and opens it.
+`-Stop` shuts both down, `-NoHelper` runs replay only, and `-Shortcut` puts a
+desktop shortcut there so it is one double-click. `scripts\start-site.cmd` is
+the same thing for double-clicking from Explorer.
+
+By hand, in two terminals:
+
 ```powershell
 cd local
-python -m venus_helper.server      # then open http://localhost:8787
+python -m venus_helper.server      # then npm run dev, and open http://localhost:8787
 ```
 
 Hamilton VENUS 6 is wired up first. A second helper, for Dynamic Devices Method

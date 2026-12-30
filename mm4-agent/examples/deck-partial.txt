@@ -1,0 +1,9 @@
+# A deck that exercises the two ways a plate can have nothing to do:
+# plate 2 asks for a protocol the C# does not define, and plate 4 is
+# not listed at all. Both end up empty; only one of them is a mistake,
+# so the script names the missing one in the log.
+#
+# plate  protocol
+1        M1
+2        NOT_A_PROTOCOL
+3        M3

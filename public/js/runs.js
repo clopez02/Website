@@ -129,7 +129,7 @@ const MethodRuns = (() => {
         [
           run.platform,
           run.simulation ? "simulation" : "instrument",
-          run.venus_version && `VENUS ${run.venus_version}`,
+          run.software_version || run.venus_version,
           run.instrument_steps != null && `${run.instrument_steps} instrument steps`,
           run.state,
         ]
@@ -137,6 +137,7 @@ const MethodRuns = (() => {
           .join(" · "),
       ),
     );
+    if (run.prompt) card.append(el("blockquote", "prompt-quote small", run.prompt));
     if (run.recorded_at) card.append(el("p", "muted", `Recorded ${new Date(run.recorded_at).toLocaleString()}`));
     const open = el("button", "button secondary", "Open this run");
     open.type = "button";
@@ -162,12 +163,15 @@ const MethodRuns = (() => {
     const method = run.method || {};
     const outcome = run.run || {};
 
-    $("run-title").textContent = (run.spec && run.spec.title) || method.name || "Method run";
+    const spec = run.spec || {};
+    const platform = platformOf(run);
+
+    $("run-title").textContent = spec.title || method.name || "Method run";
     $("run-facts").replaceChildren(
       ...[
         ["Method", method.name],
         ["Instrument steps", method.instrument_steps],
-        ["VENUS", run.venus_version],
+        ["Platform", [platform.name, platform.software_version].filter(Boolean).join(" ")],
         ["Mode", run.simulation ? "Simulation" : "Instrument"],
         ["Outcome", outcome.state],
         ["Failed movements", run.failed_movements],
@@ -178,6 +182,8 @@ const MethodRuns = (() => {
         .flatMap(([label, value]) => [el("dt", "", label), el("dd", "", String(value))]),
     );
 
+    fillRequest(spec);
+    fillSpec(spec, run.id);
     fillSteps($("run-steps"), method.steps || []);
     fillList($("run-gaps"), method.gaps || [], "Nothing was left out.");
     fillList($("run-notes"), method.notes || [], "No notes.");
@@ -186,6 +192,57 @@ const MethodRuns = (() => {
 
     panel.hidden = false;
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** Version-1 recordings carried a `venus_version` instead of a platform block. */
+  function platformOf(run) {
+    if (run.platform && typeof run.platform === "object") return run.platform;
+    const named = (run.spec && run.spec.platform) || {};
+    return { id: named.id, name: named.name || "Hamilton VENUS 6", software_version: run.venus_version };
+  }
+
+  /** The words the run started from: the typed prompt, then any answered question. */
+  function fillRequest(spec) {
+    const request = spec.request || {};
+    const quote = $("run-prompt");
+    if (quote) {
+      const prompt = (request.prompt || "").trim();
+      quote.textContent = prompt || "This run was not recorded with the prompt it came from.";
+      quote.classList.toggle("muted", !prompt);
+    }
+    const list = $("run-clarifications");
+    if (!list) return;
+    const answered = (request.clarifications || []).filter((c) => c && (c.question || c.answer));
+    list.replaceChildren(
+      ...answered.map((c) => {
+        const item = el("li");
+        item.append(el("span", "clarify-q", c.question || ""));
+        item.append(el("span", "clarify-a", c.answer || "—"));
+        return item;
+      }),
+    );
+    list.hidden = answered.length === 0;
+  }
+
+  /** The spec itself, as handed to the helper. */
+  function fillSpec(spec, runId) {
+    const pre = $("run-spec");
+    if (!pre) return;
+    const text = JSON.stringify(spec, null, 2);
+    pre.textContent = text;
+    const note = $("run-spec-note");
+    if (note) {
+      const steps = (spec.steps || []).length;
+      note.textContent = spec.schema ? `· ${spec.schema}${steps ? `, ${steps} steps` : ""}` : "";
+    }
+    const link = $("run-spec-download");
+    if (link) {
+      if (link.href && link.dataset.blob) URL.revokeObjectURL(link.href);
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      link.href = url;
+      link.dataset.blob = "1";
+      link.download = `spec-${spec.id || runId || "workflow"}.json`;
+    }
   }
 
   function fillSteps(table, steps) {

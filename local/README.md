@@ -70,6 +70,13 @@ Checked on this PC (VENUS 6.4.0.1914), not assumed:
 Requires Python 3.12+ and, for anything beyond `health`, VENUS 6 on the same PC.
 
 ```powershell
+cd C:\dev\Website
+.\scripts\Start-Site.ps1              # helper + site + browser, then -Stop to end it
+```
+
+Or by hand:
+
+```powershell
 cd C:\dev\Website\local
 python -m venus_helper.server          # http://127.0.0.1:8765
 ```
@@ -88,6 +95,22 @@ python run_spec.py examples\spec-mp-to-dp-dilution.json --publish
 which is what the public site replays. Local folder paths are stripped on the way
 out. Only runs that happened are published: there is no way here to write a
 recording of a run that did not take place.
+
+### What a recording holds
+
+`lab-automation/method-run@2`, the shape every platform helper writes:
+
+| Field | What it is |
+| --- | --- |
+| `platform` | `{ id, name, software_version }` — who ran it. Version 1 had a `venus_version` string instead; publishing upgrades it. |
+| `spec` | The whole `lab-automation/workflow-spec@1` document that was handed off, including `request.prompt`, the words the run started from, and any clarifying answers |
+| `method` | Name, instrument-step count, the steps as built, and what was left out |
+| `run` | Run guid, state, start and end |
+| `trace` | The instrument trace, folder paths removed |
+| `movement_checks` | Each step compared with what the run reported |
+
+The replay screens show the prompt and the spec above the steps, so a run can be
+read back to the sentence it came from.
 
 ## Tests
 

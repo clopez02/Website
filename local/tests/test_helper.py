@@ -16,10 +16,10 @@ from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from venus_helper.actions import ACTIONS, ActionError, Helper      # noqa: E402
+from venus_helper.actions import ACTIONS, ActionError, Helper, _platform  # noqa: E402
 from venus_helper.config import Config                              # noqa: E402
 from venus_helper.methodbuild import SpecError, build               # noqa: E402
-from venus_helper.publish import publish, sanitize, summary         # noqa: E402
+from venus_helper.publish import SCHEMA, publish, sanitize, summary  # noqa: E402
 
 
 class FakeStepMethod:
@@ -207,7 +207,9 @@ RECORDING = {
     "venus_version": "6.4.0.1914",
     "method": {"name": "Site_Demo", "path": r"C:\Program Files (x86)\Hamilton\Methods\x\Site_Demo.hsl",
                "instrument_steps": 12},
-    "spec": {"title": "Demo", "platform": {"name": "Hamilton VENUS 6"}},
+    "spec": {"title": "Demo", "platform": {"id": "hamilton-venus6", "name": "Hamilton VENUS 6"},
+             "request": {"prompt": "Dilute the mother plate 20x and transfer it.",
+                         "clarifications": [{"question": "Which tips?", "answer": "50 uL"}]}},
     "run": {"run_guid": "g", "state": "Finished", "ok": True},
     "trace": [
         {"t": None, "source": "USER", "step": "Trace", "status": "complete", "details": "x"},
@@ -241,6 +243,39 @@ class PublishTests(unittest.TestCase):
 
     def test_summary_keeps_the_run_outcome(self):
         self.assertEqual(summary(RECORDING)["instrument_steps"], 12)
+
+    def test_summary_carries_the_prompt_the_run_came_from(self):
+        self.assertEqual(summary(RECORDING)["prompt"],
+                         "Dilute the mother plate 20x and transfer it.")
+
+    def test_summary_names_the_platform_and_its_version(self):
+        entry = summary(RECORDING)
+        self.assertEqual(entry["platform"], "Hamilton VENUS 6")
+        self.assertEqual(entry["software_version"], "6.4.0.1914")
+
+    def test_a_version_one_recording_is_upgraded_to_a_platform_block(self):
+        clean = sanitize(RECORDING)
+        self.assertEqual(clean["schema"], SCHEMA)
+        self.assertNotIn("venus_version", clean)
+        self.assertEqual(clean["platform"],
+                         {"id": "hamilton-venus6", "name": "Hamilton VENUS 6",
+                          "software_version": "6.4.0.1914"})
+
+    def test_the_published_run_keeps_the_prompt_and_the_whole_spec(self):
+        clean = sanitize(RECORDING)
+        self.assertEqual(clean["spec"]["request"]["prompt"],
+                         "Dilute the mother plate 20x and transfer it.")
+        self.assertEqual(clean["spec"]["request"]["clarifications"][0]["answer"], "50 uL")
+
+
+class PlatformBlockTests(unittest.TestCase):
+    def test_the_spec_names_the_platform_and_the_helper_adds_the_version(self):
+        block = _platform({"platform": {"id": "tecan-evo", "name": "Tecan Freedom EVO"}}, "2.8")
+        self.assertEqual(block, {"id": "tecan-evo", "name": "Tecan Freedom EVO",
+                                 "software_version": "2.8"})
+
+    def test_a_spec_with_no_platform_falls_back_to_this_helper(self):
+        self.assertEqual(_platform({}, "6.4.0.1914")["id"], "hamilton-venus6")
 
 
 class ServerTests(unittest.TestCase):
