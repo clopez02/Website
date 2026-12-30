@@ -142,3 +142,48 @@ so the real version is one flag away.
 | 3. Runs to the end in Test mode | Yes -- and that is the problem. It runs clean while doing the wrong thing. |
 | 4. A wrong result must fail | Yes, and it did. The check caught my own run. |
 | 5. Saved in MM4 and run again | Not done. |
+
+## What changed on the instrument, 2026-12-30
+
+Three changes, each on Cyrus's own say-so, each with a backup beside the
+file it changed:
+
+| | |
+| --- | --- |
+| `WorkspaceSettings.config` | `RunConcurrentSubAsSequential` **true → false** |
+| `WorkspaceVariables.config` | deleted `VacStatu3`, his mistype, unreferenced by any method |
+| `Train_Agent_Concurrent_Await.met` | step 51's `Loop Until` counter and bound swapped |
+
+Backups: `*.pre-concurrent-20261229`, `*.pre-typo-20261229`,
+`*.pre-loopfix-20261229`.
+
+The loop fix makes the three loops consistent -- the counter in
+`VariableName`, the bound in `ValueVariable`:
+
+```
+49  Loop Until  p >= Cur_ActiveSlots
+50  Loop Until  c >= Cur_CyclesMax
+51  Loop Until  k >= maxSteps          (was: maxSteps >= k)
+```
+
+**The swap exposes a second thing.** `maxSteps` is never assigned anywhere
+in the method -- the fifteen variables it does assign are listed in the
+file, and that is not one of them. So the outer loop now reads whatever
+the workspace variable happens to hold from a previous run. Before the
+swap this was hidden, because the loop was incrementing `maxSteps` itself.
+
+This is precisely the stale-variable problem Cyrus described wanting an
+init for, in the very first conversation about this architecture. It is
+also what `protocol.longest()` computes: the number of steps in the
+longest protocol in the batch. Not added to his method -- he approved the
+swap, not a new step.
+
+Two things still have to happen in MM4 itself, and neither is something a
+file edit can do:
+
+1. **The workspace must be reloaded** for the settings change to take
+   effect. The running MM4 read that file when it opened the workspace.
+2. **MM4 must not save over these files.** It holds its own copy of an
+   open method and of the workspace state, and writes them on save or on
+   close. The stale-tab incident earlier today was the same mechanism in
+   the other direction.
