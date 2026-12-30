@@ -24,6 +24,10 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
 9. Every method leaves the instrument in an initialized state (Cyrus, for all agents): no
    tips or plate adapters mounted, every device waited for until it is done, and labware back
    on the deck, in storage or in the waste. This includes the ways a script can stop early.
+10. A method counts as verified only after it has run (Cyrus, for all agents), from EVOware's own
+   Start button or through its API, and its log matches the request. Tests, reading back and
+   EVOware's own check are not enough. Run the exact file that is handed over, questions included.
+   After any change to a script, run it again or say that it has not been run.
 
 ## The three outputs
 
@@ -162,6 +166,11 @@ exported reports before relying on it.
 
 ## Simulating
 
+- **Scripts with start-up questions can be run through the API too.** `StartScript` opens the question window, a person or
+  the agent presses OK, and the run goes on. The four dilution scripts handed over ran this way, and all match. *Ran.*
+- **EVOware can hang while loading the next script.** Once, after a long run, it used a full core for 3.5 minutes and
+  answered "Script could not be loaded". The same file loaded at once in a fresh session. So restart EVOware and try once
+  more before blaming the script. The cause is not known. *Ran.*
 - **What the log records.** Each run gets its own `EVO_*.LOG`, with the tip, well,
   labware, grid and site, volume and liquid class of every move. Each move has two
   volumes: the first includes the extra liquid, the second is what the script asked
