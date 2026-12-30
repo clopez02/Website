@@ -137,8 +137,20 @@ here when a task proves it wrong.
   into a middle plate, then the rest of the factor into the read plate. With
   `baseDF` 40, 1 in 200 in 200 uL is 5 + 195 and then 40 + 160. *Ran*, in
   `check_dilution.py`, at factors 10, 100, 200 in 96 wells and 400 in 384.
-- The highest factor a setting allows is `volTotalUV * baseDF / volMin`, which
-  is 4000 at the defaults. Above it the method must refuse, not round. *Read.*
+- Three stages is the ceiling. Every stage but the last is a straight 1 in
+  `baseDF`; the last carries whatever is left, so the stages always multiply
+  back to exactly the factor asked for. *Ran*, task 8, at 10, 100, 101, 200,
+  1000 and 50000.
+- The highest factor the settings allow is `volTotalUV / volMin * baseDF ^
+  (stages - 1)`: 100 in one stage, 4000 in two, 160000 in three. Above it the
+  method refuses with its own message naming the limit, before Initialize, and
+  does not round. *Ran*, task 8, at 200000.
+- **Multiply the factor by 1.0 before any division.** A factor typed as a whole
+  number makes every division an integer division, so 101 / 40 comes out as 2
+  and the method quietly pipettes a 1 in 100. *Ran*, task 8.
+- A volume resolves to 0.1 uL in the trace and in the pump, so a stage factor
+  read back from a volume is only that accurate: a 1 in 101 lands as 1 in
+  101.01. Check the arithmetic to that tolerance and no looser. *Ran*, task 8.
 
 ## Worklists
 

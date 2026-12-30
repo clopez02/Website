@@ -82,7 +82,8 @@ in HSL in the meantime.
 | 5 Whole plate from a count | **passed** at 8, 20 and 96, editor-native too | `examples/05-plate/` |
 | 6 Start-up menus | **passed**, as HSL and editor-native: typing 15 in the dialog pipettes 15.0 uL | `examples/06-menus/` |
 | 7 Volumes from a worklist | **passed**, editor-native: 4 rows in, 3 transfers out, 4 bad files refused before Initialize | `lessons/07-worklists.md`, `worklists/` |
-| 8 onwards | not started | - |
+| 8 Serial dilution from a factor | **passed**, editor-native: 7 factors run, 1 to 3 stages, 200000 refused before Initialize | `lessons/08-dilution.md`, `tools/t08_check.py` |
+| 9 onwards | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
 13 would be built. The answer is the first route: **the agent writes complete native
@@ -119,7 +120,7 @@ so there was nothing to probe it with; it belongs with task 9.
 | 5 | Whole plate from a sample count | passed |
 | 6 | Start-up menus: plates, samples, volumes, mix | passed |
 | 7 | Volumes from a worklist CSV, bad files rejected | passed, editor-native |
-| 8 | Serial dilution from a factor, split to hold the minimum volume | not started |
+| 8 | Serial dilution from a factor, split to hold the minimum volume | passed, editor-native |
 | 9 | 384 head and iSWAP as native steps | not started |
 | 10 | Error handling: missing tips, unreachable plate, operator abort | not started |
 | 11 | Submethods that take parameters | not started |

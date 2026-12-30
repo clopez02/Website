@@ -233,6 +233,16 @@ class NativeMethod:
             self.general.append(hxtext.emit("HxPars", 3, g, pars))
         return g
 
+    def declare(self, name: str) -> None:
+        """Declare a variable without writing a step that sets it.
+
+        A variable the WebAPI sets as an input must not be assigned by the
+        method, or the assignment overwrites what was passed in. The editor
+        shows it in the variable list all the same.
+        """
+        if f"variable {name};" not in self.decls:
+            self.decls.append(f"variable {name};")
+
     def variable(self, name: str, expr: str = "0") -> str:
         """Declare a variable and set it, as the Set Variable step does."""
         if f"variable {name};" not in self.decls:

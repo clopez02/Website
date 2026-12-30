@@ -18,29 +18,59 @@ from __future__ import annotations
 
 TOTAL_UL = {96: 200, 384: 100}      # Cyrus's defaults for plate reading
 BASE_DF, MIN_UL = 40, 2
+MAX_STAGES = 3                      # the most serial dilutions a run may take
 
 
 class DilutionError(ValueError):
     """A setting asks for something these tips cannot do."""
 
 
-def volumes(factor: float, total: float, base: float = BASE_DF, low: float = MIN_UL) -> dict:
-    """The volumes a given factor needs, and how many steps it takes."""
+def stages(factor: float, total: float, base: float = BASE_DF, low: float = MIN_UL,
+           most: int = MAX_STAGES) -> int:
+    """How many serial dilutions this factor needs to keep every sample above `low`."""
+    n = 1
+    while total / (factor / base ** (n - 1)) < low and n < most:
+        n += 1
+    return n
+
+
+def stage_factors(factor: float, n: int, base: float = BASE_DF) -> list[float]:
+    """The factor each stage carries. The last one takes whatever is left, so
+    the stages always multiply back to exactly what was asked for."""
+    return [base] * (n - 1) + [factor / base ** (n - 1)]
+
+
+def limit(total: float, base: float = BASE_DF, low: float = MIN_UL,
+          most: int = MAX_STAGES) -> float:
+    """The highest factor these settings can reach in `most` stages."""
+    return total / low * base ** (most - 1)
+
+
+def volumes(factor: float, total: float, base: float = BASE_DF, low: float = MIN_UL,
+            most: int = MAX_STAGES) -> dict:
+    """The volumes a given factor needs, and how many stages it takes.
+
+    Every stage but the last is a straight 1 in `base`; the last one carries
+    the rest. One stage while the sample is big enough to pipette, otherwise
+    two, otherwise three, and above that the factor is out of range.
+    """
     if not (factor > 1 and total > 0 and base > 1):
         raise DilutionError("The dilution factor and baseDF must be more than 1, and the total more than 0.")
-    steps = 2 if total / factor < low else 1
+    steps = stages(factor, total, base, low, most)
     middle = total / base
-    sample = total / (factor / base) if steps == 2 else total / factor
+    sample = total / (factor / base ** (steps - 1))
     if sample < low:
         raise DilutionError(
             f"A factor of {factor:g} needs {sample:.2f} uL of sample in its last step. The smallest is "
-            f"{low:g} uL, so with baseDF {base:g} the highest factor is {total * base / low:g}.")
+            f"{low:g} uL, so in {most} steps with baseDF {base:g} the highest factor is "
+            f"{limit(total, base, low, most):g}.")
     if total - sample < low:
         raise DilutionError(f"A factor of {factor:g} with baseDF {base:g} leaves no room for buffer.")
-    if steps == 2 and middle < low:
+    if steps > 1 and middle < low:
         raise DilutionError(f"A baseDF of {base:g} needs {middle:.2f} uL of sample in the first step.")
     return {"nSteps": steps, "volSampleInt": middle, "volBufferInt": total - middle,
-            "volSampleR": sample, "volBufferR": total - sample}
+            "volSampleR": sample, "volBufferR": total - sample,
+            "stageFactors": stage_factors(factor, steps, base)}
 
 
 def settings_hsl(wells: int = 96, base: float = BASE_DF, low: float = MIN_UL) -> list[str]:
