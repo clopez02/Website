@@ -179,21 +179,24 @@ wrong way. `commands.loop_until` now refuses a non-positive step at build
 time, and `protocol.priority_range` gives the count-up bound, with the
 priority derived as `maxPrio - counter`.
 
-**PASS, 29 Dec 2026** -- runs `p1a`, `g1b`, `g1c`, all
-`result=Success`. Written up in REVIEW.md.
+**PASS, 29 Dec 2026**, run `m1c`: `result=Success`, 0 errors, and all
+48 transfers in exactly the order `protocol.expected_transfers` gives.
+Written up in REVIEW.md.
 
-The answer: the sweep is **outermost**, enclosing `k`, `c` and `p`.
-Priority reorders each protocol's *own* steps rather than ordering the
-slots against each other -- M4 is written `05, 02, 07@-1, 07@2, 06` and
-runs `07, 05, 02, 06, 07` -- so `k` has to count the steps at the
-current priority, which it cannot do if the priority is chosen inside
-it.
+The answer, after Cyrus corrected the first one: **k is the parent**,
+and the priority loop sits inside it and outside cycles. The slots are
+parallelised by step, so the step loop has to be the thing that keeps
+them in step; the first attempt put the sweep outermost and `k`
+stopped meaning "which step are we on". `Cur_PriorityMask` starts at
+the top and is decremented after the cycles loop, so the sweep
+descends while the loop counter ascends.
 
-Two things the exercise turned up that the brief did not name:
+Three things the exercise turned up that the brief did not name:
 
-- **An empty priority still comes round.** The sweep covers a
-  contiguous range, and an MM4 loop is do-while, so a priority nobody
-  uses runs one phantom pass unless it is branched around. The
-  unguarded control reports `result=Success` while doing it.
-- **`Expression`, not `String Builder`,** for `#PrioMax#-#pr#`. The
-  latter assigns text.
+- **MM4 has no not-equal.** `<>` is accepted, evaluates false on every
+  pass, and the method reports Success having done every slot's work
+  at every priority.
+- **`==` is numeric**, so the `Matches &` test for a slot that has run
+  out of steps has to come before it.
+- **Continue is a Label plus a Go To Label**, placed at the end of the
+  loop body so that the decrement after the loop is still reached.
