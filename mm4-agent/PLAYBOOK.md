@@ -508,6 +508,41 @@ moving one column has 8.
 only what you mean to change. `methodcheck.py` now checks both of the things
 that were actually missing.
 
+### Leave the instrument as you found it
+
+**Cyrus's rule, 2026-12-29, for every agent on every platform:** return the
+instrument to an initialized state. No plate adapters mounted, no tips
+mounted, devices awaited, labware back on the deck, in storage or in waste.
+
+It is not housekeeping. A method that ends mid-state runs clean and reports
+success, and the **next** run is the one that dies -- which is exactly what
+happened here with tips, where the simulated head keeps them between runs
+and the following method fails with *"can not have an existing tip type"*
+while looking like the broken one.
+
+`tools/endstate.py` checks what a method can be checked for on its own:
+
+| | |
+| --- | --- |
+| the gripper still holding a plate (`Get Plate` without `Put Plate`) | problem |
+| a plate put down that was never picked up | problem |
+| a plate added to the worktable at run time and never removed | problem |
+| a concurrent submethod nothing waits for | **note**, not a problem |
+
+**Every method in this workspace passes the first three**, which is the
+evidence that they are the right things to insist on. The fourth is a note
+because **fire-and-forget is a real pattern here** -- `Background Autofill`
+is meant to keep running, and a vacuum charge is started and left to it.
+Eight of the workspace's methods trip it and none of them is broken.
+
+The house way to await a concurrent sub: give the `Run Sub` a
+**`StatusVariable`**, then a later **`Wait For Variable`** matching
+`Finished`.
+
+**Plate adapters are not checked.** No command in this workspace mounts one,
+so there is nothing to go on, and a check invented without evidence would be
+worse than none.
+
 ### Tips: clear, load, pipette, eject
 
 **Cyrus's correction, 2026-12-29, and tasks 1-9 had all of it wrong.**

@@ -157,7 +157,10 @@ def check(method_path: str) -> list[str]:
                 + check_inherited_worktable(method_path))
     try:
         from tipfix import check_tips
-        problems += check_tips(Method.read(method_path))
+        from endstate import check_end_state
+        method = Method.read(method_path)
+        problems += check_tips(method)
+        problems += check_end_state(method)
     except Exception as exc:         # a broken tip check must not hide the rest
         problems.append(f"could not check tips: {exc}")
     return problems
