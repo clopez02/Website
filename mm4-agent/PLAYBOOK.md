@@ -1026,3 +1026,18 @@ gives a method that loads and runs as something else. They were copied
 from `Submethods\Initial Reagent Fill.met`, the only method in the
 workspace that uses them; the ids are not text anywhere in MM4's own
 files, so there is nothing else to copy them from.
+
+## A loop over slots counts POSITIONS, not occupants
+
+The emitted lists hold one field per plate position, with `&` where a
+plate is empty -- `01+&+01+&` is plates 1 and 3. So a `p` loop bounded
+by the number of live plates stops short the moment the deck has a
+hole in it, and the plates past the hole do nothing at all. The method
+reports Success; the structural checks pass; the only sign is that a
+plate came out untouched.
+
+Bound the loop by the slot count. The `&` guard inside already skips
+the empty positions, which is the whole reason the marker is there.
+
+A full deck hides this completely, so a deck with a gap belongs in the
+test runs, not only a full one.

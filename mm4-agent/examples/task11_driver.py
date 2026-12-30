@@ -46,7 +46,7 @@ WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
 #: Cyrus's name for it, 2026-12-30.
 CONTINUE = "Continue"
 SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
-PROTOCOL_FILE = SCRIPTS_DIR + r"\AGENT_Protocols.txt"
+PROTOCOL_FILE = SCRIPTS_DIR + r"\deck.txt"
 
 
 def status_variable(slot: int) -> str:
@@ -109,11 +109,6 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps = [
         C.comment("AGENT Task11 driver. Slots run their own protocols; "
                   "one slot's vacuum must not hold up another."),
-        # Recovery, not tip handling: a previous run that failed with
-        # tips on leaves the simulated head holding them, and the next
-        # Load Tips fails for a reason that has nothing to do with this
-        # method. Costs nothing on the instrument.
-        C.clear_tip_type(),
         # What the script needs to find its input. These three are the
         # only values baked into the method; everything else it derives,
         # so changing the batch does not mean regenerating the driver.
@@ -180,6 +175,12 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         C.list_parser("LocsRPC", "p", "Cur_LocDest"),
         C.list_parser("DestPlates", "p", "Cur_DestPlate"),
         C.list_parser("Cur_Volumes", "p", "Cur_Volume"),
+        # The VIs come down as lists and are parsed per slot like
+        # everything else. Cyrus: "just to keep execution strategy
+        # similar (and if plates have different wells on/off), also
+        # easier for operators to recover if all structured the same".
+        C.list_parser("Cur_AspVIs", "p", "Cur_AspVI"),
+        C.list_parser("Cur_DispVIs", "p", "Cur_DispVI"),
         C.assign(f"{SUBMETHODS}\\AGENT #Cur_VacProf##p#{tag}.met",
                  "Cur_VacProfPath"),
         C.list_parser("Cur_Priorities", "p", "Cur_Priority"),
@@ -215,11 +216,6 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.go_to_label(CONTINUE))
     steps.append(C.end_if())
 
-    # The real transfer. The script builds AspVI and DispVI now that the
-    # slot's own volume has been parsed out of Cur_Volumes.
-    steps.append(C.assign("vi", "Cur_ProtocolMode"))
-    steps.append(C.run_script(SCRIPT))
-
     # Tips, following Cyrus's template. Same reagent as last time means
     # the same tips, so they are reused rather than thrown away: these
     # are buffer tips and the buffer has not changed. A different reagent
@@ -237,8 +233,8 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.assign("True", "bool_TipsStart"))
     steps.append(C.end_if())
 
-    steps.append(C.aspirate("BufferSource", vi_variable="AspVI"))
-    steps.append(C.dispense("Cur_DestPlate", vi_variable="DispVI"))
+    steps.append(C.aspirate("BufferSource", vi_variable="Cur_AspVI"))
+    steps.append(C.dispense("Cur_DestPlate", vi_variable="Cur_DispVI"))
     steps.append(C.assign("#TipSource#", "temp_TipSource"))
 
     # The variable's NAME cannot be interpolated, so one branch per slot.
@@ -257,7 +253,8 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     # decrement -- is still reached, because the jump lands inside the
     # loop rather than past it.
     steps.append(C.label(CONTINUE))
-    steps.append(C.loop_until("p", "Cur_ActiveSlots"))
+    # Positions, not live plates: see Cur_SlotCount in the script.
+    steps.append(C.loop_until("p", "Cur_SlotCount"))
     steps.append(C.loop_until("c", "Cur_CyclesMax"))
     # Down one priority, now that every cycle at this one is done.
     steps.append(C.expression("#Cur_PriorityMask#-1", "Cur_PriorityMask"))
@@ -291,35 +288,57 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     return m
 
 
-def generate(names: list[str], tag: str = "", concurrent: bool = True,
-             source: str = "protocols.txt"):
-    """``source`` is a file beside this script; the method is told the
-    copy of it that lives in the workspace, because the script reads it
-    from there rather than from the repository."""
-    here = Path(__file__).with_name(source)
-    protocols = P.read(str(here))
-    batch = [protocols[n] for n in names]
-    # The script reads the protocols at run time, so the file has to be
-    # where the workspace can see it, not only in the repository.
-    deployed = Path(SCRIPTS_DIR) / here.name
-    deployed.write_bytes(here.read_bytes())
+def generate(deck_file: str = "deck.txt", tag: str = "",
+             concurrent: bool = True):
+    """Build the driver and its vacuum submethods for one deck.
+
+    The protocols live in the C# script, as Cyrus asked; the deck file
+    says only which protocol is on which plate. Python reads both from
+    the same places the script does, so there is no second copy of the
+    protocols to drift.
+    """
+    here = Path(__file__).parent
+    script = Path(SCRIPTS_DIR) / SCRIPT
+    library = P.read_csharp(str(script))
+    deck_here = here / deck_file
+    batch = P.read_deck(str(deck_here), library)
+
+    asked = P.deck_names(str(deck_here))
+    unknown = [f"plate {i + 1} asks for {n!r}" for i, n in enumerate(asked)
+               if n and n not in library]
+    if unknown:
+        # The script leaves the plate empty and logs it. Saying it here
+        # too means a typo is caught before a run rather than during it.
+        print("  no such protocol:", "; ".join(unknown))
+        print("  defined in", script.name + ":", ", ".join(sorted(library)))
+    if not any(batch):
+        raise SystemExit(f"{deck_file} puts no known protocol on any plate")
+
+    # The script reads the deck at run time, so it has to be where the
+    # workspace can see it, not only in the repository.
+    deployed = Path(SCRIPTS_DIR) / deck_here.name
+    deployed.write_bytes(deck_here.read_bytes())
+
     # The worktable has to be the real one: Buffer_01..12, RPC_01..04,
     # TipsBuff_01..12. Nothing else on this deck has the plates a
-    # protocol names, and an Aspirate against a plate that is not on the
-    # worktable fails with "can not locate a top-most plate".
+    # protocol names, and an Aspirate against a plate that is not on
+    # the worktable fails with "can not locate a top-most plate".
     template = Method.read(str(METHODS / WORKTABLE_FROM))
 
-    wanted = {(s.vacuum, i) for i, b in enumerate(batch) for s in b.steps}
+    wanted = {(s.vacuum, i) for i, b in enumerate(batch) if b
+              for s in b.steps}
     for vacuum, slot in sorted(wanted):
         filename, sub = build_submethod(vacuum, slot, template, tag)
         sub.write(str(METHODS / "Submethods" / filename))
         print("sub   ", filename)
 
     driver = build_driver(batch, template, tag, concurrent,
-                          names=tuple(names), protocol_file=str(deployed))
+                          protocol_file=str(deployed))
     name = f"AGENT Task11 Driver{tag}.met"
     driver.write(str(METHODS / name))
     print("driver", name, f"({len(driver.steps)} steps)")
+    print("       plates:", ", ".join(
+        f"{i + 1}={b.name if b else '-'}" for i, b in enumerate(batch)))
     print("       maxSteps =", P.longest(batch),
           "| active slots =", sum(1 for b in batch if b),
           "| concurrent =", concurrent)
@@ -328,8 +347,7 @@ def generate(names: list[str], tag: str = "", concurrent: bool = True,
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    flags = [a for a in sys.argv[1:] if a.startswith("--file=")]
-    generate(args[1:] or ["M1", "M2", "M3", "M4"],
+    flags = [a for a in sys.argv[1:] if a.startswith("--deck=")]
+    generate(deck_file=flags[0].split("=", 1)[1] if flags else "deck.txt",
              tag=f" {args[0]}" if args else "",
-             concurrent="--serial" not in sys.argv,
-             source=flags[0].split("=", 1)[1] if flags else "protocols.txt")
+             concurrent="--serial" not in sys.argv)

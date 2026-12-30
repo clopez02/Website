@@ -455,3 +455,102 @@ def _step_at(item: "Protocol | None", k: int) -> "Step | None":
     if item is None or len(item.steps) < k:
         return None
     return item.steps[k - 1]
+
+
+#: The script is the source of truth for the protocols now, because
+#: Cyrus asked for them to live there. Python reads them out of it
+#: rather than keeping a second copy: a mirror that can drift is worse
+#: than no mirror, and the drift would show up as a method that runs
+#: perfectly against the wrong protocol.
+_CSHARP_PROTOCOL = re.compile(r'new\s+Protocol\s*\(\s*"([^"]+)"\s*,(.*?)\)\s*,?\s*(?=new\s+Protocol|\}\s*;)',
+                              re.S)
+_CSHARP_STEP = re.compile(r'\bS\s*\(([^()]*)\)')
+
+
+def read_csharp(path: str) -> dict[str, "Protocol"]:
+    """The protocol library as the C# script defines it.
+
+    Only the ``Library()`` block is read, so the ``S(...)`` helpers'
+    own overloads further down the file are not mistaken for protocol
+    steps.
+    """
+    text = _read_text(path)
+    try:
+        body = text[text.index("List<Protocol> Library()"):]
+        body = body[:body.index("public void Execute")]
+    except ValueError as exc:
+        raise ValueError(
+            f"{path} has no Library() block before Execute(); the "
+            f"protocols are supposed to live there."
+        ) from exc
+
+    out: dict[str, Protocol] = {}
+    for name, block in _CSHARP_PROTOCOL.findall(body + "};"):
+        steps = [_csharp_step(call) for call in _CSHARP_STEP.findall(block)]
+        if not steps:
+            raise ValueError(f"protocol {name} in {path} has no steps")
+        if name in out:
+            raise ValueError(f"{path} defines {name} twice")
+        out[name] = Protocol(name, steps)
+    if not out:
+        raise ValueError(f"{path} defines no protocols")
+    return out
+
+
+def _csharp_step(call: str) -> "Step":
+    parts = [p.strip() for p in call.split(",")]
+    if len(parts) < 4:
+        raise ValueError(f"S({call}) needs at least reagent, volume, "
+                         f"cycles and a vacuum profile")
+    reagent = parts[0].strip('"')
+    vacuum = parts[3].strip('"')
+    priority = int(parts[4]) if len(parts) > 4 and parts[4] != "null" else 0
+    return Step(reagent=reagent, volume=int(parts[1]),
+                cycles=int(parts[2]), vacuum=vacuum, priority=priority)
+
+
+def read_deck(path: str, library: dict[str, "Protocol"],
+              slots: int = SLOTS) -> list["Protocol | None"]:
+    """The deck file: one line per plate, ``<plate> <protocol>``.
+
+    A plate asking for a protocol the library does not define is an
+    empty slot, which is what the script does too -- "if it exists in
+    C#, run it with this driver".
+    """
+    deck: list[Protocol | None] = [None] * slots
+    for line in _read_text(path).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.replace(",", " ").replace("\t", " ").split()
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        plate = int(fields[0])
+        if not 1 <= plate <= slots:
+            continue
+        name = fields[1].strip('"')
+        if name and name != SKIP:
+            deck[plate - 1] = library.get(name)
+    return deck
+
+
+def deck_names(path: str, slots: int = SLOTS) -> list[str | None]:
+    """What each plate asks for, whether or not the library has it."""
+    out: list[str | None] = [None] * slots
+    for line in _read_text(path).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.replace(",", " ").replace("\t", " ").split()
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        plate = int(fields[0])
+        if 1 <= plate <= slots:
+            name = fields[1].strip('"')
+            out[plate - 1] = None if name in ("", SKIP) else name
+    return out
+
+
+def _read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()

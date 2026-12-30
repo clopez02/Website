@@ -439,3 +439,91 @@ class TheExpectedTransferSequence(unittest.TestCase):
         from_m1 = [t for t in self.seq if t[1] == "RPC_01"]
         self.assertEqual(len(from_m1), sum(s.cycles
                                            for s in self.batch[0].steps))
+
+
+CSHARP = os.path.join(os.path.dirname(__file__), "..", "..", "mm4-agent",
+                      "scripts", "AGENT_Protocol.cs")
+DECK = os.path.join(os.path.dirname(__file__), "..", "..", "mm4-agent",
+                    "examples", "deck.txt")
+
+
+class TheProtocolsLiveInCSharp(unittest.TestCase):
+    """Cyrus asked for the protocols to be written in C#. Python reads
+    them from there rather than keeping a copy, so the two cannot
+    drift: a drifted copy is a method that runs perfectly against the
+    wrong protocol."""
+
+    def setUp(self):
+        self.lib = P.read_csharp(CSHARP)
+
+    def test_it_reads_all_four(self):
+        self.assertEqual(sorted(self.lib), ["M1", "M2", "M3", "M4"])
+
+    def test_it_matches_the_protocols_cyrus_wrote_out(self):
+        # protocols.txt is his M1-M4 verbatim. If the C# ever stops
+        # agreeing with it, one of the two was edited by hand.
+        def shape(item):
+            return [(s.reagent, s.volume, s.cycles, s.vacuum, s.priority)
+                    for s in item.steps]
+        original = P.read(FIXTURE)
+        for name, item in original.items():
+            self.assertEqual(shape(self.lib[name]), shape(item), name)
+
+    def test_the_reagent_stays_a_string(self):
+        # "01" as a number is Buffer_1, a different plate, not an error.
+        self.assertEqual(self.lib["M1"].steps[0].reagent, "01")
+
+    def test_a_priority_that_is_left_out_is_zero(self):
+        self.assertEqual(self.lib["M1"].steps[0].priority, 0)
+        self.assertEqual(self.lib["M4"].steps[2].priority, -1)
+
+    def test_the_helper_overloads_are_not_read_as_steps(self):
+        # S(...) is defined three times further down the file; only the
+        # Library() block counts.
+        self.assertEqual(sum(len(p.steps) for p in self.lib.values()), 16)
+
+    def test_a_file_with_no_library_is_refused(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".cs", delete=False,
+                                         encoding="utf-8") as handle:
+            handle.write("public void Execute(IMMApp app) { }")
+            path = handle.name
+        with self.assertRaises(ValueError):
+            P.read_csharp(path)
+        os.unlink(path)
+
+
+class TheDeckSaysWhichPlateRunsWhat(unittest.TestCase):
+
+    def setUp(self):
+        self.lib = P.read_csharp(CSHARP)
+
+    def test_the_shipped_deck(self):
+        deck = P.read_deck(DECK, self.lib)
+        self.assertEqual([p.name if p else None for p in deck],
+                         ["M1", "M2", "M3", "M4"])
+
+    def test_a_protocol_the_library_lacks_leaves_the_plate_empty(self):
+        # "if it exists in C#, run it with this driver" -- so one that
+        # does not is an empty plate, which is what the script does too.
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
+                                         encoding="utf-8") as handle:
+            handle.write("# plate protocol\n1 M1\n2 NOPE\n3 M3\n")
+            path = handle.name
+        deck = P.read_deck(path, self.lib)
+        self.assertEqual([p.name if p else None for p in deck],
+                         ["M1", None, "M3", None])
+        self.assertEqual(P.deck_names(path), ["M1", "NOPE", "M3", None])
+        os.unlink(path)
+
+    def test_the_header_row_is_not_a_plate(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
+                                         encoding="utf-8") as handle:
+            handle.write("plate protocol\n1 M1\n")
+            path = handle.name
+        self.assertEqual([p.name if p else None
+                          for p in P.read_deck(path, self.lib)],
+                         ["M1", None, None, None])
+        os.unlink(path)

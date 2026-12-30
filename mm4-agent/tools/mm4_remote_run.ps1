@@ -55,6 +55,8 @@ $logDir = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "x" 
 $logDir = "C:\MethodManager4\Workspaces\LO5042\Output"
 $logFile = Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $logLengthBefore = if ($logFile) { $logFile.Length } else { 0 }
+$logNameBefore = if ($logFile) { $logFile.FullName } else { "" }
+$startedAt = Get-Date
 
 foreach ($pair in $SetVariable) {
   $i = $pair.IndexOf("=")
@@ -115,14 +117,23 @@ $want = [IO.Path]::GetFileNameWithoutExtension($Method)
 # after a block looks like success. Require a MethodStarted line written
 # after we called StartMethod.
 $started = $false
-$logFile = Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($logFile) {
-  $fs = [IO.File]::Open($logFile.FullName, "Open", "Read", "ReadWrite")
-  $null = $fs.Seek($logLengthBefore, "Begin")
-  $new = (New-Object IO.StreamReader($fs)).ReadToEnd()
+# MM4 rolls the log over mid-run. When it does, the newest file is not
+# the one the offset was taken against, so seeking to that offset reads
+# the wrong place -- and a long run that worked perfectly is reported as
+# NOTHING RAN. Read every log touched since the run began, each from the
+# right starting point.
+$new = ""
+foreach ($f in Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime) {
+  if ($f.FullName -eq $logNameBefore) { $from = $logLengthBefore }
+  elseif ($f.LastWriteTime -ge $startedAt) { $from = 0 }   # rolled over
+  else { continue }
+  if ($f.Length -le $from) { continue }
+  $fs = [IO.File]::Open($f.FullName, "Open", "Read", "ReadWrite")
+  $null = $fs.Seek($from, "Begin")
+  $new += (New-Object IO.StreamReader($fs)).ReadToEnd()
   $fs.Close()
-  if ($new -match [Regex]::Escape("$want") -and $new -match "MethodStarted") { $started = $true }
 }
+if ($new -match [Regex]::Escape("$want") -and $new -match "MethodStarted") { $started = $true }
 if (-not $started) {
   ""
   "NOTHING RAN. The workspace log gained no MethodStarted line for '$want'."

@@ -1,17 +1,27 @@
-// Emits the per-step lists for the task 11 driver.
+// The protocol library, and the per-step lists the task 11 driver runs on.
 //
-// Cyrus, 2026-12-30: "we can parse lists in MM4, but emit the list from
-// C# - makes troubleshooting a bit easier". MM4 parses with ListParser;
-// this builds. The gain is that one script logs what it emitted and why,
-// where thirty String Builder steps behind an If chain log nothing and
-// have to be read in the editor one at a time.
+// Cyrus, 2026-12-30: "Write out your protocols in C# following some sort
+// of class structure I gave you initially for this task. In your input
+// file, have plates (1-4) with a column for protocol and if it exists in
+// C#, run it with this driver."
 //
-// Reads the protocol file and the current k, and sets:
-//     Cur_Reagents  Cur_VacProfs  Cur_Cycles  Cur_CyclesMax
-// Call once per pass of loop k, before the c and p loops.
+// So the protocols live HERE, as C# objects built with S(...) in his
+// schema, and the input file is only the deck: which protocol is on
+// which plate. A plate naming a protocol this file does not define is
+// an empty slot, reported by name so the operator can see which one was
+// not found rather than wondering why a plate sat out.
 //
-// Mode "init" instead sets maxSteps, Cur_ActiveSlots and VacStatus0..3,
-// so nothing is read stale from a previous run.
+// Earlier he also said: "we can parse lists in MM4, but emit the list
+// from C# - makes troubleshooting a bit easier". One script that logs
+// what it emitted beats thirty String Builder steps behind an If chain
+// that log nothing.
+//
+// Modes, set in Cur_ProtocolMode:
+//   init  maxSteps, Cur_ActiveSlots, VacStatus0..3, PrioMax, PrioRange
+//   step  the per-slot lists for the current k, including the VIs
+//
+// Nothing is read from a previous run: init writes every variable the
+// driver goes on to read.
 
 using System;
 using System.Collections.Generic;
@@ -25,54 +35,84 @@ public class MMScriptExecutor : IMMScriptExecutor
     const string SKIP = "&";
     const int SLOTS = 4;
 
+    // ---------------------------------------------------------------
+    // The protocol library. Cyrus's schema:
+    //     s(<reagent>, <volume>, <cycles>, <sub vacuum profile>, <priority>)
+    // Priority is optional and defaults to 0. Wells is an addition, not
+    // part of his schema: a 96-character mask, '1' for a well that gets
+    // the volume and '0' for one that does not, so two plates can run
+    // the same protocol with different wells on. Left out, every well
+    // is on.
+    // ---------------------------------------------------------------
+    List<Protocol> Library()
+    {
+        return new List<Protocol>
+        {
+            new Protocol("M1",
+                S("01", 700, 3, "Standard_Vac"),
+                S("02", 700, 3, "Standard_Vac"),
+                S("02", 700, 3, "Standard_Vac")),
+
+            new Protocol("M2",
+                S("01", 700, 3, "Standard_Vac"),
+                S("03", 700, 3, "Standard_Vac"),
+                S("02", 700, 3, "Pulse_Vac"),
+                S("04", 700, 3, "Standard_Vac")),
+
+            new Protocol("M3",
+                S("01", 700, 3, "Pulse_Vac"),
+                S("02", 700, 3, "Standard_Vac"),
+                S("08", 700, 3, "Standard_Vac", 2),
+                S("02", 700, 3, "Standard_Vac", 1)),
+
+            new Protocol("M4",
+                S("05", 700, 3, "Pulse_Vac"),
+                S("02", 700, 3, "Standard_Vac"),
+                S("07", 700, 3, "Standard_Vac", -1),
+                S("07", 700, 3, "Pulse_Vac", 2),
+                S("06", 700, 3, "Standard_Vac")),
+        };
+    }
+
     public void Execute(IMMApp app)
     {
-        string path = Get(app, "Cur_ProtocolFile");
         string mode = Get(app, "Cur_ProtocolMode");
-        var batch = ReadBatch(path, Get(app, "Cur_ProtocolNames"));
+        var batch = ReadDeck(app, Get(app, "Cur_ProtocolFile"));
 
         if (mode == "init")
         {
-            int longest = batch.Max(p => p == null ? 0 : p.Count);
+            int longest = batch.Max(p => p == null ? 0 : p.Steps.Count);
             Set(app, "maxSteps", longest.ToString());
             Set(app, "Cur_ActiveSlots", batch.Count(p => p != null).ToString());
+            // The p loop counts PLATE POSITIONS, not live plates. The
+            // lists are indexed by position -- "01+&+01+&" puts plate 3
+            // at index 2 -- so bounding the loop by the number of live
+            // plates stops short and silently drops the last ones. With
+            // a full deck the two numbers are equal, which is why it
+            // took a deck with a hole in it to show: plate 3 ran not one
+            // transfer and the method reported Success.
+            Set(app, "Cur_SlotCount", SLOTS.ToString());
             for (int s = 0; s < SLOTS; s++) Set(app, "VacStatus" + s, "Idle");
 
-            // The priority sweep runs from the highest priority down to
-            // the lowest. MM4 cannot count down -- it accepts a step of
-            // -1 and does not honour it -- so the method counts a
-            // counter up across the range and works the priority out by
-            // subtraction. Both ends come from here.
+            // The sweep runs from the highest priority down to the
+            // lowest, but MM4 accepts a StepSize of -1 and does not
+            // honour it, so the method counts a counter up across the
+            // range and derives the priority by subtraction.
             var prios = batch.Where(p => p != null)
-                             .SelectMany(p => p).Select(s => s.Priority)
+                             .SelectMany(p => p.Steps).Select(s => s.Priority)
                              .ToList();
             int top = prios.Count == 0 ? 0 : prios.Max();
             int bottom = prios.Count == 0 ? 0 : prios.Min();
             Set(app, "PrioMax", top.ToString());
             Set(app, "PrioRange", (top - bottom + 1).ToString());
-            app.OutputMsg("AGENT_Protocol init: maxSteps=" + longest
-            + " activeSlots=" + batch.Count(p => p != null)
-            + " prioMax=" + top + " prioRange=" + (top - bottom + 1), false);
-            return;
-        }
 
-
-        if (mode == "vi")
-        {
-            // Called inside the p loop, once Cur_Volume is parsed out.
-            // A skipped slot has no volume and no VI; the driver has
-            // already branched away by then, so this is belt and braces.
-            string vol = Get(app, "Cur_Volume");
-            if (vol == SKIP || vol.Length == 0)
-            {
-                app.OutputMsg("AGENT_Protocol vi: slot skipped", false);
-                return;
-            }
-            double v = double.Parse(vol);
-            Set(app, "AspVI", Vi("VI", v));
-            Set(app, "DispVI", Vi("VI", v));
-            app.OutputMsg("AGENT_Protocol vi: " + v + " uL to all 96 wells, "
-                + Get(app, "AspVI").Length + " chars", false);
+            app.OutputMsg("AGENT_Protocol init: "
+                + string.Join(", ", batch.Select((p, i) =>
+                    "plate " + (i + 1) + "=" + (p == null ? "(none)" : p.Name))
+                    .ToArray())
+                + " | maxSteps=" + longest
+                + " activeSlots=" + batch.Count(p => p != null)
+                + " prioMax=" + top + " prioRange=" + (top - bottom + 1), false);
             return;
         }
 
@@ -83,20 +123,28 @@ public class MMScriptExecutor : IMMScriptExecutor
         Set(app, "Cur_VacProfs", Field(batch, k, s => s.Vacuum));
         Set(app, "Cur_Cycles", Field(batch, k, s => s.Cycles.ToString()));
         Set(app, "Cur_Priorities", Field(batch, k, s => s.Priority.ToString()));
+        Set(app, "Cur_Volumes", Field(batch, k, s => s.Volume.ToString()));
 
-        // The most cycles any slot wants at this step. Slots with no step
-        // k are left out rather than counted as zero: an absent slot is
-        // not a slot that wants no cycles, and counting it would drag the
-        // maximum down and cut the loop short for everyone else.
+        // The VIs, one per slot, emitted and parsed like every other
+        // list. Cyrus: "I would emit Cur_AspVIs and parse for Cur_AspVI
+        // (same for dispense) just to keep execution strategy similar
+        // (and if plates have different wells on/off), also easier for
+        // operators to recover if all structured the same".
+        //
+        // Building them here rather than in a second script call inside
+        // the p loop also takes one call per slot per cycle out of the
+        // run, and it is what lets a slot carry its own well mask.
+        Set(app, "Cur_AspVIs", Field(batch, k, s => Vi("VI", s)));
+        Set(app, "Cur_DispVIs", Field(batch, k, s => Vi("VI", s)));
+
+        // The most cycles any slot wants at this step. Slots with no
+        // step k are left out rather than counted as zero: an absent
+        // slot is not a slot that wants no cycles, and counting it
+        // would drag the maximum down and cut the loop short for
+        // everyone else.
         var present = Steps(batch, k).Where(s => s != null).ToList();
         int maxCycles = present.Count == 0 ? 0 : present.Max(s => s.Cycles);
         Set(app, "Cur_CyclesMax", maxCycles.ToString());
-
-        // The VI strings for this step. One per slot would need one
-        // variable per slot; instead the driver asks for the slot it is
-        // on, so the script emits the list and the method parses it the
-        // same way it parses everything else.
-        Set(app, "Cur_Volumes", Field(batch, k, s => s.Volume.ToString()));
 
         app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
@@ -104,18 +152,61 @@ public class MMScriptExecutor : IMMScriptExecutor
             + " cycles=" + Get(app, "Cur_Cycles")
             + " priorities=" + Get(app, "Cur_Priorities")
             + " maxCycles=" + maxCycles
-            + " volumes=" + Get(app, "Cur_Volumes"), false);
+            + " volumes=" + Get(app, "Cur_Volumes")
+            + " wellsOn=" + Field(batch, k, s => s.WellsOn().ToString()), false);
     }
 
+    // ---------------------------------------------------------------
+    // The deck file: one line per plate, "<plate> <protocol>".
+    // ---------------------------------------------------------------
+    List<Protocol> ReadDeck(IMMApp app, string path)
+    {
+        var library = Library().ToDictionary(p => p.Name, p => p);
+        var deck = new Protocol[SLOTS];
+        var missing = new List<string>();
+
+        foreach (var raw in File.ReadAllLines(path))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("#")) continue;
+            var f = line.Split(new[] { ' ', '\t', ',' },
+                               StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length < 2) continue;
+
+            int plate;
+            if (!int.TryParse(f[0], out plate)) continue;      // a header row
+            if (plate < 1 || plate > SLOTS) continue;
+
+            var name = f[1].Trim('"');
+            if (name == SKIP || name.Length == 0) continue;
+            if (library.ContainsKey(name)) deck[plate - 1] = library[name];
+            // "if it exists in C#, run it": a name the library does not
+            // have leaves the plate empty. Named in the log, because a
+            // typo and a deliberately empty plate look identical on the
+            // deck and only one of them is a mistake.
+            else missing.Add("plate " + plate + " asks for '" + name + "'");
+        }
+
+        if (missing.Count > 0)
+            app.OutputMsg("AGENT_Protocol: no such protocol -- "
+                + string.Join("; ", missing.ToArray())
+                + ". Defined: " + string.Join(", ",
+                    library.Keys.ToArray()), false);
+
+        return deck.ToList();
+    }
+
+    // ---------------------------------------------------------------
     // VI;<columns>;<rows>,<vol>;<airgap>;<trailing>,... one group per
     // well, in landscape order. Every well is named: a VI has no way to
     // leave one out, so a well that should not be pipetted gets 0.
-    string Vi(string code, double volume)
+    // ---------------------------------------------------------------
+    string Vi(string code, Step s)
     {
         var parts = new List<string>();
         parts.Add(code + ";12;8");
         for (int i = 0; i < 96; i++)
-            parts.Add(Num(volume) + ";0;0");
+            parts.Add(Num(s.On(i) ? s.Volume : 0) + ";0;0");
         return string.Join(",", parts);
     }
 
@@ -128,76 +219,64 @@ public class MMScriptExecutor : IMMScriptExecutor
             System.Globalization.CultureInfo.InvariantCulture);
     }
 
-
-    class Step
+    Step S(string reagent, int volume, int cycles, string vacuum)
     {
-        public string Reagent, Vacuum;
-        public int Cycles, Volume, Priority;
+        return S(reagent, volume, cycles, vacuum, 0, null);
     }
 
-    // One slot's protocol, or null for a slot with no plate.
-    List<List<Step>> ReadBatch(string path, string names)
+    Step S(string reagent, int volume, int cycles, string vacuum, int priority)
     {
-        var byName = new Dictionary<string, List<Step>>();
-        string current = null;
-        foreach (var raw in File.ReadAllLines(path))
-        {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("#")) continue;
-            if (line.StartsWith("\"") && !line.Contains("s("))
-            {
-                current = line.Trim('"');
-                byName[current] = new List<Step>();
-            }
-            else if (current != null)
-            {
-                foreach (var call in Calls(line))
-                    byName[current].Add(Parse(call));
-            }
-        }
-
-        var batch = new List<List<Step>>();
-        foreach (var name in names.Split(new[] { SEP }, StringSplitOptions.None))
-            batch.Add(name == SKIP || !byName.ContainsKey(name)
-                      ? null : byName[name]);
-        return batch;
+        return S(reagent, volume, cycles, vacuum, priority, null);
     }
 
-    IEnumerable<string> Calls(string line)
+    Step S(string reagent, int volume, int cycles, string vacuum,
+           int priority, string wells)
     {
-        int i = 0;
-        while ((i = line.IndexOf("s(", i)) >= 0)
-        {
-            int close = line.IndexOf(')', i);
-            if (close < 0) yield break;
-            yield return line.Substring(i + 2, close - i - 2);
-            i = close + 1;
-        }
-    }
-
-    Step Parse(string body)
-    {
-        var f = body.Split(',').Select(x => x.Trim().Trim('"')).ToArray();
+        // Reagent stays a STRING. "01" as a number becomes Buffer_1,
+        // which is a different plate and not an error.
         return new Step
         {
-            // Reagent stays a STRING. "01" as a number becomes
-            // Reagent_1, which is a different plate and not an error.
-            Reagent = f[0],
-            Volume = int.Parse(f[1]),
-            Cycles = int.Parse(f[2]),
-            Vacuum = f[3],
-            Priority = f.Length > 4 && f[4].Length > 0 ? int.Parse(f[4]) : 0,
+            Reagent = reagent, Volume = volume, Cycles = cycles,
+            Vacuum = vacuum, Priority = priority, Wells = wells,
         };
     }
 
-
-    List<Step> Steps(List<List<Step>> batch, int k)
+    class Step
     {
-        return batch.Select(p => p != null && p.Count >= k ? p[k - 1] : null)
-                    .ToList();
+        public string Reagent, Vacuum, Wells;
+        public int Cycles, Volume, Priority;
+
+        public bool On(int well)
+        {
+            return Wells == null || well >= Wells.Length || Wells[well] == '1';
+        }
+
+        public int WellsOn()
+        {
+            int n = 0;
+            for (int i = 0; i < 96; i++) if (On(i)) n++;
+            return n;
+        }
     }
 
-    string Field(List<List<Step>> batch, int k, Func<Step, string> pick)
+    class Protocol
+    {
+        public string Name;
+        public List<Step> Steps;
+        public Protocol(string name, params Step[] steps)
+        {
+            Name = name;
+            Steps = steps.ToList();
+        }
+    }
+
+    List<Step> Steps(List<Protocol> batch, int k)
+    {
+        return batch.Select(p => p != null && p.Steps.Count >= k
+                                 ? p.Steps[k - 1] : null).ToList();
+    }
+
+    string Field(List<Protocol> batch, int k, Func<Step, string> pick)
     {
         // SKIP holds the position of a slot that is empty or finished.
         // Dropping it instead would renumber every slot after it.

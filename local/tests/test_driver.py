@@ -22,6 +22,11 @@ def _template() -> Method:
     return m
 
 
+CSHARP_FOR_DRIVER = os.path.join(
+    os.path.dirname(__file__), "..", "..", "mm4-agent", "scripts",
+    "AGENT_Protocol.cs")
+
+
 def _driver(names=("M1", "M2", "M3", "M4"), concurrent=True) -> Method:
     protocols = P.read(FIXTURE)
     batch = [protocols[n] for n in names]
@@ -84,7 +89,7 @@ class TheDriverIsWellFormed(unittest.TestCase):
         # what Cyrus's step 51 did.
         bounds = {s.param("VariableName"): s.param("ValueVariable")
                   for s in self.m.steps if s.command_name == "Loop Until"}
-        self.assertEqual(bounds, {"p": "Cur_ActiveSlots",
+        self.assertEqual(bounds, {"p": "Cur_SlotCount",
                                   "c": "Cur_CyclesMax", "pm": "PrioRange",
                           "k": "maxSteps"})
 
@@ -136,15 +141,16 @@ class TheScriptEmitsTheLists(unittest.TestCase):
                        if s.param("Expression") == "init")
         self.assertLess(init_at, self.names.index("Begin Loop"))
 
-    def test_the_script_is_called_for_each_of_its_three_modes(self):
+    def test_the_script_is_called_for_each_of_its_two_modes(self):
         # init (once), step (per k), vi (per slot, once the volume is
         # parsed out). Three distinct modes, each with its own call.
-        # No "prio" mode any more: with the mask doing the choosing,
-        # the script hands over every slot's priority for the step and
-        # the method picks, rather than the script filtering the batch.
-        self.assertEqual(self.names.count("Run Script"), 3)
+        # Two now. The "prio" mode went when the mask took over the
+        # choosing, and the "vi" mode went when the VIs became lists
+        # like everything else -- which also took one script call per
+        # slot per cycle out of the run.
+        self.assertEqual(self.names.count("Run Script"), 2)
         modes = [v for k, v in self.pairs if k == "Cur_ProtocolMode"]
-        self.assertEqual(modes, ["init", "step", "vi"])
+        self.assertEqual(modes, ["init", "step"])
 
     def test_the_step_call_is_inside_loop_k_and_outside_loop_c(self):
         # Outside k it would emit one step's lists for the whole run;
@@ -159,23 +165,7 @@ class TheScriptEmitsTheLists(unittest.TestCase):
         self.assertGreater(call, loop("k"), "the step call is outside loop k")
         self.assertLess(call, loop("c"), "the step call is inside loop c")
 
-    def test_the_vi_call_is_inside_the_slot_loop(self):
-        # The VI depends on the slot's own volume, so it cannot be built
-        # before the slot is known.
-        p_loop = next(i for i, s in enumerate(self.m.steps)
-                      if s.command_name == "Begin Loop"
-                      and s.param("VariableName") == "p")
-        call = next(i for i, s in enumerate(self.m.steps)
-                    if s.command_name == "Run Script"
-                    and self.m.steps[i - 1].param("Expression") == "vi")
-        self.assertGreater(call, p_loop, "the vi call is outside loop p")
 
-    def test_the_vi_is_built_before_the_transfer_that_uses_it(self):
-        vi = next(i for i, s in enumerate(self.m.steps)
-                  if s.command_name == "Run Script"
-                  and self.m.steps[i - 1].param("Expression") == "vi")
-        asp = self.names.index("Aspirate(VVP96)")
-        self.assertLess(vi, asp)
 
     def test_the_mode_is_set_before_each_call(self):
         for i, name in enumerate(self.names):
@@ -242,7 +232,7 @@ class TheScriptAgreesWithThePython(unittest.TestCase):
 
     def test_the_script_keeps_the_reagent_a_string(self):
         # int.Parse on the reagent would turn "01" into Reagent_1.
-        self.assertIn("Reagent = f[0]", self.source)
+        self.assertIn("Reagent = reagent,", self.source)
 
     def test_the_script_leaves_absent_slots_out_of_the_maximum(self):
         self.assertIn("Where(s => s != null)", self.source)
@@ -672,3 +662,60 @@ class OperatorsAreChecked(unittest.TestCase):
     def test_the_real_ones_are_allowed(self):
         for good in C.OPERATORS:
             C.if_("x", "1", operator=good)
+
+
+class TheVisComeDownAsLists(unittest.TestCase):
+    """Cyrus: emit Cur_AspVIs and parse for Cur_AspVI, like every other
+    list, so the execution strategy is the same everywhere and a plate
+    can carry its own wells-on mask."""
+
+    def setUp(self):
+        self.m = _driver()
+
+    def test_both_vis_are_parsed_per_slot(self):
+        parsed = {s.param("ListVariable"): s.param("OutputVariable")
+                  for s in self.m.steps if s.command_name == "ListParser"}
+        self.assertEqual(parsed.get("Cur_AspVIs"), "Cur_AspVI")
+        self.assertEqual(parsed.get("Cur_DispVIs"), "Cur_DispVI")
+
+    def test_the_transfers_use_the_parsed_ones(self):
+        asp = next(s for s in self.m.steps
+                   if s.command_name == "Aspirate(VVP96)")
+        disp = next(s for s in self.m.steps
+                    if s.command_name == "Dispense(VVP96)")
+        self.assertEqual(asp.param("inputDataName"), ",,;Cur_AspVI")
+        self.assertEqual(disp.param("inputDataName"), ",,;Cur_DispVI")
+
+    def test_they_are_parsed_before_the_transfer(self):
+        names = [s.command_name for s in self.m.steps]
+        parse = max(i for i, s in enumerate(self.m.steps)
+                    if s.command_name == "ListParser"
+                    and s.param("ListVariable").endswith("VIs"))
+        self.assertLess(parse, names.index("Aspirate(VVP96)"))
+
+    def test_nothing_sets_a_tip_type(self):
+        # Cyrus: "You don't need a Set Tip Type, it knows by tips it
+        # loads for MM4 and/or config stuff."
+        self.assertEqual(
+            [s.command_name for s in self.m.steps
+             if "Set Tip Type" in s.command_name], [])
+
+
+class TheSlotLoopCountsPositions(unittest.TestCase):
+    """The lists are indexed by plate position, so the loop has to walk
+    positions. Bounding it by the number of live plates stops short the
+    moment the deck has a hole in it -- and reports Success."""
+
+    def test_the_bound_is_the_slot_count(self):
+        bound = next(s for s in _driver().steps
+                     if s.command_name == "Loop Until"
+                     and s.param("VariableName") == "p")
+        self.assertEqual(bound.param("ValueVariable"), "Cur_SlotCount")
+
+    def test_a_deck_with_a_hole_still_reaches_the_last_plate(self):
+        import protocol as PP
+        lib = PP.read_csharp(CSHARP_FOR_DRIVER)
+        batch = [lib["M1"], None, lib["M3"], None]
+        want = PP.expected_transfers(batch)
+        self.assertTrue(any(dst == "RPC_03" for _, dst in want))
+        self.assertFalse(any(dst in ("RPC_02", "RPC_04") for _, dst in want))

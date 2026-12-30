@@ -216,3 +216,82 @@ the same four rows.)
 `expected_transfers` mirrors the method's nesting exactly, so the
 comparison is pair-for-pair rather than a count.
 
+
+## The protocols move into C#, and the deck becomes the input -- 29 Dec 2026
+
+Cyrus:
+
+> Write out your protocols in C# following some sort of class structure
+> I gave you initially for this task. In your input file, have plates
+> (1-4) with a column for protocol and if it exists in C#, run it with
+> this driver.
+
+So `AGENT_Protocol.cs` now holds a `Library()` of `Protocol` objects
+built with `S(reagent, volume, cycles, vacuum, priority)` -- his schema
+-- and the input file is only the deck:
+
+    # plate  protocol
+    1        M1
+    2        M2
+    3        M3
+    4        M4
+
+**Python reads the protocols out of the C#** (`protocol.read_csharp`)
+rather than keeping a second copy. A copy that can drift is worse than
+no copy: the drift would show as a method that runs perfectly against
+the wrong protocol. A test asserts the library still equals
+`protocols.txt`, which is Cyrus's M1-M4 verbatim, so if either is
+edited by hand the suite says so.
+
+Also in this change, both at Cyrus's direction:
+
+- **`Cur_AspVIs` / `Cur_DispVIs` are lists**, parsed per slot like
+  everything else: *"just to keep execution strategy similar (and if
+  plates have different wells on/off), also easier for operators to
+  recover if all structured the same"*. That also removed the `vi`
+  script call from inside the `p` loop -- one call per slot per cycle
+  -- and it is what lets a step carry a wells-on mask.
+- **No `Set Tip Type`**: *"it knows by tips it loads for MM4 and/or
+  config stuff"*.
+
+### The bug only a deck with a hole in it could show
+
+`deck-partial.txt` puts M1 on plate 1 and M3 on plate 3, asks plate 2
+for a protocol that does not exist, and leaves plate 4 off. First run,
+`p2a`: **`result=Success`, 0 errors, and plate 3 ran not one
+transfer** -- 9 transfers where 21 were due, all of them to RPC_01.
+
+The `p` loop was bounded by `Cur_ActiveSlots`, the count of live
+plates. The lists are indexed by **plate position**: `01+&+01+&` puts
+plate 3 at index 2. With two live plates the loop ran p = 0 and 1 and
+never reached it. On a full deck the count and the positions coincide,
+which is why five passing runs had not caught it.
+
+The bound is `Cur_SlotCount` now. Re-run `p2b`: **21 of 21 transfers,
+the whole ordered sequence matching, plates 2 and 4 untouched**, 0
+errors.
+
+| run | deck | result |
+|---|---|---|
+| `d1a` | all four plates | Success, 48/48 in order, VIs from the lists, no Set Tip Type |
+| `p2a` | hole in it | Success, and **wrong** -- 9/21, plate 3 skipped |
+| `p2b` | hole in it | Success, 21/21 in order |
+| `d1b` | all four plates, after the fix | Success, 48/48 in order, 19 tip loads, pump off |
+
+The script names the protocol it could not find rather than silently
+leaving the plate empty, because a typo and a deliberately empty plate
+look identical on the deck:
+
+    AGENT_Protocol: no such protocol -- plate 2 asks for
+    'NOT_A_PROTOCOL'. Defined: M1, M2, M3, M4
+
+and the generator says the same thing before the run, so the typo is
+caught in a second rather than in nine minutes.
+
+### A fix to the runner, too
+
+`mm4_remote_run.ps1` reported `NOTHING RAN` on a run that had in fact
+completed. It took the log's length before starting and seeked to that
+offset afterwards -- but MM4 rolls the log over mid-run, so the newest
+file was no longer the one the offset belonged to. It now reads every
+log touched since the run began, each from the right place.
