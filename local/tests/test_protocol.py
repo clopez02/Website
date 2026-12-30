@@ -231,3 +231,80 @@ class EmittingTheVacuumProfiles(unittest.TestCase):
 
     def test_a_finished_slot_emits_a_skip(self):
         self.assertTrue(P.vacuum_profiles_for(self.batch, 5).startswith("&+"))
+
+
+class TheDriverNeedsAMinAndAMax(unittest.TestCase):
+    """Cyrus, 2026-12-30: maxCycles bounds the loop, and a slot that has
+    done all of its own cycles sits out while another catches up."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_max_cycles_bounds_the_loop(self):
+        self.assertEqual(P.max_cycles(self.batch), 3)
+
+    def test_max_cycles_for_one_step(self):
+        self.assertEqual(P.max_cycles(self.batch, 1), 3)
+
+    def test_an_empty_deck_asks_for_no_cycles_at_all(self):
+        # 0 ends the loop before it starts, rather than running it once.
+        self.assertEqual(P.max_cycles([None, None]), 0)
+
+    def test_an_empty_slot_is_left_out_of_the_minimum(self):
+        # An empty slot is not a slot that wants zero cycles.
+        one = P.read(FIXTURE)["M1"]
+        self.assertEqual(P.min_cycles([one, None]), 3)
+
+    def test_a_slot_with_fewer_cycles_sits_out_the_rest(self):
+        mixed = P.parse('"A"\n\ts("01",700,1,"Standard_Vac",)\n'
+                        '"B"\n\ts("02",700,3,"Standard_Vac",)\n')
+        a, b = mixed["A"], mixed["B"]
+        self.assertEqual(P.max_cycles([a, b]), 3)
+        self.assertFalse(P.skip_slot(a, 1, 1))
+        self.assertTrue(P.skip_slot(a, 1, 2))     # A is done
+        self.assertFalse(P.skip_slot(b, 1, 3))    # B is not
+
+    def test_cycles_count_from_one(self):
+        self.assertFalse(P.skip_slot(self.batch[0], 1, 1))
+
+    def test_a_slot_whose_protocol_ran_out_is_skipped(self):
+        self.assertTrue(P.skip_slot(self.batch[0], 4, 1))   # M1 has 3 steps
+
+    def test_an_empty_slot_is_skipped(self):
+        self.assertTrue(P.skip_slot(None, 1, 1))
+
+    def test_cycles_emit_like_everything_else(self):
+        self.assertEqual(P.cycles_for(self.batch, 4), "&+3+3+3")
+
+
+class ThePrioritySweep(unittest.TestCase):
+    """maxPrio and minPrio, looping downwards."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_bounds_across_the_batch(self):
+        self.assertEqual(P.priority_bounds(self.batch), (2, -1))
+
+    def test_the_sweep_counts_down_and_includes_both_ends(self):
+        self.assertEqual(P.priority_sweep(self.batch), [2, 1, 0, -1])
+
+    def test_the_sweep_includes_a_priority_nothing_uses(self):
+        # Priority 1 is only in M3; the sweep still visits it for every
+        # slot, so two slots with different priority sets stay in step.
+        self.assertIn(1, P.priority_sweep(self.batch))
+        self.assertEqual(P.steps_at_priority(self.batch[3], 1), [])
+
+    def test_a_batch_with_no_priorities_sweeps_once_at_zero(self):
+        plain = P.parse('"A"\n\ts("01",700,3,"Standard_Vac",)\n')["A"]
+        self.assertEqual(P.priority_sweep([plain]), [0])
+
+    def test_an_empty_batch_does_not_crash(self):
+        self.assertEqual(P.priority_sweep([None]), [0])
+
+    def test_the_sweep_covers_every_step_of_every_protocol(self):
+        for i, item in enumerate(self.batch):
+            with self.subTest(slot=i):
+                seen = sum(len(P.steps_at_priority(item, p))
+                           for p in P.priority_sweep(self.batch))
+                self.assertEqual(seen, len(item))

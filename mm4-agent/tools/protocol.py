@@ -245,3 +245,100 @@ def done_after(protocol: Protocol | None, k: int) -> bool:
     count is already past what this slot asked for.
     """
     return protocol is None or k >= len(protocol)
+
+
+# --------------------------------------------------------------- the batch
+#
+# Cyrus, 2026-12-30: emitting a list and iterating over it with a plate
+# batch is what makes this easy, but the driver needs a **min and a max**.
+# ``maxCycles`` bounds the loop so it runs long enough for the longest slot,
+# and a skip test stops a slot that has already done all of its own cycles
+# from doing more while another slot catches up.
+#
+# The whole shape is two nested loops:
+#
+#     for cycle in 1 .. max_cycles(batch, k):
+#         for slot, protocol in enumerate(batch):
+#             if skip_slot(protocol, k, cycle): continue
+#             ... do the transfer for this slot ...
+
+
+def cycles_for(protocols: list[Protocol | None], k: int) -> str:
+    """The cycle count of step ``k`` in each slot: ``3+3+3+&``."""
+    return field_for(protocols, k, lambda step: step.cycles)
+
+
+def max_cycles(protocols: list[Protocol | None], k: int | None = None) -> int:
+    """The most cycles any slot wants -- how far the cycle loop must go.
+
+    With ``k``, for that step; without, across every step of every
+    protocol. 0 when there is nothing to do, which ends the loop before it
+    starts rather than running it once on nothing.
+    """
+    return max(_cycle_counts(protocols, k), default=0)
+
+
+def min_cycles(protocols: list[Protocol | None], k: int | None = None) -> int:
+    """The fewest any **occupied** slot wants.
+
+    Not the same as 0 for an empty deck: an empty slot is not a slot that
+    wants no cycles, so empties are left out rather than counted as zero.
+    """
+    return min(_cycle_counts(protocols, k), default=0)
+
+
+def _cycle_counts(protocols: list[Protocol | None],
+                  k: int | None) -> list[int]:
+    counts = []
+    for item in protocols:
+        if item is None:
+            continue
+        steps = [item.step(k)] if k is not None else item.steps
+        counts.extend(s.cycles for s in steps if s)
+    return counts
+
+
+def skip_slot(item: Protocol | None, k: int, cycle: int) -> bool:
+    """Whether this slot sits out this time round.
+
+    True when the slot is empty, when its protocol has no step ``k``, or
+    when ``cycle`` is past the cycles that step asked for -- which is the
+    case Cyrus named: another slot wants more cycles, so the loop keeps
+    going, and this one must not keep pipetting while it does.
+
+    Cycles count from 1.
+    """
+    if item is None:
+        return True
+    step = item.step(k)
+    if step is None:
+        return True
+    return cycle > step.cycles
+
+
+def priority_bounds(protocols: list[Protocol | None]) -> tuple[int, int]:
+    """``(maxPrio, minPrio)`` across the batch, the bounds of the sweep."""
+    found = [s.priority for p in protocols if p for s in p.steps]
+    if not found:
+        return (DEFAULT_PRIORITY, DEFAULT_PRIORITY)
+    return (max(found), min(found))
+
+
+def priority_sweep(protocols: list[Protocol | None]) -> list[int]:
+    """Every priority from the highest down to the lowest, inclusive.
+
+    Cyrus: *"we emit maxPrio and minPrio and loop downwards so we do those
+    cycles first"*. The sweep includes priorities nothing happens to use,
+    which costs an empty pass and keeps the driver a plain countdown rather
+    than a lookup -- and means two slots with different priority sets still
+    step through in the same order.
+    """
+    top, bottom = priority_bounds(protocols)
+    return list(range(top, bottom - 1, -1))
+
+
+def steps_at_priority(item: Protocol | None, priority: int) -> list[Step]:
+    """That protocol's steps at one priority, in their written order."""
+    if item is None:
+        return []
+    return [s for s in item.steps if s.priority == priority]
