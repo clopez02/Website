@@ -147,11 +147,11 @@ The arrangement he uses, and that is now in the driver:
             Begin Loop c
                 Begin Loop p
                     parse this slot's fields
-                    If Cur_Cycle Matches &        -> Next slot
-                    If Cur_Priority == Mask  else -> Next slot
-                    If c >= Cur_Cycle             -> Next slot
+                    If Cur_Cycle Matches &        -> Continue
+                    If Cur_Priority == Mask  else -> Continue
+                    If c >= Cur_Cycle             -> Continue
                     tips, aspirate, dispense, vacuum
-                    Label "Next slot"
+                    Label "Continue"
                 Loop Until p
             Loop Until c
             Cur_PriorityMask = Cur_PriorityMask - 1
@@ -191,7 +191,16 @@ priority, out of cycles.
 
 ### The run that counts
 
-`AGENT Task11 Driver m1c.met`, 77 steps, M1-M4. **`result=Success`**,
+Cyrus on the label, asked whether he meant it before `Begin Loop p`:
+
+> Label "Continue" as last line before Loop Until in p loop. "Go To
+> Label" If Cur_Priority != Cur_PriorityMask at the start of p loop
+> (after parsing Cur_Prios and Cur_Cycles)
+
+which is where it was, so only the name changed. Re-run as `c2a` after
+the rename, because a changed method is not a verified one.
+
+`AGENT Task11 Driver c2a.met`, 77 steps, M1-M4. **`result=Success`**,
 `MethodCompleted`, **0 errors**.
 
 | | |
@@ -200,6 +209,9 @@ priority, out of cycles.
 | ordering | at k=3, slot 2's `Buffer_08` at priority 2 runs all three cycles before the priority-0 slots, and slot 3's `Buffer_07` at -1 runs last |
 | tips | 19 loads, 19 ejects -- down from 31 without priority, because grouping by priority clusters same-reagent work |
 | end state | head empty, pump Inactive |
+
+(`m1c` was the same method with the label called "Next slot", and gave
+the same four rows.)
 
 `expected_transfers` mirrors the method's nesting exactly, so the
 comparison is pair-for-pair rather than a count.

@@ -601,6 +601,10 @@ class ThePrioritySweep(unittest.TestCase):
         self.assertLess(c_end, dec, "the decrement is after the cycles loop")
         self.assertLess(dec, self._at("Loop Until", VariableName="pm"))
 
+    def test_the_label_is_named_as_cyrus_names_it(self):
+        self.assertEqual(self.m.steps[self._at("Label")].param("Data"),
+                         "Continue")
+
     def test_the_jump_target_is_the_label_that_exists(self):
         # Go To Label and Label are one character from If and Comment
         # in their ids; a jump to a name nothing defines is a method

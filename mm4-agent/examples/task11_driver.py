@@ -43,7 +43,8 @@ SCRIPT = "AGENT_Protocol.cs"
 WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
 #: MM4 has no Continue, so one is built from a Label at the end of the
 #: slot body and a Go To Label that jumps to it.
-CONTINUE = "Next slot"
+#: Cyrus's name for it, 2026-12-30.
+CONTINUE = "Continue"
 SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
 PROTOCOL_FILE = SCRIPTS_DIR + r"\AGENT_Protocols.txt"
 
@@ -250,8 +251,11 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.run_sub(filename_variable="Cur_VacProfPath",
                            wait=not concurrent))
 
-    # MM4 has no Continue. A label at the end of the body, immediately
-    # before the Loop Until, is how a slot sits this pass out.
+    # MM4 has no Continue, so one is built: a label as the last line of
+    # the body, immediately before Loop Until. Cyrus confirmed this
+    # placement and the name. Anything after the loop -- here the mask
+    # decrement -- is still reached, because the jump lands inside the
+    # loop rather than past it.
     steps.append(C.label(CONTINUE))
     steps.append(C.loop_until("p", "Cur_ActiveSlots"))
     steps.append(C.loop_until("c", "Cur_CyclesMax"))
