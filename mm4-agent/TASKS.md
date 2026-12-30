@@ -179,4 +179,21 @@ wrong way. `commands.loop_until` now refuses a non-positive step at build
 time, and `protocol.priority_range` gives the count-up bound, with the
 priority derived as `maxPrio - counter`.
 
-Not started. Blocked on task 11 producing a passing parallel run.
+**PASS, 29 Dec 2026** -- runs `p1a`, `g1b`, `g1c`, all
+`result=Success`. Written up in REVIEW.md.
+
+The answer: the sweep is **outermost**, enclosing `k`, `c` and `p`.
+Priority reorders each protocol's *own* steps rather than ordering the
+slots against each other -- M4 is written `05, 02, 07@-1, 07@2, 06` and
+runs `07, 05, 02, 06, 07` -- so `k` has to count the steps at the
+current priority, which it cannot do if the priority is chosen inside
+it.
+
+Two things the exercise turned up that the brief did not name:
+
+- **An empty priority still comes round.** The sweep covers a
+  contiguous range, and an MM4 loop is do-while, so a priority nobody
+  uses runs one phantom pass unless it is branched around. The
+  unguarded control reports `result=Success` while doing it.
+- **`Expression`, not `String Builder`,** for `#PrioMax#-#pr#`. The
+  latter assigns text.
