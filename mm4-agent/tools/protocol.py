@@ -383,3 +383,45 @@ def steps_at_priority(item: Protocol | None, priority: int) -> list[Step]:
     if item is None:
         return []
     return [s for s in item.steps if s.priority == priority]
+
+
+def filter_to_priority(protocols: list["Protocol | None"],
+                       priority: int) -> list["Protocol | None"]:
+    """One priority's worth of a batch, each slot keeping its own order.
+
+    A slot with no steps at this priority becomes an empty protocol, not
+    ``None``: it is still a plate on the deck, it simply has nothing to
+    do this pass, and dropping it would renumber every slot after it.
+    """
+    out = []
+    for item in protocols:
+        if item is None:
+            out.append(None)
+            continue
+        kept = Protocol(item.name, steps_at_priority(item, priority))
+        out.append(kept)
+    return out
+
+
+def steps_at_priority_count(protocols: list["Protocol | None"],
+                            priority: int) -> int:
+    """The loop bound for one priority: the busiest slot's step count.
+
+    Zero is a real answer and the method has to branch around it rather
+    than loop zero times, because an MM4 loop is do-while. See the
+    ``gap.txt`` fixture.
+    """
+    return max((len(steps_at_priority(p, priority)) for p in protocols),
+               default=0)
+
+
+def in_priority_order(item: "Protocol | None") -> list["Step"]:
+    """A protocol's steps in the order the sweep will actually run them.
+
+    Highest priority first, and within a priority the order they were
+    written. This is what the instrument does; the written order is only
+    what the file looks like.
+    """
+    if item is None:
+        return []
+    return sorted(item.steps, key=lambda s: -s.priority)

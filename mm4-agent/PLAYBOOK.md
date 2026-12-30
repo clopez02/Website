@@ -952,3 +952,29 @@ nothing to do with the new method. One `Set Tip Type(None)` at the top
 of a generated method makes it startable from a dirty simulator and
 costs nothing on the instrument. This is recovery, not tip handling --
 loading and ejecting is still `Load Tips` / `Eject Tips`.
+
+## An MM4 loop is do-while, so a bound of zero runs once
+
+`Begin Loop` / `Loop Until` tests at the bottom. A bound of 0 does not
+mean "skip"; it means one pass. Any loop whose bound is computed, and
+can legitimately come out zero, needs an `If bound Matches 0` around it.
+
+The failure is invisible: the phantom pass completes, the method
+reports `result=Success`, and the structural checks pass because the
+method is perfectly well formed. Only reading the emitted values shows
+it.
+
+## Count up and subtract; never step -1
+
+Cyrus: *"we can't step -1 even if it accepts it"*. A descending sweep
+is written as an ascending counter over the range, with the value
+derived:
+
+    Begin Loop pr = 0
+        Expression  Cur_Prio = #PrioMax#-#pr#
+        ...
+    Loop Until pr >= PrioRange
+
+`Expression` for the arithmetic, not `String Builder` -- the latter
+would assign the nine characters `#PrioMax#-#pr#` had the variables not
+existed, and the literal text where they do not interpolate.

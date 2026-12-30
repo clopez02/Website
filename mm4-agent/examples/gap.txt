@@ -1,0 +1,8 @@
+# A batch whose priorities leave a gap, to exercise the empty-priority
+# guard. G1 uses 3 and 0, G2 uses 0: the sweep covers 3, 2, 1, 0, so
+# priorities 2 and 1 come round with nothing in them.
+"G1"
+	s("01",700,1,"Standard_Vac",3)
+	s("02",700,1,"Standard_Vac",)
+"G2"
+	s("03",700,1,"Standard_Vac",)

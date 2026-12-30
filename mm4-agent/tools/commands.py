@@ -20,6 +20,7 @@ BOOL = "System.Boolean, mscorlib"
 INT = "System.Int32, mscorlib"
 
 _IDS = {
+    "Expression": "b4f16c93-0793-414b-b8c7-fdc6b1953142",
     "String Builder": "d495d744-9ac3-4845-94f2-42e459af7b39",
     "Begin Loop": "565c02ef-0d8e-40bd-8906-4cc50e02fcb7",
     "Loop Until": "a56d7718-7464-4af5-b9f7-3b50cbcefee0",
@@ -48,6 +49,23 @@ def assign(value: str, to: str) -> Step:
     not exist yet is also how a workspace variable gets created.
     """
     return _step("String Builder", Expression=(STR, value),
+                 AssignToVariable=(STR, to), ClearVariable=(BOOL, "True"))
+
+
+def expression(formula: str, to: str) -> Step:
+    """``Expression``: arithmetic, interpolating ``#variable#``.
+
+    The counterpart to :func:`assign`, which is text. Give it a bare
+    variable name and it has nothing to work with -- names are spelled
+    ``#PrioMax#``, so this refuses a formula with none, which is almost
+    always a formula written as if it were code.
+    """
+    if "#" not in formula:
+        raise ValueError(
+            f"{formula!r} interpolates nothing. MM4 reads a variable as "
+            f"#name#, so 'PrioMax - pr' is the literal text, not a sum."
+        )
+    return _step("Expression", Expression=(STR, formula),
                  AssignToVariable=(STR, to), ClearVariable=(BOOL, "True"))
 
 

@@ -41,8 +41,8 @@ SCRIPT = "AGENT_Protocol.cs"
 #: Whose worktable to inherit. Cyrus: assume the RPC plates are
 #: already loaded on the vac deck.
 WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
-PROTOCOL_FILE = (r"C:\MethodManager4\Workspaces\LO5042\Scripts"
-                 r"\AGENT_Protocols.txt")
+SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
+PROTOCOL_FILE = SCRIPTS_DIR + r"\AGENT_Protocols.txt"
 
 
 def status_variable(slot: int) -> str:
@@ -93,7 +93,8 @@ def build_submethod(vacuum: str, slot: int, template: Method,
 
 def build_driver(batch: list[P.Protocol | None], template: Method,
                  tag: str, concurrent: bool = True,
-                 names: tuple[str, ...] = ()) -> Method:
+                 names: tuple[str, ...] = (),
+                 protocol_file: str = PROTOCOL_FILE) -> Method:
     slots = len(batch)
     names = names or tuple(b.name if b else P.SKIP for b in batch)
     m = Method()
@@ -112,7 +113,7 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         # What the script needs to find its input. These three are the
         # only values baked into the method; everything else it derives,
         # so changing the batch does not mean regenerating the driver.
-        C.assign(PROTOCOL_FILE, "Cur_ProtocolFile"),
+        C.assign(protocol_file, "Cur_ProtocolFile"),
         C.assign(P.SEPARATOR.join(names), "Cur_ProtocolNames"),
         # Cyrus's init: never run stale. maxSteps, Cur_ActiveSlots and
         # every VacStatus are written before anything reads them, so a
@@ -136,11 +137,41 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         C.run_script(SCRIPT),
     ]
 
+    # The priority sweep, outermost. Priority reorders each protocol's
+    # own steps -- a step at priority 2 runs before the ones at 0,
+    # whatever order they were written in -- so it has to enclose k
+    # rather than sit inside it. Everything below then indexes the steps
+    # at the current priority, not the written step numbers.
+    #
+    # It counts UP. The sweep runs from the highest priority to the
+    # lowest, but MM4 accepts a StepSize of -1 and does not honour it,
+    # so a loop written max-to-min looks right and silently does the
+    # wrong thing. The counter runs 0..PrioRange and the priority is
+    # worked out by subtraction.
+    steps.append(C.begin_loop("pr"))
+    steps.append(C.expression("#PrioMax#-#pr#", "Cur_Prio"))
+    steps.append(C.assign("prio", "Cur_ProtocolMode"))
+    steps.append(C.run_script(SCRIPT))
+
+    # A priority nobody uses still comes round, because the sweep covers
+    # a contiguous range rather than the priorities that happen to be
+    # used: a batch with steps at 3 and at 0 sweeps 3, 2, 1, 0, and two
+    # of those have nothing in them. An MM4 loop is do-while, so an
+    # empty priority has to be branched around rather than looped zero
+    # times -- without this guard it runs one phantom step, which with
+    # every slot skipped is a pass that pipettes nothing and is easy to
+    # miss. Cyrus's own M1-M4 use 2, 1, 0 and -1, a full range with no
+    # gap, so the guard is exercised by gap.txt instead.
+    steps.append(C.if_("Cur_StepsAtPrio", "0", operator="Matches"))
+    steps.append(C.comment("no steps at this priority; nothing to do"))
+    steps.append(C.else_())
+
     steps.append(C.begin_loop("k"))
     # One script call per pass, in place of an If chain per step of the
     # protocol. It emits Cur_Reagents, Cur_VacProfs, Cur_Cycles and
-    # Cur_CyclesMax for this k, and writes what it emitted to the log --
-    # which is the whole reason it is a script and not thirty steps.
+    # Cur_CyclesMax for this k at this priority, and writes what it
+    # emitted to the log -- which is the whole reason it is a script and
+    # not thirty steps.
     steps.append(C.assign("step", "Cur_ProtocolMode"))
     steps.append(C.run_script(SCRIPT))
 
@@ -212,7 +243,10 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
 
     steps.append(C.loop_until("p", "Cur_ActiveSlots"))
     steps.append(C.loop_until("c", "Cur_CyclesMax"))
-    steps.append(C.loop_until("k", "maxSteps"))
+    # k now counts the steps at this priority, not the whole protocol.
+    steps.append(C.loop_until("k", "Cur_StepsAtPrio"))
+    steps.append(C.end_if())
+    steps.append(C.loop_until("pr", "PrioRange"))
 
     # Leave the instrument initialised. Every slot has to be Idle before
     # the pump stops, or the last vacuum is cut short by the method
@@ -239,9 +273,18 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     return m
 
 
-def generate(names: list[str], tag: str = "", concurrent: bool = True):
-    protocols = P.read(str(Path(__file__).with_name("protocols.txt")))
+def generate(names: list[str], tag: str = "", concurrent: bool = True,
+             source: str = "protocols.txt"):
+    """``source`` is a file beside this script; the method is told the
+    copy of it that lives in the workspace, because the script reads it
+    from there rather than from the repository."""
+    here = Path(__file__).with_name(source)
+    protocols = P.read(str(here))
     batch = [protocols[n] for n in names]
+    # The script reads the protocols at run time, so the file has to be
+    # where the workspace can see it, not only in the repository.
+    deployed = Path(SCRIPTS_DIR) / here.name
+    deployed.write_bytes(here.read_bytes())
     # The worktable has to be the real one: Buffer_01..12, RPC_01..04,
     # TipsBuff_01..12. Nothing else on this deck has the plates a
     # protocol names, and an Aspirate against a plate that is not on the
@@ -255,7 +298,7 @@ def generate(names: list[str], tag: str = "", concurrent: bool = True):
         print("sub   ", filename)
 
     driver = build_driver(batch, template, tag, concurrent,
-                          names=tuple(names))
+                          names=tuple(names), protocol_file=str(deployed))
     name = f"AGENT Task11 Driver{tag}.met"
     driver.write(str(METHODS / name))
     print("driver", name, f"({len(driver.steps)} steps)")
@@ -267,6 +310,8 @@ def generate(names: list[str], tag: str = "", concurrent: bool = True):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    flags = [a for a in sys.argv[1:] if a.startswith("--file=")]
     generate(args[1:] or ["M1", "M2", "M3", "M4"],
              tag=f" {args[0]}" if args else "",
-             concurrent="--serial" not in sys.argv)
+             concurrent="--serial" not in sys.argv,
+             source=flags[0].split("=", 1)[1] if flags else "protocols.txt")

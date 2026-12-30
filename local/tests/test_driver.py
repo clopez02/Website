@@ -68,15 +68,15 @@ class TheDriverIsWellFormed(unittest.TestCase):
             elif name in ("Else", "Else If"):
                 self.assertGreater(depth, 0, f"{name} outside an If")
 
-    def test_the_three_loops_are_k_then_c_then_p(self):
+    def test_the_four_loops_are_pr_then_k_then_c_then_p(self):
         opened = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Begin Loop"]
-        self.assertEqual(opened, ["k", "c", "p"])
+        self.assertEqual(opened, ["pr", "k", "c", "p"])
 
     def test_the_loops_close_innermost_first(self):
         closed = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Loop Until"]
-        self.assertEqual(closed, ["p", "c", "k"])
+        self.assertEqual(closed, ["p", "c", "k", "pr"])
 
     def test_each_loop_counts_against_its_own_bound(self):
         # The counter in VariableName, the bound in ValueVariable. Reversed,
@@ -85,7 +85,8 @@ class TheDriverIsWellFormed(unittest.TestCase):
         bounds = {s.param("VariableName"): s.param("ValueVariable")
                   for s in self.m.steps if s.command_name == "Loop Until"}
         self.assertEqual(bounds, {"p": "Cur_ActiveSlots",
-                                  "c": "Cur_CyclesMax", "k": "maxSteps"})
+                                  "c": "Cur_CyclesMax", "k": "Cur_StepsAtPrio",
+                          "pr": "PrioRange"})
 
     def test_every_step_has_a_vid(self):
         for s in self.m.steps:
@@ -135,31 +136,36 @@ class TheScriptEmitsTheLists(unittest.TestCase):
                        if s.param("Expression") == "init")
         self.assertLess(init_at, self.names.index("Begin Loop"))
 
-    def test_the_script_is_called_for_init_for_each_step_and_for_the_vi(self):
+    def test_the_script_is_called_for_each_of_its_four_modes(self):
         # init (once), step (per k), vi (per slot, once the volume is
         # parsed out). Three distinct modes, each with its own call.
-        self.assertEqual(self.names.count("Run Script"), 3)
+        self.assertEqual(self.names.count("Run Script"), 4)
         modes = [v for k, v in self.pairs if k == "Cur_ProtocolMode"]
-        self.assertEqual(modes, ["init", "step", "vi"])
+        self.assertEqual(modes, ["init", "prio", "step", "vi"])
 
     def test_the_step_call_is_inside_loop_k_and_outside_loop_c(self):
         # Outside k it would emit one step's lists for the whole run;
         # inside c it would re-emit them on every cycle for no reason.
-        opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
+        def loop(counter):
+            return next(i for i, s in enumerate(self.m.steps)
+                        if s.command_name == "Begin Loop"
+                        and s.param("VariableName") == counter)
         call = next(i for i, s in enumerate(self.m.steps)
                     if s.command_name == "Run Script"
                     and self.m.steps[i - 1].param("Expression") == "step")
-        self.assertGreater(call, opens[0], "the step call is outside loop k")
-        self.assertLess(call, opens[1], "the step call is inside loop c")
+        self.assertGreater(call, loop("k"), "the step call is outside loop k")
+        self.assertLess(call, loop("c"), "the step call is inside loop c")
 
     def test_the_vi_call_is_inside_the_slot_loop(self):
         # The VI depends on the slot's own volume, so it cannot be built
         # before the slot is known.
-        opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
+        p_loop = next(i for i, s in enumerate(self.m.steps)
+                      if s.command_name == "Begin Loop"
+                      and s.param("VariableName") == "p")
         call = next(i for i, s in enumerate(self.m.steps)
                     if s.command_name == "Run Script"
                     and self.m.steps[i - 1].param("Expression") == "vi")
-        self.assertGreater(call, opens[2], "the vi call is outside loop p")
+        self.assertGreater(call, p_loop, "the vi call is outside loop p")
 
     def test_the_vi_is_built_before_the_transfer_that_uses_it(self):
         vi = next(i for i, s in enumerate(self.m.steps)
@@ -521,3 +527,67 @@ class EveryOpenerNeedsItsCloser(unittest.TestCase):
                 r"\Train_Agent_Concurrent_Await.met")
         if os.path.exists(path):
             self.assertEqual(self.check(Method.read(path)), [])
+
+
+class ThePrioritySweep(unittest.TestCase):
+    """Task 13. Priority reorders each protocol's own steps, so the
+    sweep encloses k rather than sitting inside it."""
+
+    def setUp(self):
+        self.m = _driver()
+        self.names = [s.command_name for s in self.m.steps]
+
+    def _loop(self, counter):
+        return next(i for i, s in enumerate(self.m.steps)
+                    if s.command_name == "Begin Loop"
+                    and s.param("VariableName") == counter)
+
+    def test_the_sweep_encloses_every_other_loop(self):
+        # A step at priority 2 runs before the ones at 0 whatever order
+        # they were written in, so priority cannot sit inside k.
+        self.assertLess(self._loop("pr"), self._loop("k"))
+        self.assertLess(self._loop("k"), self._loop("c"))
+        self.assertLess(self._loop("c"), self._loop("p"))
+
+    def test_it_counts_up_and_subtracts(self):
+        # MM4 accepts a StepSize of -1 and does not honour it, so a
+        # max-to-min loop looks right and silently does the wrong thing.
+        bound = next(s for s in self.m.steps
+                     if s.command_name == "Loop Until"
+                     and s.param("VariableName") == "pr")
+        self.assertEqual(bound.param("ValueVariable"), "PrioRange")
+        formula = next(s for s in self.m.steps
+                       if s.command_name == "Expression"
+                       and s.param("AssignToVariable") == "Cur_Prio")
+        self.assertEqual(formula.param("Expression"), "#PrioMax#-#pr#")
+
+    def test_the_priority_is_arithmetic_not_text(self):
+        # String Builder would assign the literal "#PrioMax#-#pr#".
+        formula = next(s for s in self.m.steps
+                       if s.param("AssignToVariable") == "Cur_Prio")
+        self.assertEqual(formula.command_name, "Expression")
+
+    def test_k_counts_the_steps_at_this_priority(self):
+        bound = next(s for s in self.m.steps
+                     if s.command_name == "Loop Until"
+                     and s.param("VariableName") == "k")
+        self.assertEqual(bound.param("ValueVariable"), "Cur_StepsAtPrio")
+
+    def test_an_empty_priority_is_branched_around(self):
+        # The sweep covers a contiguous range, so a priority nobody uses
+        # still comes round. An MM4 loop is do-while, so without this
+        # the method runs a phantom pass -- and still reports Success.
+        guard = next(i for i, s in enumerate(self.m.steps)
+                     if s.command_name == "If"
+                     and s.param("VariableName") == "Cur_StepsAtPrio")
+        self.assertEqual(self.m.steps[guard].param("VariableValue"), "0")
+        self.assertLess(guard, self._loop("k"))
+
+    def test_the_script_is_asked_for_the_count_before_the_guard(self):
+        ask = next(i for i, s in enumerate(self.m.steps)
+                   if s.command_name == "Run Script"
+                   and self.m.steps[i - 1].param("Expression") == "prio")
+        guard = next(i for i, s in enumerate(self.m.steps)
+                     if s.command_name == "If"
+                     and s.param("VariableName") == "Cur_StepsAtPrio")
+        self.assertLess(ask, guard)

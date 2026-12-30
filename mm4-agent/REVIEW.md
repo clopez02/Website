@@ -117,3 +117,62 @@ Peak concurrency is 2 rather than 4 because in simulation the pipetting
 takes longer than the vacuums (4-5 s per slot against 3 s and 7.2 s).
 On the instrument the vacuums are minutes and the pipetting seconds, so
 the four overlap fully.
+
+## Task 13, the priority loop -- runs p1a, g1b, g1c, 29 Dec 2026
+
+Priority reorders **each protocol's own steps**, not the slots against
+each other: M4 is written `05, 02, 07@-1, 07@2, 06` and runs
+`07, 05, 02, 06, 07`. So the sweep has to enclose the step loop, not
+sit inside it, and `k` counts the steps at the current priority rather
+than the written step numbers.
+
+`AGENT Task11 Driver p1a.met`, 77 steps, M1-M4. **`result=Success`**,
+0 errors. The sweep and every row it emitted:
+
+| priority | steps | reagents by slot |
+|---|---|---|
+| 2 | 1 | `&+&+08+07` |
+| 1 | 1 | `&+&+02+&` |
+| 0 | 4 | `01+01+01+05`, `02+03+02+02`, `02+02+&+06`, `&+04+&+&` |
+| -1 | 1 | `&+&+&+07` |
+
+Python's `filter_to_priority` and `steps_at_priority_count` produce the
+same four rows, so the two sides agree on more than the shape.
+
+### The counter goes up
+
+Cyrus: *"we can't step -1 even if it accepts it"*. The sweep runs
+highest to lowest, so the loop counts `pr` from 0 to `PrioRange` and
+the method works the priority out as `#PrioMax#-#pr#`. That is an
+`Expression`, not a `String Builder`: a String Builder would assign the
+literal text.
+
+### An empty priority has to be branched around
+
+The sweep covers a contiguous range, so a priority nobody uses still
+comes round, and an MM4 loop is do-while. `gap.txt` is a batch with
+steps at 3 and 0, so 2 and 1 are empty.
+
+`AGENT Task11 Driver g1b.met` (guarded), **`result=Success`**:
+
+    prio=3 steps=1 ... reagents=01+&
+    prio=2 steps=0 (nobody at this priority; skipped)
+    [Comment] no steps at this priority; nothing to do
+    prio=1 steps=0 (nobody at this priority; skipped)
+    [Comment] no steps at this priority; nothing to do
+    prio=0 steps=1 ... reagents=02+03
+
+`AGENT Task11 Driver g1c.met` is the same method with the guard, its
+comment, its Else and its End If removed -- still balanced, so nothing
+structural catches it. **It also reports `result=Success`**, and runs
+two phantom passes:
+
+    prio=2 steps=0 (nobody at this priority; skipped)
+    prio=2 k=1 reagents=&+& vacuums=&+& cycles=&+& maxCycles=0
+    prio=1 steps=0 (nobody at this priority; skipped)
+    prio=1 k=1 reagents=&+& vacuums=&+& cycles=&+& maxCycles=0
+
+That is the whole argument for the guard: without it the method does
+not fail, it quietly does a pass of nothing. Here every slot is `&` so
+nothing is pipetted, but the result code cannot tell the two methods
+apart, and neither can `methodcheck`.

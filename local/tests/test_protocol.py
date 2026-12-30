@@ -347,3 +347,51 @@ class StepSizeIsGuarded(unittest.TestCase):
         import commands as C
         with self.assertRaises(ValueError):
             C.loop_until("prio", "minPrio", step_size=0)
+
+
+GAP_FIXTURE = os.path.join(os.path.dirname(__file__), "..", "..",
+                           "mm4-agent", "examples", "gap.txt")
+
+
+class PriorityOrdering(unittest.TestCase):
+    """Priority reorders a protocol's own steps, highest first, keeping
+    the written order within a priority."""
+
+    def setUp(self):
+        self.batch = [P.read(FIXTURE)[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_sweep_is_contiguous_and_descends(self):
+        self.assertEqual(P.priority_sweep(self.batch), [2, 1, 0, -1])
+        self.assertEqual(P.priority_range(self.batch), 4)
+
+    def test_a_filtered_slot_keeps_its_place(self):
+        # Dropping a slot with nothing at this priority would renumber
+        # every slot after it, and the method parses slots by position.
+        at2 = P.filter_to_priority(self.batch, 2)
+        self.assertEqual(len(at2), 4)
+        self.assertEqual([len(x.steps) for x in at2], [0, 0, 1, 1])
+
+    def test_the_count_is_the_busiest_slot(self):
+        self.assertEqual(
+            [P.steps_at_priority_count(self.batch, pr)
+             for pr in P.priority_sweep(self.batch)], [1, 1, 4, 1])
+
+    def test_a_priority_nobody_uses_counts_zero(self):
+        gap = list(P.read(GAP_FIXTURE).values())
+        self.assertEqual(P.priority_sweep(gap), [3, 2, 1, 0])
+        self.assertEqual([P.steps_at_priority_count(gap, pr)
+                          for pr in P.priority_sweep(gap)], [1, 0, 0, 1])
+
+    def test_run_order_is_priority_then_written_order(self):
+        # M4 is written 05, 02, 07@-1, 07@2, 06 and runs 07, 05, 02,
+        # 06, 07 -- the three at priority 0 keeping the order they were
+        # written in.
+        self.assertEqual(
+            [f"{s.reagent}@{s.priority}"
+             for s in P.in_priority_order(self.batch[3])],
+            ["07@2", "05@0", "02@0", "06@0", "07@-1"])
+
+    def test_the_run_order_holds_every_step_exactly_once(self):
+        for item in self.batch:
+            self.assertEqual(sorted(id(s) for s in P.in_priority_order(item)),
+                             sorted(id(s) for s in item.steps))
