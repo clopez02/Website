@@ -508,6 +508,49 @@ moving one column has 8.
 only what you mean to change. `methodcheck.py` now checks both of the things
 that were actually missing.
 
+### Tips: clear, load, pipette, eject
+
+**Cyrus's correction, 2026-12-29, and tasks 1-9 had all of it wrong.**
+
+```
+Set Tip Type(None)        <- CLEARS the head; this is all it is for
+Load Tips  (Tip Load)     <- from a real tip box
+Aspirate / Dispense
+Eject Tips (Tip Eject)
+```
+
+- **Never pipette from teach labware.** `Teach96_DDX` exists for physically
+  teaching coordinates. Every practice method up to task 9 placed it, so
+  none of them ever picked up a tip -- they told the simulator the head was
+  already holding teach tips, and it pipetted happily.
+- **`Set Tip Type` does not pick tips up.** The workspace has 120
+  `Load Tips` steps against 6 `Set Tip Type`, and all six set `None`.
+- **Buffer tips** are named per reagent (`TipsBuff_01`) and ejected **back
+  into their own box**, so the same tips serve the same buffer all run.
+- **Disposable sample tips** come from `TipsDisp_1 ... X` with a counter
+  `t += 1`, so a contaminated tip is never loaded twice, and are ejected to
+  **waste at `Loc_36`** (Cyrus set that location aside on 2026-12-29).
+- Pick the box with **`plateVariable`**, not by name: that is what lets a
+  counter choose it, and it is what the workspace does 183 times.
+- **The simulated head keeps its tips between runs.** Load without clearing
+  first and the run dies with *"can not have an existing tip type"* -- a
+  failure caused by the run before it, not by the method.
+
+`tools/tipfix.py` builds all four steps with proven parameters, and
+`methodcheck.py` refuses a method that gets any of it wrong.
+
+### Save and close a method before generating the next
+
+**Cyrus, 2026-12-29.** MM4 runs what is in its **tab**, not what is on disk.
+After generating a method, save and close it in MM4 before generating
+another, and look in MM4 to confirm the version is the one you mean. A
+method that looks empty in the editor is almost always a stale tab rather
+than an empty file -- all 29 generated methods read back with their steps
+intact while MM4 was showing some of them empty.
+
+The cheapest workaround when a run misbehaves for no reason: **write to a
+filename MM4 has never opened**. A fresh name cannot have a stale tab.
+
 ### How to choose an output, when nobody has said
 
 **Cyrus's rule, 2026-12-29.** The person asking can name the style they want

@@ -18,8 +18,9 @@ instrument on the network.
 
 ## The thing worth disagreeing with first
 
-**Four things on this platform report success while doing nothing, or while
-doing the wrong thing.** Each is written up where it was found:
+**Six things on this platform report success while doing nothing, or while
+doing the wrong thing.** Cyrus found the last two by reading the methods,
+which is worth knowing when weighing how much the checks here are catching. Each is written up where it was found:
 
 | | Looks like | Lesson |
 | --- | --- | --- |
@@ -27,6 +28,8 @@ doing the wrong thing.** Each is written up where it was found:
 | A method MM4 refused to load | identical to the above, from outside | [10](lessons/10-picking-the-output.md) |
 | A stale copy of a method MM4 already had open | the log honestly describes the **old** version | [04](lessons/04-one-column-one-transfer.md) |
 | A portrait well string read as landscape | the run succeeds, having pipetted the wrong wells | [10](lessons/10-picking-the-output.md) |
+| `Set Tip Type` instead of `Load Tips` | the run succeeds, having never picked up a tip | [11](lessons/11-tips-the-way-the-lab-does-them.md) |
+| Teach labware used as a tip box | the run succeeds, pipetting from labware meant for teaching coordinates | [11](lessons/11-tips-the-way-the-lab-does-them.md) |
 
 If any of those is wrong, or has a cause I have mis-attributed, that is the
 most useful thing to catch.

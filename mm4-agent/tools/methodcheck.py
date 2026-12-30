@@ -153,7 +153,14 @@ def check_inherited_worktable(parent_path: str) -> list[str]:
 
 def check(method_path: str) -> list[str]:
     """Every check, for one method."""
-    return check_pipetting_steps(method_path) + check_inherited_worktable(method_path)
+    problems = (check_pipetting_steps(method_path)
+                + check_inherited_worktable(method_path))
+    try:
+        from tipfix import check_tips
+        problems += check_tips(Method.read(method_path))
+    except Exception as exc:         # a broken tip check must not hide the rest
+        problems.append(f"could not check tips: {exc}")
+    return problems
 
 
 if __name__ == "__main__":
