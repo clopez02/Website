@@ -32,6 +32,13 @@ here when a task proves it wrong.
     method that ends mid-air is a failure however well it pipetted. Cyrus's
     standing rule, 2026-12-29, for every platform.
 
+11. **A method is verified only once it has actually run.** Static checks, a
+    clean open in the Method Editor and a read of the generated code prove
+    nothing on their own. Start the method through VENUS itself, native Run or
+    the WebAPI, and read the trace. Until that has happened the method is
+    written, not verified, and must be described that way. Cyrus's standing
+    rule, 2026-12-29, for every platform.
+
 ## Method files
 
 - A native method is a set of files with one name: `.med` (what the Method
