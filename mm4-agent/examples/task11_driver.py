@@ -18,9 +18,19 @@ template is not patched; this computes it.
 Four nested structures, outermost first:
 
     k    step of the protocol        1 .. maxSteps
+    pm   priority, highest first     1 .. PrioRange
     c    cycle within the step       1 .. Cur_CyclesMax
-    p    slot                        0 .. Cur_ActiveSlots
+    p    slot                        0 .. Cur_SlotCount
+    s    pass within the transfer    1 .. Cur_Pass
          skip if this slot is done, else wait for its vacuum and run it
+
+Task 12 added ``s``: a volume larger than a tip becomes several passes
+of the same transfer, and the pass loop is the innermost thing of all.
+It sits **inside** the slot body and after the tips, which is what makes
+the passes reuse one set of tips -- the source and the destination do
+not change between them. Its bound is the slot's own pass count and not
+a maximum across slots, because there is nothing to keep in step: the
+passes of one step happen back to back on one plate.
 """
 import hashlib
 import shutil
@@ -47,6 +57,9 @@ WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
 #: slot body and a Go To Label that jumps to it.
 #: Cyrus's name for it, 2026-12-30.
 CONTINUE = "Continue"
+#: The second delimiter, between the passes inside one slot's entry.
+#: ``+`` still separates the slots. See protocol.pass_volumes_for.
+PASS = "~"
 SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
 PROTOCOL_FILE = SCRIPTS_DIR + r"\deck.txt"
 
@@ -181,8 +194,14 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
         # everything else. Cyrus: "just to keep execution strategy
         # similar (and if plates have different wells on/off), also
         # easier for operators to recover if all structured the same".
-        C.list_parser("Cur_AspVIs", "p", "Cur_AspVI"),
-        C.list_parser("Cur_DispVIs", "p", "Cur_DispVI"),
+        C.list_parser("Cur_AspVIs", "p", "Cur_AspVIList"),
+        C.list_parser("Cur_DispVIs", "p", "Cur_DispVIList"),
+        # Task 12. How many tipfuls this slot's step takes, and what
+        # each one is -- both parsed out per slot like everything
+        # else, and both still lists, because a slot's entry holds one
+        # value per pass.
+        C.list_parser("Cur_Passes", "p", "Cur_Pass"),
+        C.list_parser("Cur_PassVols", "p", "Cur_PassVolList"),
         C.assign(f"{SUBMETHODS}\\AGENT #Cur_VacProf##p#{tag}.met",
                  "Cur_VacProfPath"),
         C.list_parser("Cur_Priorities", "p", "Cur_Priority"),
@@ -238,8 +257,34 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.assign("True", "bool_TipsStart"))
     steps.append(C.end_if())
 
+    # The pass loop. Everything above it happens once per transfer;
+    # everything in it happens once per tipful.
+    #
+    # The tips are loaded above and ejected nowhere near here, which is
+    # the reuse task 12 asks for: the passes of one step go from the
+    # same buffer to the same wells, so throwing the tips away between
+    # them would be waste and a contamination risk for no gain.
+    #
+    # Begin Loop writes s = 0 every time the slot body is entered, so
+    # the counter cannot carry over from the slot before -- which is
+    # the EVO failure this task exists to avoid, where a split-volume
+    # loop ran with a count left behind by the previous plate and
+    # stopped at 48 of 96 samples. Proved by the log, not by this
+    # comment: BIG1 needs three passes at step 1 where BIG2 needs one,
+    # and the reverse at step 3.
+    steps.append(C.begin_loop("s"))
+    steps.append(C.list_parser("Cur_AspVIList", "s", "Cur_AspVI",
+                               delimiter=PASS))
+    steps.append(C.list_parser("Cur_DispVIList", "s", "Cur_DispVI",
+                               delimiter=PASS))
+    steps.append(C.list_parser("Cur_PassVolList", "s", "Cur_PassVol",
+                               delimiter=PASS))
+    steps.append(C.comment("AGENT pass #s# of #Cur_Pass#, #Cur_PassVol#uL, "
+                           "#BufferSource# -> #Cur_DestPlate#"))
     steps.append(C.aspirate("BufferSource", vi_variable="Cur_AspVI"))
     steps.append(C.dispense("Cur_DestPlate", vi_variable="Cur_DispVI"))
+    steps.append(C.loop_until("s", "Cur_Pass"))
+
     steps.append(C.assign("#TipSource#", "temp_TipSource"))
 
     # The variable's NAME cannot be interpolated, so one branch per slot.

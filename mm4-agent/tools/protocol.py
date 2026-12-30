@@ -46,6 +46,53 @@ SLOTS = 4
 #: Blank priority. Cyrus: "default = 0 or null".
 DEFAULT_PRIORITY = 0
 
+#: What one tip can hold, in microlitres -- the thing that makes a
+#: transfer need more than one pass.
+#:
+#: The boxes on this deck are DDX-96-1250F, so 1250 uL of tip, and the
+#: working figure is below that: a tip filled to its brim is a tip that
+#: drips on the way across the deck, and the VVP96 needs air above the
+#: liquid for the blowout. 1000 is a round number under the nominal
+#: capacity, not a measured one.
+#:
+#: **This is a placeholder, like the labware definition it comes from.**
+#: The real figure belongs here before anything runs on an instrument,
+#: and because every split is derived from it, changing it here changes
+#: the method, the script and the checks together.
+TIP_CAPACITY = 1000.0
+
+
+def split_volume(volume: float, capacity: float = TIP_CAPACITY) -> list[float]:
+    """One step's volume as the passes it takes, in order.
+
+    Full tips first and the remainder last, which is the shape Cyrus
+    described on EVO: *"set it to the span except on the last pass where
+    it is the partial span"*. 2500 uL at 1000 is ``[1000, 1000, 500]``;
+    anything at or under the capacity is a single pass, so every
+    protocol written before this existed splits into exactly what it
+    already did.
+
+    An even split (834, 833, 833) is the alternative, and it avoids a
+    last pass small enough to pipette badly. It is not what he
+    described, so it is not what this does -- see the question in
+    REVIEW.md.
+    """
+    if capacity <= 0:
+        raise ValueError(f"tip capacity {capacity} is not a capacity")
+    if volume <= 0:
+        raise ValueError(f"volume {volume} does not need any passes")
+    passes = []
+    left = float(volume)
+    # Subtract rather than divide: a float division of 3000/1000 can
+    # land on 2.9999999999999996, and ceil() of that is 3 only by luck.
+    # The epsilon is what keeps a volume exactly at the capacity to one
+    # pass instead of a second pass of ~0 uL.
+    while left > capacity + 1e-9:
+        passes.append(capacity)
+        left -= capacity
+    passes.append(round(left, 6))
+    return passes
+
 #: How long each vacuum profile really takes, in seconds (Cyrus,
 #: 2026-12-30). These are the numbers the instrument will use.
 VACUUM_SECONDS = {"Standard_Vac": 25.0, "Pulse_Vac": 60.0}
@@ -113,6 +160,11 @@ class Step:
     @property
     def wells_on(self) -> int:
         return 96 if self.wells is None else self.wells.count("1")
+
+    @property
+    def passes(self) -> list[float]:
+        """The volumes of this step's passes, in order. One when it fits."""
+        return split_volume(self.volume)
 
     @property
     def buffer_source(self) -> str:
@@ -440,14 +492,15 @@ def in_priority_order(item: "Protocol | None") -> list["Step"]:
     return sorted(item.steps, key=lambda s: -s.priority)
 
 
-def expected_transfers(protocols: list["Protocol | None"]
-                       ) -> list[tuple[str, str]]:
-    """Every ``(source plate, destination plate)`` the batch should do.
+def walk(protocols: list["Protocol | None"]
+         ) -> list[tuple[int, int, int, int, "Step"]]:
+    """Every ``(k, priority, cycle, slot, step)`` the driver will reach.
 
-    In the order the driver runs them, so a log can be compared against
-    it pair for pair rather than only counted. The nesting mirrors the
-    method exactly: step, then priority from the top down, then cycle,
-    then slot.
+    One entry per time round the innermost slot body -- so **before**
+    the split into passes, which happens inside that body. The nesting
+    mirrors the method exactly: step, then priority from the top down,
+    then cycle, then slot. Everything else expected of a run is derived
+    from this one walk, so the orders cannot disagree with each other.
     """
     out = []
     top, bottom = priority_bounds(protocols)
@@ -460,8 +513,77 @@ def expected_transfers(protocols: list["Protocol | None"]
                         continue
                     if cycle > step.cycles:
                         continue
-                    out.append((step.buffer_source, f"RPC_{slot + 1:02d}"))
+                    out.append((k, mask, cycle, slot, step))
     return out
+
+
+def expected_transfers(protocols: list["Protocol | None"]
+                       ) -> list[tuple[str, str]]:
+    """Every ``(source plate, destination plate)`` the batch should do.
+
+    In the order the driver runs them, so a log can be compared against
+    it pair for pair rather than only counted. **One entry per pass**:
+    a step whose volume needs two tipfuls visits both plates twice, and
+    that is what the log will show.
+    """
+    return [(step.buffer_source, f"RPC_{slot + 1:02d}")
+            for _, _, _, slot, step in walk(protocols)
+            for _ in step.passes]
+
+
+def expected_pass_volumes(protocols: list["Protocol | None"]) -> list[float]:
+    """The volume of every pass, in the same order as expected_transfers.
+
+    The pair is what makes an over-capacity run checkable: the transfers
+    say where, these say how much, and a split that drops a pass or
+    rounds one wrong shows up in one or the other.
+    """
+    return [volume for _, _, _, _, step in walk(protocols)
+            for volume in step.passes]
+
+
+def expected_tip_loads(protocols: list["Protocol | None"]) -> int:
+    """How many times the head should load tips.
+
+    The driver keeps the tips on while the tip source does not change,
+    so this counts changes of source rather than transfers -- and the
+    passes of one step never change it, which is the reuse the task is
+    about. Far fewer loads than transfers is the point; equal numbers
+    would mean the reuse is not happening.
+    """
+    loads, held = 0, None
+    for _, _, _, _, step in walk(protocols):
+        if step.tips_source != held:
+            loads += 1
+            held = step.tips_source
+    return loads
+
+
+def passes_for(protocols: list["Protocol | None"], k: int) -> str:
+    """``Cur_Passes`` for step ``k``: how many tipfuls each slot needs."""
+    return field_for(protocols, k, lambda step: len(step.passes))
+
+
+def pass_volumes_for(protocols: list["Protocol | None"], k: int,
+                     inner: str = "~") -> str:
+    """``Cur_PassVols``: the slot list, each slot's passes joined by ``~``.
+
+    Two delimiters, because the value is two-dimensional: ``+`` between
+    slots as everywhere else, and a second one between the passes within
+    a slot. MM4's List Parser takes the delimiter as a parameter, so the
+    driver parses the slot out with ``+`` and then the pass out of that
+    with ``~``. The character has to be one the VI string cannot
+    contain, which rules out ``,`` and ``;``.
+    """
+    return field_for(
+        protocols, k,
+        lambda step: inner.join(_num(v) for v in step.passes))
+
+
+def _num(volume: float) -> str:
+    """``700`` not ``700.0``, matching what the script writes into the VI."""
+    text = f"{volume:.4f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _step_at(item: "Protocol | None", k: int) -> "Step | None":

@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mm4-agent" / "tools"))
 
-from runlog import parse, _columns  # noqa: E402
+from runlog import parse, whole_run, _columns  # noqa: E402
 
 
 SUCCESS = """\
@@ -270,3 +270,82 @@ class ReadingSubmethods(unittest.TestCase):
             "A 'Aspirate(VVP96)' command has a logic or parameter error")
         run = parse(failing)[0]
         self.assertIn("logic or parameter error", run.failure)
+
+
+# What a concurrent run looks like. The thing to notice is that a
+# concurrently-started submethod is logged as a top-level **Process**,
+# not as a SubProcess -- the 2026-12-30 driver log contains no
+# SubProcess line at all -- and its lines are interleaved with the
+# parent's. Trimmed from that log.
+CONCURRENT = """\
+12/30/2026 03:10:00.1 Process 'Driver.met' MethodStarted
+12/30/2026 03:10:00.2 Process 'Driver.met'[0] 'Comment' CommandStarted
+12/30/2026 03:10:00.2 [Comment] build abc12345
+12/30/2026 03:10:00.3 Process 'Driver.met'[0] 'Comment' CommandCompleted
+12/30/2026 03:10:01.0 Process 'Submethods\\Vac0.met' MethodStarted
+12/30/2026 03:10:01.1 Process 'Submethods\\Vac0.met'[0] 'Wait' CommandStarted
+12/30/2026 03:10:01.2 Process 'Driver.met'[7] 'Aspirate(VVP96)' CommandStarted
+12/30/2026 03:10:01.2 [Lynx.Aspirate(VVP96).VVP96] Plate 'Buffer_01', column/row offset (0, 0), 1
+12/30/2026 03:10:01.2 [Lynx.Aspirate(VVP96).VVP96] Aspirate parameters (1): Ch:A01 1000.0uL/1.2uL
+12/30/2026 03:10:01.3 Process 'Driver.met'[7] 'Aspirate(VVP96)' CommandCompleted
+12/30/2026 03:10:01.4 Process 'Submethods\\Vac0.met' MethodCompleted
+12/30/2026 03:10:02.0 Process 'Submethods\\Vac1.met' MethodStarted
+12/30/2026 03:10:02.2 Process 'Driver.met'[8] 'Dispense(VVP96)' CommandStarted
+12/30/2026 03:10:02.2 [Lynx.Dispense(VVP96).VVP96] Plate 'RPC_01', column/row offset (0, 0), 1
+12/30/2026 03:10:02.2 [Lynx.Dispense(VVP96).VVP96] Dispense parameters (1): Ch:A01 1000.0uL/1.2uL
+12/30/2026 03:10:02.3 Process 'Driver.met'[8] 'Dispense(VVP96)' CommandCompleted
+12/30/2026 03:10:02.9 Process 'Submethods\\Vac1.met' MethodCompleted
+12/30/2026 03:10:03.0 Process 'Driver.met' MethodCompleted
+12/30/2026 03:10:03.0 3 of 3 method(s) completed successfully.
+"""
+
+
+class AConcurrentRunIsOneRun(unittest.TestCase):
+    """parse() splits at every SubProcess; whole_run() does not.
+
+    With concurrency on, the parent's lines are interleaved with its
+    children's. Read fragment by fragment, a 48-transfer run came back
+    as dozens of two-line runs with every count wrong -- which is how
+    the task 12 checker first reported one transfer where there were
+    48.
+    """
+
+    def test_parse_alone_chops_the_parent_up(self):
+        # Not a complaint about parse: this is the behaviour whole_run
+        # exists to work around, pinned so a change to one is noticed.
+        runs = parse(CONCURRENT)
+        self.assertGreater(len(runs), 1)
+        self.assertEqual(runs[0].method, "Driver.met")
+        # The parent's own fragment ends where its first child begins,
+        # so it has no summary line and cannot be judged at all.
+        self.assertIsNone(runs[0].completed_methods)
+
+    def test_whole_run_keeps_the_span(self):
+        run = whole_run(CONCURRENT, "Driver.met")
+        self.assertTrue(run.succeeded)
+        self.assertEqual((run.completed_methods, run.total_methods), (3, 3))
+
+    def test_it_sees_both_halves_of_the_transfer(self):
+        run = whole_run(CONCURRENT, "Driver.met")
+        self.assertEqual(run.visits(),
+                         [("Aspirate", "Buffer_01", 0, 0),
+                          ("Dispense", "RPC_01", 0, 0)])
+
+    def test_the_events_are_the_parent_own(self):
+        # The child's 'Wait' is in the span but is not the parent's step.
+        run = whole_run(CONCURRENT, "Driver.met")
+        self.assertNotIn("Wait", [e.command for e in run.events])
+        self.assertEqual([e.command for e in run.started_steps],
+                         ["Comment", "Aspirate(VVP96)", "Dispense(VVP96)"])
+
+    def test_a_concurrent_child_is_logged_as_a_top_level_process(self):
+        # Which is exactly why parse() cannot keep the run together:
+        # it has no way to tell a child's MethodStarted from a new run.
+        self.assertNotIn("SubProcess", CONCURRENT)
+        self.assertEqual([r.method for r in parse(CONCURRENT)],
+                         ["Driver.met", "Submethods\\Vac0.met",
+                          "Submethods\\Vac1.met"])
+
+    def test_a_method_that_did_not_run_is_an_error_not_an_empty_run(self):
+        with self.assertRaises(LookupError):
+            whole_run(CONCURRENT, "Nothing.met")

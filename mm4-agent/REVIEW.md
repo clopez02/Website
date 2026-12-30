@@ -397,3 +397,82 @@ driver and submethods to `Methods\Checkpoints\<label>\` first.
   real now rather than a switch the script ignored; an error-paused
   method blocks the next run and the GUI both, so clearing it is a
   step of its own.
+
+---
+
+## Task 12, 2026-12-30 evening -- volumes over one tip
+
+Written up in [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md).
+The pass loop `s` is the innermost of five, inside the slot body and
+after the tips; its bound is the slot's own pass count rather than a
+maximum across slots, because the passes of one step run back to back
+on one plate and nothing waits on them. The VIs became two-dimensional
+and carry two delimiters, `+` between slots and `~` between passes.
+
+**Not yet run.** See "the user level" below.
+
+### A question for you: the small last pass
+
+The split is full tips first and the remainder last -- 2500 uL becomes
+1000 + 1000 + 500 -- which is the shape you described on EVO. It falls
+out badly at one place: 1001 uL at a 1000 uL tip is a full tip and then
+**1 uL**, which is not a volume anyone wants pipetted.
+
+An even split (834, 833, 833) never produces one. It is not what you
+described, so it is not what this does; the script logs a note when the
+last pass is under a tenth of a tip and runs anyway. Say which you want
+and it is a one-line change in two places -- `protocol.split_volume`
+and the script's `Split`, which the tests already hold to each other.
+
+### The tip capacity is a placeholder
+
+`TIP_CAPACITY = 1000 uL`, in `protocol.py` and in the script, both
+flagged. The boxes are DDX-96-1250F and that definition is itself the
+placeholder we have been working around, so this is a round number
+under the nominal 1250 rather than a measured working volume. Every
+split is derived from it, so the real figure changes the method, the
+script and the checks together.
+
+### The user level
+
+MM4 restarted into user level `User`. Every method this generator
+writes inherits `UserPermission = False` from the NGS worktable
+template it copies, and MM4 refuses those at the User level with
+`MethodPermissionLevelNotUser` -- `StartMethod` returns it and nothing
+is written to the log at all. The remote API cannot log in, and no
+password is typed from here.
+
+Either log in as Manager or Administrator when you are back, or say the
+word and the generator will set `UserPermission = True` on the methods
+it writes. That is the driver and its vacuum submethods and nothing
+else: no workspace setting, no user level, no password, your own
+methods untouched.
+
+### Three checks that were not checking
+
+Found while building this, all of them things that had been reporting
+cleanly or noisily for days without meaning anything:
+
+- **`methodcheck.py` ran two of its checks never.** Its CLI block sat
+  in the middle of the file and raised `SystemExit`, so `unbalanced`
+  and `missing_submethods`, defined below it, did not exist when it ran
+  as a script -- the balance check, for the exact `End If` / `Loop
+  Until` fault you warned about, was among them.
+- **`methodcheck.py` flagged every pipetting step there has ever
+  been.** A VI held in a variable has no per-well parameters by design.
+  Two false problems on every driver meant its exit code was always 1.
+- **`runlog.parse` could not see a concurrent run whole.** A
+  concurrent submethod is logged as a top-level `Process`, not a
+  `SubProcess`, with its lines interleaved among the parent's, so the
+  parent comes back as dozens of two-line fragments. A 48-transfer run
+  checked out as a 1-transfer run. `runlog.whole_run` takes the span to
+  the `N of M method(s)` line instead.
+
+### Starting MM4 from cold blocks the remote API
+
+Three modal dialogs in a row -- a password-settings notice, the Log In
+box, and **Initialize Workspace Hardware** -- and while any is up every
+remote command returns `ApplicationBlocked`, including
+`GetApplicationState`, which still reports the workspace and the
+worktable as though all were well. Worth knowing before chasing the
+network.

@@ -68,7 +68,16 @@ def check_pipetting_steps(method_path: str) -> list[str]:
                 f"will say so only in its Output pane.")
         wells = {name.split(".", 1)[0] for name in step.parameters
                  if "." in name and len(name.split(".", 1)[0]) == 3}
-        if not wells:
+        # A VI held in a variable is the other way to carry the per-well
+        # data, and the one every method built here uses:
+        # inputDataType 2 with inputDataName ",,;Name". There are no
+        # per-well parameters at all then, and there should not be --
+        # this check used to report two problems on every driver that
+        # has ever run, which made its exit code useless and trained
+        # the reader to ignore its output.
+        from_variable = (step.parameters.get("inputDataType", ("", ""))[1].strip() == "2"
+                         and step.parameters.get("inputDataName", ("", ""))[1].strip())
+        if not wells and not from_variable:
             problems.append(
                 f"step [{index}] {step.command_name}: no per-well blocks. "
                 f"MM4 will refuse to load the method, and will say so only in "
@@ -171,17 +180,6 @@ def check(method_path: str) -> list[str]:
     return problems
 
 
-if __name__ == "__main__":
-    import sys
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: methodcheck.py <method.met>")
-    found = check(sys.argv[1])
-    for line in found:
-        print(line)
-    print("ok" if not found else f"{len(found)} problem(s)")
-    raise SystemExit(1 if found else 0)
-
-
 def missing_submethods(method, methods_dir=None) -> list[str]:
     """Every submethod a `Run Sub` names by filename must exist.
 
@@ -259,3 +257,22 @@ def unbalanced(method) -> list[str]:
                 + ("; MM4 may report this as an error on a later "
                    "Loop Until instead" if what == "If" else ""))
     return problems
+
+
+# Last in the file on purpose. It used to sit in the middle, and the
+# SystemExit it raises meant everything defined below it was never
+# executed when this module was run as a script -- so `unbalanced` and
+# `missing_submethods` did not exist, `check` raised NameError, and the
+# CLI printed "could not check tips: name 'unbalanced' is not defined"
+# while reporting the run as 3 problems rather than as two checks that
+# never happened. Imported, the same code worked, which is why the
+# tests did not see it.
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: methodcheck.py <method.met>")
+    found = check(sys.argv[1])
+    for line in found:
+        print(line)
+    print("ok" if not found else f"{len(found)} problem(s)")
+    raise SystemExit(1 if found else 0)

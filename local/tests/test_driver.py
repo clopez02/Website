@@ -73,15 +73,15 @@ class TheDriverIsWellFormed(unittest.TestCase):
             elif name in ("Else", "Else If"):
                 self.assertGreater(depth, 0, f"{name} outside an If")
 
-    def test_the_four_loops_are_k_then_pm_then_c_then_p(self):
+    def test_the_five_loops_are_k_then_pm_then_c_then_p_then_s(self):
         opened = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Begin Loop"]
-        self.assertEqual(opened, ["k", "pm", "c", "p"])
+        self.assertEqual(opened, ["k", "pm", "c", "p", "s"])
 
     def test_the_loops_close_innermost_first(self):
         closed = [s.param("VariableName") for s in self.m.steps
                   if s.command_name == "Loop Until"]
-        self.assertEqual(closed, ["p", "c", "pm", "k"])
+        self.assertEqual(closed, ["s", "p", "c", "pm", "k"])
 
     def test_each_loop_counts_against_its_own_bound(self):
         # The counter in VariableName, the bound in ValueVariable. Reversed,
@@ -89,9 +89,9 @@ class TheDriverIsWellFormed(unittest.TestCase):
         # what Cyrus's step 51 did.
         bounds = {s.param("VariableName"): s.param("ValueVariable")
                   for s in self.m.steps if s.command_name == "Loop Until"}
-        self.assertEqual(bounds, {"p": "Cur_SlotCount",
+        self.assertEqual(bounds, {"s": "Cur_Pass", "p": "Cur_SlotCount",
                                   "c": "Cur_CyclesMax", "pm": "PrioRange",
-                          "k": "maxSteps"})
+                                  "k": "maxSteps"})
 
     def test_every_step_has_a_vid(self):
         for s in self.m.steps:
@@ -683,10 +683,14 @@ class TheVisComeDownAsLists(unittest.TestCase):
         self.m = _driver()
 
     def test_both_vis_are_parsed_per_slot(self):
+        # Two parses each now: the slot's entry out of the batch list,
+        # then the pass's VI out of that entry.
         parsed = {s.param("ListVariable"): s.param("OutputVariable")
                   for s in self.m.steps if s.command_name == "ListParser"}
-        self.assertEqual(parsed.get("Cur_AspVIs"), "Cur_AspVI")
-        self.assertEqual(parsed.get("Cur_DispVIs"), "Cur_DispVI")
+        self.assertEqual(parsed.get("Cur_AspVIs"), "Cur_AspVIList")
+        self.assertEqual(parsed.get("Cur_DispVIs"), "Cur_DispVIList")
+        self.assertEqual(parsed.get("Cur_AspVIList"), "Cur_AspVI")
+        self.assertEqual(parsed.get("Cur_DispVIList"), "Cur_DispVI")
 
     def test_the_transfers_use_the_parsed_ones(self):
         asp = next(s for s in self.m.steps
@@ -700,7 +704,7 @@ class TheVisComeDownAsLists(unittest.TestCase):
         names = [s.command_name for s in self.m.steps]
         parse = max(i for i, s in enumerate(self.m.steps)
                     if s.command_name == "ListParser"
-                    and s.param("ListVariable").endswith("VIs"))
+                    and s.param("ListVariable").endswith(("VIs", "VIList")))
         self.assertLess(parse, names.index("Aspirate(VVP96)"))
 
     def test_nothing_sets_a_tip_type(self):
@@ -729,3 +733,83 @@ class TheSlotLoopCountsPositions(unittest.TestCase):
         want = PP.expected_transfers(batch)
         self.assertTrue(any(dst == "RPC_03" for _, dst in want))
         self.assertFalse(any(dst in ("RPC_02", "RPC_04") for _, dst in want))
+
+
+class VolumesThatExceedOneTip(unittest.TestCase):
+    """Task 12: the pass loop, and the tips it must not throw away."""
+
+    def setUp(self):
+        self.m = _driver()
+        self.names = _names(self.m)
+
+    def _index(self, predicate) -> int:
+        return next(i for i, s in enumerate(self.m.steps) if predicate(s))
+
+    def test_the_pass_loop_is_the_innermost_thing(self):
+        begin_s = self._index(lambda s: s.command_name == "Begin Loop"
+                              and s.param("VariableName") == "s")
+        begin_p = self._index(lambda s: s.command_name == "Begin Loop"
+                              and s.param("VariableName") == "p")
+        end_s = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "s")
+        end_p = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "p")
+        self.assertLess(begin_p, begin_s)
+        self.assertLess(end_s, end_p)
+
+    def test_the_bound_is_this_slot_own_pass_count(self):
+        # Not a maximum across slots, unlike cycles: the passes of one
+        # step run back to back on one plate, so there is nothing to
+        # keep the slots in step on.
+        until = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "s")
+        self.assertEqual(self.m.steps[until].param("ValueVariable"),
+                         "Cur_Pass")
+
+    def test_the_transfers_are_inside_the_pass_loop(self):
+        begin_s = self._index(lambda s: s.command_name == "Begin Loop"
+                              and s.param("VariableName") == "s")
+        end_s = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "s")
+        for command in ("Aspirate(VVP96)", "Dispense(VVP96)"):
+            at = self.names.index(command)
+            self.assertTrue(begin_s < at < end_s, command)
+
+    def test_the_tips_are_loaded_outside_it(self):
+        # This is the reuse. Loading inside the pass loop would throw
+        # a set of tips away per tipful, for a source and destination
+        # that have not changed.
+        begin_s = self._index(lambda s: s.command_name == "Begin Loop"
+                              and s.param("VariableName") == "s")
+        end_s = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "s")
+        for command in ("Load Tips(VVP96)", "Eject Tips(VVP96)"):
+            for i, name in enumerate(self.names):
+                if name == command:
+                    self.assertFalse(begin_s < i < end_s,
+                                     f"{command} at {i} is inside the "
+                                     f"pass loop")
+
+    def test_the_pass_lists_are_split_on_the_second_delimiter(self):
+        inner = {s.param("ListVariable"): s.param("Delimiter")
+                 for s in self.m.steps if s.command_name == "ListParser"}
+        self.assertEqual(inner["Cur_AspVIList"], D.PASS)
+        self.assertEqual(inner["Cur_DispVIList"], D.PASS)
+        self.assertEqual(inner["Cur_PassVolList"], D.PASS)
+        # and the slot-level ones still use "+"
+        self.assertEqual(inner["Cur_AspVIs"], "+")
+        self.assertEqual(inner["Cur_Passes"], "+")
+
+    def test_the_counter_is_reset_on_every_entry_to_the_slot_body(self):
+        # The EVO failure this task exists to avoid: a split-volume
+        # loop carrying a count left by the plate before it, which
+        # stopped a run at 48 of 96 samples. Begin Loop writes the
+        # start value, so it has to BE the start value.
+        begin_s = self._index(lambda s: s.command_name == "Begin Loop"
+                              and s.param("VariableName") == "s")
+        self.assertEqual(self.m.steps[begin_s].param("VariableValue"), "0")
+
+    def test_the_vacuum_waits_for_every_pass_to_finish_first(self):
+        end_s = self._index(lambda s: s.command_name == "Loop Until"
+                            and s.param("VariableName") == "s")
+        self.assertLess(end_s, self.names.index("Run Sub"))

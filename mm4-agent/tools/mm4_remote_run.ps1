@@ -53,6 +53,28 @@ $state = "$($x.Args[0])"
 "GetApplicationState: $($x.Result)  state=$state"
 if ($state -notmatch "SimulationMode") { "NOT in simulation - refusing to start."; $c.Disconnect(); exit 1 }
 
+# -StopOnly clears a run that ended ErrorPaused and does nothing else. It has
+# to short-circuit HERE, before the start path: left further down it fell
+# through to StartMethod('') first, which MM4 rejects but which is still a
+# start attempt against a workspace somebody may be using.
+if ($StopOnly) {
+  $p = Call "GetProcessPausedFormActive" @($null, $null, $null)
+  if ($p.Args[0]) {
+    "paused form active (continue=$($p.Args[1]) retry=$($p.Args[2])) - closing it"
+    $x = Call "CloseActiveProcessPausedForm" @($false, $false)
+    "CloseActiveProcessPausedForm: $($x.Result)"
+  } else {
+    $x = Call "StopMethod" @()
+    "StopMethod: $($x.Result)"
+  }
+  Start-Sleep -Seconds 2
+  $st = Call "GetApplicationState" @($null, $null, $null)
+  "state now: $($st.Args[0])"
+  $c.Disconnect()
+  "Disconnected."
+  exit 0
+}
+
 # Remember where the workspace log ends, so afterwards we can tell whether
 # this run actually produced anything. Nothing else is reliable: see the
 # checks below.
@@ -100,14 +122,6 @@ if ($p.Args[0]) {
 } else {
   $x = Call "StopMethod" @()
   "StopMethod: $($x.Result)"
-}
-if ($StopOnly) {
-  Start-Sleep -Seconds 2
-  $st = Call "GetApplicationState" @($null, $null, $null)
-  "state now: $($st.Args[0])"
-  $c.Disconnect()
-  "Disconnected."
-  exit 0
 }
 
 Start-Sleep -Seconds 3

@@ -16,6 +16,10 @@ import protocol as P
 FIXTURE = os.path.join(os.path.dirname(__file__), "..", "..", "mm4-agent",
                        "examples", "protocols.txt")
 
+_MM4 = os.path.join(os.path.dirname(__file__), "..", "..", "mm4-agent")
+CSHARP = os.path.join(_MM4, "scripts", "AGENT_Protocol.cs")
+DECK_BIG = os.path.join(_MM4, "examples", "deck-big.txt")
+
 
 class ReadingTheSchema(unittest.TestCase):
 
@@ -457,13 +461,16 @@ class TheProtocolsLiveInCSharp(unittest.TestCase):
         self.lib = P.read_csharp(CSHARP)
 
     def test_it_reads_cyrus_four(self):
-        # M1-M4 are his. BROKEN and MASK8 are fixtures: one with a
-        # wells mask so the empty-group VI has something to produce,
-        # one with zero cycles so the init validation has something to
-        # refuse. Both should come out before this goes near an
-        # instrument; BROKEN cannot run while the validation stands.
+        # M1-M4 are his. The rest are fixtures: MASK8 has a wells mask
+        # so the empty-group VI has something to produce, BROKEN has
+        # zero cycles so the init validation has something to refuse,
+        # and BIG1/BIG2 have volumes larger than a tip so task 12's
+        # pass loop has something to split. All four should come out
+        # before this goes near an instrument; BROKEN cannot run while
+        # the validation stands.
         self.assertEqual(sorted(self.lib),
-                         ["BROKEN", "M1", "M2", "M3", "M4", "MASK8"])
+                         ["BIG1", "BIG2", "BROKEN", "M1", "M2", "M3",
+                          "M4", "MASK8"])
 
     def test_it_matches_the_protocols_cyrus_wrote_out(self):
         # protocols.txt is his M1-M4 verbatim. If the C# ever stops
@@ -486,7 +493,7 @@ class TheProtocolsLiveInCSharp(unittest.TestCase):
     def test_the_helper_overloads_are_not_read_as_steps(self):
         # S(...) is defined three times further down the file; only the
         # Library() block counts.
-        self.assertEqual(sum(len(p.steps) for p in self.lib.values()), 18)
+        self.assertEqual(sum(len(p.steps) for p in self.lib.values()), 24)
 
     def test_a_file_with_no_library_is_refused(self):
         import tempfile
@@ -590,3 +597,149 @@ class TheFixturesAreWhatTheyClaim(unittest.TestCase):
         # prove and the negative control quietly stops being one.
         step = P.read_csharp(CSHARP)["BROKEN"].steps[0]
         self.assertEqual(step.cycles, 0)
+
+
+class VolumesThatExceedOneTip(unittest.TestCase):
+    """Task 12. A transfer larger than a tip becomes several passes."""
+
+    def test_a_volume_that_fits_is_one_pass(self):
+        self.assertEqual(P.split_volume(700), [700.0])
+
+    def test_exactly_one_tipful_is_one_pass(self):
+        # The boundary. An off-by-one here gives a second pass of 0 uL,
+        # which MM4 would take and pipette as a real aspirate.
+        self.assertEqual(P.split_volume(P.TIP_CAPACITY), [P.TIP_CAPACITY])
+
+    def test_full_tips_first_and_the_remainder_last(self):
+        self.assertEqual(P.split_volume(2500), [1000.0, 1000.0, 500.0])
+        self.assertEqual(P.split_volume(1800), [1000.0, 800.0])
+
+    def test_an_exact_multiple_does_not_gain_an_empty_pass(self):
+        self.assertEqual(P.split_volume(3000), [1000.0, 1000.0, 1000.0])
+
+    def test_the_passes_add_up_to_the_volume(self):
+        for volume in (1, 250, 700, 999, 1000, 1001, 1800, 2500, 3000, 12345):
+            self.assertAlmostEqual(sum(P.split_volume(volume)), volume,
+                                   places=6, msg=f"{volume} uL")
+
+    def test_a_tiny_last_pass_is_produced_not_hidden(self):
+        # 1001 uL is a full tip and then 1 uL. The split does not
+        # round it away or level the passes: that is a decision for
+        # Cyrus, and silently doing either would be worse.
+        self.assertEqual(P.split_volume(1001), [1000.0, 1.0])
+
+    def test_no_volume_is_not_a_transfer(self):
+        for bad in (0, -5):
+            with self.assertRaises(ValueError):
+                P.split_volume(bad)
+
+    def test_a_capacity_of_nothing_is_refused(self):
+        # Rather than looping for ever subtracting zero.
+        with self.assertRaises(ValueError):
+            P.split_volume(700, capacity=0)
+
+    def test_a_step_knows_its_own_passes(self):
+        step = P.Step(reagent="01", volume=2500, cycles=1,
+                      vacuum="Standard_Vac")
+        self.assertEqual(step.passes, [1000.0, 1000.0, 500.0])
+
+
+class TheEmittedPassLists(unittest.TestCase):
+
+    def setUp(self):
+        library = P.read_csharp(CSHARP)
+        self.batch = P.read_deck(DECK_BIG, library)
+
+    def test_the_counts_are_per_slot_with_the_skip_marker(self):
+        self.assertEqual(P.passes_for(self.batch, 1), "3+1+&+&")
+
+    def test_the_slots_are_out_of_phase_at_the_last_step(self):
+        # The reverse of step 1, which is what catches a pass loop
+        # bounded by the wrong slot's count.
+        self.assertEqual(P.passes_for(self.batch, 3), "2+3+&+&")
+
+    def test_the_volumes_carry_two_delimiters(self):
+        # "+" between slots as everywhere else, "~" between the passes
+        # inside one slot.
+        self.assertEqual(P.pass_volumes_for(self.batch, 1),
+                         "1000~1000~500+700+&+&")
+
+    def test_a_volume_is_written_without_a_trailing_zero(self):
+        # "700", not "700.0" -- the VI the script writes says 700 and
+        # the two have to be comparable in a log.
+        self.assertNotIn(".0", P.pass_volumes_for(self.batch, 2))
+
+    def test_the_pass_delimiter_cannot_occur_inside_a_vi(self):
+        # A VI is digits, ";" and ",". If "~" could appear in one, the
+        # driver's second List Parser would split a VI in half.
+        self.assertNotIn("~", "VI;12;8,700;0;0,,1000;0;0")
+
+
+class SplittingDoesNotDisturbWhatCameBefore(unittest.TestCase):
+    """M1-M4 all fit in a tip, so task 12 must change nothing for them."""
+
+    def setUp(self):
+        protocols = P.read(FIXTURE)
+        self.batch = [protocols[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_every_step_is_a_single_pass(self):
+        self.assertEqual(P.passes_for(self.batch, 1), "1+1+1+1")
+
+    def test_the_transfer_count_is_unchanged(self):
+        self.assertEqual(len(P.expected_transfers(self.batch)), 48)
+
+    def test_the_tip_loads_are_unchanged(self):
+        # The number the 2026-12-30 run actually logged.
+        self.assertEqual(P.expected_tip_loads(self.batch), 19)
+
+
+class TheSplitRunIsCheckable(unittest.TestCase):
+
+    def setUp(self):
+        library = P.read_csharp(CSHARP)
+        self.batch = P.read_deck(DECK_BIG, library)
+
+    def test_one_transfer_per_pass(self):
+        self.assertEqual(len(P.expected_transfers(self.batch)), 15)
+
+    def test_the_volumes_line_up_with_the_transfers(self):
+        self.assertEqual(len(P.expected_pass_volumes(self.batch)),
+                         len(P.expected_transfers(self.batch)))
+
+    def test_the_first_step_is_three_passes_then_one(self):
+        # Plate 1 splits 2500 into three; plate 2's 700 is one. Both at
+        # k=1, cycle 1, which is where a shared pass counter would show.
+        self.assertEqual(P.expected_pass_volumes(self.batch)[:4],
+                         [1000.0, 1000.0, 500.0, 700.0])
+
+    def test_tips_are_reused_across_the_passes(self):
+        # Far fewer loads than transfers is the whole point. Equal
+        # numbers would mean every pass threw its tips away.
+        self.assertEqual(P.expected_tip_loads(self.batch), 4)
+        self.assertEqual(len(P.expected_transfers(self.batch)), 15)
+
+    def test_the_walk_is_the_one_source_of_order(self):
+        # Every expectation is derived from walk(), so they cannot
+        # disagree about what happens when.
+        walked = P.walk(self.batch)
+        self.assertEqual(
+            sum(len(step.passes) for *_, step in walked),
+            len(P.expected_transfers(self.batch)))
+
+
+class ThePythonAndTheScriptAgreeOnCapacity(unittest.TestCase):
+    """One number in two languages is a number that can drift."""
+
+    def test_the_constant_is_the_same_in_both(self):
+        with open(CSHARP, encoding="utf-8-sig") as handle:
+            text = handle.read()
+        import re
+        hit = re.search(r"const\s+double\s+TIP_CAPACITY\s*=\s*([\d.]+)\s*;",
+                        text)
+        self.assertIsNotNone(hit, "the script has no TIP_CAPACITY")
+        self.assertEqual(float(hit.group(1)), P.TIP_CAPACITY)
+
+    def test_the_pass_delimiter_is_the_same_in_both(self):
+        with open(CSHARP, encoding="utf-8-sig") as handle:
+            text = handle.read()
+        self.assertIn('const string PASS = "~";', text)

@@ -1,4 +1,4 @@
-// The protocol library, and the per-step lists the task 11 driver runs on.
+﻿// The protocol library, and the per-step lists the task 11 driver runs on.
 //
 // Cyrus, 2026-12-30: "Write out your protocols in C# following some sort
 // of class structure I gave you initially for this task. In your input
@@ -34,6 +34,23 @@ public class MMScriptExecutor : IMMScriptExecutor
     const string SEP = "+";
     const string SKIP = "&";
     const int SLOTS = 4;
+
+    // A second delimiter, inside a slot's entry, for the passes one
+    // step takes when its volume will not fit in a tip. The slot list
+    // is still "+"-joined, so "a~b+c" is slot 1 with two passes and
+    // slot 2 with one. It has to be a character the VI string cannot
+    // contain, which rules out "," and ";".
+    const string PASS = "~";
+
+    // What one tip holds. The boxes here are DDX-96-1250F, so 1250 uL
+    // of tip, and this sits under that: a tip filled to the brim drips
+    // on the way across the deck and leaves no air for the blowout.
+    //
+    // PLACEHOLDER, like the labware definition it comes from. It must
+    // be the real figure before this runs on an instrument. Python's
+    // protocol.TIP_CAPACITY holds the same number and the checks are
+    // derived from it, so the two have to be changed together.
+    const double TIP_CAPACITY = 1000;
 
     // ---------------------------------------------------------------
     // The protocol library. Cyrus's schema:
@@ -84,6 +101,26 @@ public class MMScriptExecutor : IMMScriptExecutor
             new Protocol("BROKEN",
                 S("01", 700, 0, "Standard_Vac")),
 
+            // Task 12. Volumes that will not fit in a tip, so the
+            // driver's pass loop has something to split. The two are
+            // deliberately out of phase with each other: at step 1
+            // plate 1 needs three passes and plate 2 one, and at step
+            // 3 it is the other way round. A pass loop bounded by the
+            // wrong slot's count, or one whose counter is not reset on
+            // the way back into the slot body, gets step 3 wrong while
+            // step 1 still looks perfect.
+            new Protocol("BIG1",
+                S("01", 2500, 2, "Standard_Vac"),
+                S("02", 700, 1, "Standard_Vac"),
+                S("03", 1800, 1, "Pulse_Vac")),
+
+            new Protocol("BIG2",
+                S("01", 700, 1, "Standard_Vac"),
+                // Exactly one tipful: the boundary, where an off-by-one
+                // in the split gives a second pass of 0 uL.
+                S("04", 1000, 2, "Standard_Vac"),
+                S("03", 2500, 1, "Standard_Vac")),
+
             new Protocol("MASK8",
                 S("01", 700, 1, "Standard_Vac", 0, "111111110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000")),
         };
@@ -111,6 +148,8 @@ public class MMScriptExecutor : IMMScriptExecutor
                     + faults.Count + " problem(s) with the protocols; "
                     + "nothing has been run. See the lines above.");
             }
+            foreach (var n in Notes)
+                app.OutputMsg("AGENT_Protocol note: " + n, false);
 
             int longest = batch.Max(p => p == null ? 0 : p.Steps.Count);
             Set(app, "maxSteps", longest.ToString());
@@ -156,7 +195,12 @@ public class MMScriptExecutor : IMMScriptExecutor
                 app.OutputMsg("AGENT_Protocol plan: plate " + (i + 1)
                     + " " + p.Name + " = " + string.Join(", ",
                     p.Steps.Select((s, n) => (n + 1) + ":" + s.Reagent
-                        + " " + s.Volume + "uL x" + s.Cycles
+                        + " " + s.Volume + "uL"
+                        + (Split(s.Volume).Count == 1 ? "" :
+                           " in " + Split(s.Volume).Count + " passes ("
+                           + string.Join("+", Split(s.Volume)
+                               .Select(v => Num(v)).ToArray()) + ")")
+                        + " x" + s.Cycles
                         + " " + s.Vacuum
                         + (s.Priority == 0 ? "" : " p" + s.Priority)
                         + (s.Wells == null ? "" : " " + s.WellsOn() + "w")
@@ -174,6 +218,20 @@ public class MMScriptExecutor : IMMScriptExecutor
         Set(app, "Cur_Priorities", Field(batch, k, s => s.Priority.ToString()));
         Set(app, "Cur_Volumes", Field(batch, k, s => s.Volume.ToString()));
 
+        // Splitting, task 12. A volume larger than a tip becomes
+        // several passes of the same transfer; the slot's entry holds
+        // the count, and the driver's innermost loop runs that many
+        // times. The count is per slot and NOT a maximum across slots:
+        // the passes of one step happen back to back with the same
+        // tips on the same plate, so there is nothing for another slot
+        // to be kept in step with, and bounding the loop by this slot's
+        // own count is what keeps a 3-pass slot from dragging a 1-pass
+        // slot through two empty rounds.
+        Set(app, "Cur_Passes", Field(batch, k,
+            s => Split(s.Volume).Count.ToString()));
+        Set(app, "Cur_PassVols", Field(batch, k, s => string.Join(PASS,
+            Split(s.Volume).Select(v => Num(v)).ToArray())));
+
         // The VIs, one per slot, emitted and parsed like every other
         // list. Cyrus: "I would emit Cur_AspVIs and parse for Cur_AspVI
         // (same for dispense) just to keep execution strategy similar
@@ -183,8 +241,11 @@ public class MMScriptExecutor : IMMScriptExecutor
         // Building them here rather than in a second script call inside
         // the p loop also takes one call per slot per cycle out of the
         // run, and it is what lets a slot carry its own well mask.
-        Set(app, "Cur_AspVIs", Field(batch, k, s => Vi("VI", s)));
-        Set(app, "Cur_DispVIs", Field(batch, k, s => Vi("VI", s)));
+        // Two delimiters now: "+" between slots, "~" between a slot's
+        // passes. The driver parses the slot out with one and the pass
+        // out of that with the other.
+        Set(app, "Cur_AspVIs", Field(batch, k, s => Vis(s)));
+        Set(app, "Cur_DispVIs", Field(batch, k, s => Vis(s)));
 
         // The most cycles any slot wants at this step. Slots with no
         // step k are left out rather than counted as zero: an absent
@@ -200,15 +261,24 @@ public class MMScriptExecutor : IMMScriptExecutor
         // than a log line wants, and the head shows the shape.
         app.OutputMsg("AGENT_Protocol VI: " + Field(batch, k, s =>
         {
-            var v = Vi("VI", s);
+            var v = Vi("VI", s, Split(s.Volume)[0]);
             var groups = v.Split(',');
             // head, then how the string actually ends and how many
             // wells were left empty rather than sent a zero.
-            return v.Substring(0, Math.Min(40, v.Length))
+            return Split(s.Volume).Count + "x "
+                 + v.Substring(0, Math.Min(40, v.Length))
                  + "...[" + v.Substring(Math.Max(0, v.Length - 12)) + "]"
                  + " empty=" + groups.Skip(1).Count(g => g.Length == 0)
                  + "/" + (groups.Length - 1);
         }), false);
+
+        // The length matters on its own. Four slots x three passes x 96
+        // groups is a long string, and a variable that is silently
+        // truncated gives a VI that parses and pipettes the wrong wells
+        // rather than an error.
+        app.OutputMsg("AGENT_Protocol VI chars: Cur_AspVIs="
+            + Get(app, "Cur_AspVIs").Length
+            + " Cur_DispVIs=" + Get(app, "Cur_DispVIs").Length, false);
 
         app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
@@ -217,6 +287,8 @@ public class MMScriptExecutor : IMMScriptExecutor
             + " priorities=" + Get(app, "Cur_Priorities")
             + " maxCycles=" + maxCycles
             + " volumes=" + Get(app, "Cur_Volumes")
+            + " passes=" + Get(app, "Cur_Passes")
+            + " passVols=" + Get(app, "Cur_PassVols")
             + " wellsOn=" + Field(batch, k, s => s.WellsOn().ToString()), false);
     }
 
@@ -227,6 +299,7 @@ public class MMScriptExecutor : IMMScriptExecutor
     List<string> Validate(List<Protocol> batch)
     {
         var faults = new List<string>();
+        var notes = Notes;
         var profiles = new[] { "Standard_Vac", "Pulse_Vac" };
 
         if (!batch.Any(p => p != null))
@@ -251,6 +324,18 @@ public class MMScriptExecutor : IMMScriptExecutor
                         + "; a step that runs no cycles is not a step");
                 if (s.Volume <= 0)
                     faults.Add(at + ": volume is " + s.Volume);
+                // Not a fault: a volume over one tip is the whole point
+                // of the splitting. A last pass small enough to pipette
+                // badly is worth saying out loud, though -- 1001 uL at
+                // a 1000 uL tip is a full tip and then 1 uL.
+                else
+                {
+                    var split = Split(s.Volume);
+                    if (split.Count > 1 && split[split.Count - 1] < TIP_CAPACITY / 10)
+                        notes.Add(at + ": " + s.Volume + "uL splits into "
+                            + split.Count + " passes and the last is only "
+                            + Num(split[split.Count - 1]) + "uL");
+                }
                 if (s.Reagent == null || s.Reagent.Length == 0)
                     faults.Add(at + ": no reagent");
                 if (s.Wells != null && s.Wells.Length != 96)
@@ -260,6 +345,11 @@ public class MMScriptExecutor : IMMScriptExecutor
         }
         return faults;
     }
+
+    // Things worth saying that are not reasons to refuse the run.
+    // Collected during Validate and written to the log after it, so a
+    // warning never stops a protocol an operator meant to write.
+    readonly List<string> Notes = new List<string>();
 
     // ---------------------------------------------------------------
     // The deck file: one line per plate, "<plate> <protocol>".
@@ -306,7 +396,42 @@ public class MMScriptExecutor : IMMScriptExecutor
     // well, in landscape order. Every well is named: a VI has no way to
     // leave one out, so a well that should not be pipetted gets 0.
     // ---------------------------------------------------------------
+    // One step's volume as the tipfuls it takes, full tips first and
+    // the remainder last -- the shape Cyrus described on EVO: "the span
+    // except on the last pass where it is the partial span". A volume
+    // at or under the capacity is one pass, so every protocol written
+    // before splitting existed behaves exactly as it did.
+    //
+    // Subtracting rather than dividing: 3000/1000 in floating point can
+    // be 2.9999999999999996, and the ceiling of that is 3 only by luck.
+    List<double> Split(double volume)
+    {
+        var passes = new List<double>();
+        double left = volume;
+        while (left > TIP_CAPACITY + 1e-9)
+        {
+            passes.Add(TIP_CAPACITY);
+            left -= TIP_CAPACITY;
+        }
+        passes.Add(Math.Round(left, 6));
+        return passes;
+    }
+
+    // Every pass of one step, as the VIs the driver will parse one at a
+    // time. Joined with PASS, so the whole step is one entry in the
+    // slot list and the two-dimensional shape stays one variable.
+    string Vis(Step s)
+    {
+        return string.Join(PASS,
+            Split(s.Volume).Select(v => Vi("VI", s, v)).ToArray());
+    }
+
     string Vi(string code, Step s)
+    {
+        return Vi(code, s, s.Volume);
+    }
+
+    string Vi(string code, Step s, double volume)
     {
         var parts = new List<string>();
         parts.Add(code + ";12;8");
@@ -318,7 +443,7 @@ public class MMScriptExecutor : IMMScriptExecutor
             // to move nothing, which still carries the tip through the
             // motion. The string is shorter too, which matters at 96
             // groups per slot and four slots in one variable.
-            parts.Add(s.On(i) ? Num(s.Volume) + ";0;0" : "");
+            parts.Add(s.On(i) ? Num(volume) + ";0;0" : "");
         return string.Join(",", parts);
     }
 

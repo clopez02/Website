@@ -107,7 +107,8 @@ same problem, the agent stops and reports.
 | 8 | **A C# script step.** `Run Script` reads a small CSV and sets the variables the loop uses | Native | **Done, 2026-12-29**. A Run Script step clears the variables a run uses, proved by reading them back over the API. [`lessons/09`](lessons/09-a-script-step.md) |
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
-| 11 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one |
+| 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
+| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Built and statically checked 2026-12-30; the run is waiting on MM4's user level.** [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
 
 ## Why task 0 is not a formality
 
@@ -201,3 +202,35 @@ Three things the exercise turned up that the brief did not name:
   out of steps has to come before it.
 - **Continue is a Label plus a Go To Label**, placed at the end of the
   loop body so that the decrement after the loop is still reached.
+
+
+## Task 12 -- where it stands
+
+The pass loop, the two-delimiter lists, the split, the fixtures and the
+checker are all written and the suite passes. What has not happened is
+the thing that makes it count: **the method has not been run.**
+
+MM4 restarted this evening into user level `User`. Every method this
+generator writes inherits `UserPermission = False` from the worktable
+template it copies, so `StartMethod` comes back
+`MethodPermissionLevelNotUser` and nothing runs. Two ways out, and the
+choice is Cyrus's:
+
+1. He logs in as Manager or Administrator in MM4. Nothing in the repo
+   changes.
+2. The generator sets `UserPermission = True` on the methods it writes
+   -- the driver and its vacuum submethods, and nothing else. No
+   workspace setting, no user level, no password, and his own methods
+   untouched.
+
+Once it runs:
+
+```
+python examples/task11_driver.py --deck=deck-big.txt
+powershell -File tools/mm4_remote_run.ps1 -Key <key> -Method "AGENT Task11 Driver.met" -WaitSeconds 150
+python examples/task12_check.py --deck=deck-big.txt
+```
+
+The checker is already known to bite: it passes against the recorded
+task 11 run and fails, naming the first difference, against a wrong
+deck or a single changed volume.

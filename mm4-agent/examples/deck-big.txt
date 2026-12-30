@@ -1,0 +1,8 @@
+# Task 12: volumes that exceed one tip.
+# Two plates, deliberately out of phase with each other -- plate 1 needs
+# three passes at step 1 where plate 2 needs one, and the reverse at
+# step 3. Plates 3 and 4 are empty, which also keeps the slot loop
+# honest about counting positions rather than live plates.
+plate protocol
+1 BIG1
+2 BIG2

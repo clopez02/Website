@@ -1083,3 +1083,58 @@ Keep a deliberately broken fixture so the check is known to fire.
 Choose a fault the generator cannot see -- zero cycles builds a
 perfectly good method -- or the test proves the generator rather than
 the script.
+
+## Splitting a volume that will not fit in a tip
+
+Put the pass loop **innermost**, inside the slot body and after the
+tips, and bound it by that slot's own pass count. Passes are not like
+cycles: cycles need a cross-slot maximum because the slots are
+parallelised by step and have to stay in step; passes run back to back
+on one plate with one set of tips and nothing waits on them, so a
+maximum would only make a short slot sit through empty rounds.
+
+Loading tips outside the pass loop is the reuse. Inside it, every
+tipful costs a set of tips for a source and destination that have not
+changed.
+
+`Begin Loop` writes its counter's start value every time it is
+reached, so re-entering the slot body resets the pass counter. That is
+the EVO failure -- a split loop carrying a count from the plate before
+-- and it is handled by MM4 rather than by anything written here.
+Prove it anyway, with two plates whose pass counts are out of phase.
+
+## A list with two dimensions
+
+`List Parser` takes its delimiter as a parameter, so a value can carry
+two: `+` between slots as everywhere else, and a second character
+between the entries inside a slot. Parse the slot out first, then the
+inner entry out of that. Pick a character the value itself cannot
+contain -- a VI is digits, `;` and `,`, so `~` is safe and `,` is not.
+
+## MM4 refuses a method at the wrong user level
+
+`StartMethod` returns `MethodPermissionLevelNotUser` and **nothing
+reaches the log** -- no MethodStarted, no error, nothing to read
+afterwards. The method's own `UserPermission` property is the flag, and
+a generated method inherits it from whatever template it copied. Check
+the remote result string, not the log, when a run leaves no trace.
+
+## Starting MM4 from cold
+
+Three modal dialogs block every remote command with
+`ApplicationBlocked`, `GetApplicationState` included: the
+password-settings notice, the Log In box, and **Initialize Workspace
+Hardware**. The state it reports while blocked still names the
+workspace and the worktable, so it looks healthy. Close all three
+before concluding anything about the connection.
+
+## Check that a check checks
+
+Three of ours were not, and all three had been quiet or noisy for days:
+a CLI block above the functions it calls, so two checks never ran; a
+false positive on every method ever built, so an exit code was always
+1 and its output was ignored; and a log parser that could not see a
+concurrent run whole -- MM4 logs a concurrent submethod as a top-level
+`Process`, so a 48-transfer run read as one transfer. Run
+every checker against a run that is known good **and** against one you
+have deliberately broken, and make it name the first difference.

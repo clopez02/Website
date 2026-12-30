@@ -225,6 +225,56 @@ def parse(text: str) -> list[Run]:
     return runs
 
 
+def whole_run(text: str, method: str) -> Run:
+    """One top-level run, with its concurrent submethods folded back in.
+
+    A submethod started **concurrently** is logged as a top-level
+    ``Process``, not as a ``SubProcess`` -- the whole 2026-12-30 driver
+    log contains no SubProcess line -- and its lines are interleaved
+    with the parent's. ``parse`` has no way to tell that from a new
+    run, so it starts one, and the parent comes back as dozens of
+    fragments of two pipetting lines each. That is how a 48-transfer
+    run checked out as a 1-transfer run, with every count wrong and
+    nothing saying why.
+
+    So this takes the span instead: from the parent's own
+    ``MethodStarted`` to the ``N of M method(s)`` line that ends the
+    whole run, and keeps every line in between. The events are filtered
+    back to the parent's own steps, and the pipetting is not filtered at
+    all -- a vacuum submethod does none, so everything in the span is
+    the parent's.
+    """
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        hit = _STARTED.search(line)
+        if hit and hit.group("method") == method:
+            start = i                      # the LAST one, if it ran twice
+    if start is None:
+        raise LookupError(f"no run of {method!r} in this log")
+
+    span, done, total = [], None, None
+    for line in lines[start:]:
+        span.append(line)
+        summary = _SUMMARY.search(line)
+        if summary:
+            done = int(summary.group("done"))
+            total = int(summary.group("total"))
+            break
+
+    events = []
+    for line in span:
+        hit = _STEP.search(line)
+        if hit and hit.group("method") == method and "SubProcess" not in line:
+            events.append(StepEvent(int(hit.group("index")),
+                                    hit.group("command"), hit.group("event"),
+                                    hit.group("tail")))
+    return Run(method=method, lines=span, events=events,
+               completed_methods=done, total_methods=total,
+               submethods=[m.group("method") for line in span
+                           for m in [_SUB_STARTED.search(line)] if m])
+
+
 def last_run(output_dir: str = DEFAULT_OUTPUT, method: str | None = None) -> Run:
     """The most recent run, optionally of one named method."""
     runs = parse(open(newest_log(output_dir), encoding="utf-8", errors="replace").read())
