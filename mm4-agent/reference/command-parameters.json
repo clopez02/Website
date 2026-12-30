@@ -1,0 +1,778 @@
+{
+ "Aspirate(VVP96)": {
+  "examples": 84,
+  "always": [
+   "<well>.clogErrorAction",
+   "<well>.enable",
+   "<well>.flags",
+   "<well>.shortSampleErrorAction",
+   "<well>.volume",
+   "clogErrorAction",
+   "flowrateOrPressure",
+   "motionProfileName",
+   "plate",
+   "postDispenseMixVVPParamsAsp",
+   "postDispenseMixVVPParamsDisp",
+   "preAspirateMixVVPParamsAsp",
+   "preAspirateMixVVPParamsDisp",
+   "remainingTransfersSuffix",
+   "shortSampleErrorAction",
+   "tipLoadForceString"
+  ],
+  "sometimes": [
+   "<well>.leadingAirGap",
+   "<well>.trailingAirGap",
+   "<well>.volumeVariable",
+   "VID",
+   "aspirateHeight",
+   "collisionAvoidanceDisabled",
+   "commandFlags",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "dispenseHeight",
+   "disposeTips",
+   "flowrateOrPressure1",
+   "height",
+   "heightVariable",
+   "inputDataName",
+   "inputDataType",
+   "plateVariable",
+   "postDispenseMixCycles",
+   "postDispenseMixHeight",
+   "preAspirateLLDMotionProfile",
+   "preAspirateLLDSensitivity",
+   "preAspirateLLDVVPParam",
+   "preAspirateMinTipHeight",
+   "preAspirateMixCycles",
+   "preAspirateMixHeight",
+   "preAspirateStartLLDHeight",
+   "tipEjectHeight",
+   "tipLoadForce",
+   "useTipBoxListFile"
+  ]
+ },
+ "Begin Loop": {
+  "examples": 154,
+  "always": [
+   "VariableName",
+   "VariableValue",
+   "VariableValueVariable"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Comment": {
+  "examples": 92,
+  "always": [
+   "Comment",
+   "OutputLog"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Delete Plate(Gripper)": {
+  "examples": 1,
+  "always": [
+   "_failIfNotDeleted",
+   "_plateName"
+  ],
+  "sometimes": []
+ },
+ "Dispense(VVP96)": {
+  "examples": 84,
+  "always": [
+   "<well>.clogErrorAction",
+   "<well>.enable",
+   "<well>.flags",
+   "<well>.shortSampleErrorAction",
+   "clogErrorAction",
+   "flowrateOrPressure",
+   "height",
+   "motionProfileName",
+   "plate",
+   "postDispenseMixVVPParamsAsp",
+   "postDispenseMixVVPParamsDisp",
+   "preAspirateMixVVPParamsAsp",
+   "preAspirateMixVVPParamsDisp",
+   "remainingTransfersSuffix",
+   "shortSampleErrorAction",
+   "tipLoadForceString"
+  ],
+  "sometimes": [
+   "<well>.leadingAirGap",
+   "<well>.volume",
+   "VID",
+   "aspirateHeight",
+   "collisionAvoidanceDisabled",
+   "commandFlags",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "dispenseHeight",
+   "disposeTips",
+   "flowrateOrPressure1",
+   "heightVariable",
+   "inputDataName",
+   "inputDataType",
+   "logDispense",
+   "plateVariable",
+   "postDispenseMixCycles",
+   "postDispenseMixHeight",
+   "preAspirateLLDMotionProfile",
+   "preAspirateLLDSensitivity",
+   "preAspirateLLDVVPParam",
+   "preAspirateMinTipHeight",
+   "preAspirateMixCycles",
+   "preAspirateMixHeight",
+   "preAspirateStartLLDHeight",
+   "tipEjectHeight",
+   "tipLoadForce",
+   "tipLoadHeight",
+   "useTipBoxListFile"
+  ]
+ },
+ "Eject Tips(VVP96)": {
+  "examples": 120,
+  "always": [
+   "commandFlags",
+   "height",
+   "motionProfileName",
+   "plate"
+  ],
+  "sometimes": [
+   "VID",
+   "collisionAvoidanceDisabled",
+   "columnOffset",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "plateVariable"
+  ]
+ },
+ "Else": {
+  "examples": 14,
+  "always": [],
+  "sometimes": []
+ },
+ "Else If": {
+  "examples": 3,
+  "always": [
+   "Operator",
+   "UseValueVariable",
+   "ValueVariable",
+   "VariableName",
+   "VariableValue"
+  ],
+  "sometimes": []
+ },
+ "End If": {
+  "examples": 148,
+  "always": [],
+  "sometimes": []
+ },
+ "End Section": {
+  "examples": 95,
+  "always": [
+   "Data"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Export Worktable": {
+  "examples": 4,
+  "always": [
+   "DeviceName",
+   "Filename",
+   "FilenameVariable",
+   "WorktableName"
+  ],
+  "sometimes": []
+ },
+ "Expression": {
+  "examples": 71,
+  "always": [
+   "AssignToVariable",
+   "ClearVariable",
+   "Expression"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Get Plate(Gripper)": {
+  "examples": 12,
+  "always": [
+   "_acceleration",
+   "_capacity",
+   "_customZCarryCoord",
+   "_customZCoordXYTravel",
+   "_destination",
+   "_destinationByLocation",
+   "_endPos",
+   "_force",
+   "_gripperTimeDelayMsec",
+   "_motionProfileName",
+   "_plateNumber",
+   "_searchVelocity",
+   "_secondSearchVelocity",
+   "_speedProfileName",
+   "_startPos",
+   "_topClearanceMM",
+   "_triggerLevel",
+   "_velocity",
+   "_waitForCompletion"
+  ],
+  "sometimes": [
+   "VID",
+   "_customZCarryCoordVar",
+   "_source",
+   "_sourceByLocation",
+   "_sourceVariable",
+   "_useCustomZCarryCoord"
+  ]
+ },
+ "Go To Label": {
+  "examples": 2,
+  "always": [
+   "TargetLabel",
+   "TargetLabelVariable"
+  ],
+  "sometimes": []
+ },
+ "Grip(Gripper)": {
+  "examples": 12,
+  "always": [
+   "_clearRunTimeContent",
+   "_gripForce",
+   "_gripTriggerLevel",
+   "_speedProfile"
+  ],
+  "sometimes": [
+   "_gripPosition"
+  ]
+ },
+ "If": {
+  "examples": 148,
+  "always": [
+   "Operator",
+   "UseValueVariable",
+   "ValueVariable",
+   "VariableName",
+   "VariableValue"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Import Worktable": {
+  "examples": 8,
+  "always": [
+   "DeviceName",
+   "SourceName",
+   "SourceNameVariable",
+   "WorktableName"
+  ],
+  "sometimes": []
+ },
+ "Label": {
+  "examples": 1,
+  "always": [
+   "Data"
+  ],
+  "sometimes": []
+ },
+ "ListBuilder": {
+  "examples": 59,
+  "always": [
+   "Action",
+   "Delimiter",
+   "InsertIndex",
+   "InsertIndexVariable",
+   "ListVariable",
+   "NewElement",
+   "NewElementVariable"
+  ],
+  "sometimes": []
+ },
+ "ListParser": {
+  "examples": 656,
+  "always": [
+   "BeginsWith",
+   "Delimiter",
+   "FailMethodOnError",
+   "ListIndex",
+   "ListVariable",
+   "OutputVariable",
+   "ParsingOption",
+   "SelectionVariableName"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Load Tips(VVP96)": {
+  "examples": 120,
+  "always": [
+   "commandFlags",
+   "loadZForceFraction",
+   "motionProfileName",
+   "plate"
+  ],
+  "sometimes": [
+   "VID",
+   "collisionAvoidanceDisabled",
+   "columnOffset",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "height",
+   "plateVariable"
+  ]
+ },
+ "Loop Until": {
+  "examples": 154,
+  "always": [
+   "Operator",
+   "StepSize",
+   "UseValueVariable",
+   "ValueVariable",
+   "VariableName",
+   "VariableValue"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Method Control(AutoFill_1)": {
+  "examples": 18,
+  "always": [
+   "_methodCmd"
+  ],
+  "sometimes": [
+   "VID",
+   "_boardNum",
+   "_boardNumVar",
+   "_pumpNum",
+   "_pumpNumVar"
+  ]
+ },
+ "Move Axis": {
+  "examples": 55,
+  "always": [],
+  "sometimes": [
+   "BarCodeZAxis.axisSpeed",
+   "BarCodeZAxis.enable",
+   "BarCodeZAxis.motionProfile",
+   "BarCodeZAxis.positionOrOffset",
+   "BarCodeZAxis.waitForCompletion",
+   "VID",
+   "XL.axisSpeed",
+   "XL.enable",
+   "XL.motionProfile",
+   "XL.positionOrOffset",
+   "XL.waitForCompletion",
+   "YL.axisSpeed",
+   "YL.enable",
+   "YL.motionProfile",
+   "YL.positionOrOffset",
+   "YL.waitForCompletion",
+   "ZL.axisSpeed",
+   "ZL.enable",
+   "ZL.motionProfile",
+   "ZL.positionOrOffset",
+   "ZL.waitForCompletion"
+  ]
+ },
+ "Move Axis Relative": {
+  "examples": 45,
+  "always": [
+   "XL.axisSpeed",
+   "XL.enable",
+   "XL.motionProfile",
+   "XL.positionOrOffset",
+   "XL.waitForCompletion"
+  ],
+  "sometimes": [
+   "YL.axisSpeed",
+   "YL.enable",
+   "YL.motionProfile",
+   "YL.positionOrOffset",
+   "YL.waitForCompletion",
+   "ZL.axisSpeed",
+   "ZL.enable",
+   "ZL.motionProfile",
+   "ZL.positionOrOffset",
+   "ZL.waitForCompletion"
+  ]
+ },
+ "Move Plate(Gripper)": {
+  "examples": 28,
+  "always": [
+   "_capacity",
+   "_destinationByLocation",
+   "_endPos",
+   "_force",
+   "_motionProfileName",
+   "_plateNumber",
+   "_speedProfileName",
+   "_startPos",
+   "_triggerLevel",
+   "_waitForCompletion"
+  ],
+  "sometimes": [
+   "VID",
+   "_acceleration",
+   "_customZCarryCoord",
+   "_customZCoordXYTravel",
+   "_destination",
+   "_destinationVariable",
+   "_errorOnFailedGet",
+   "_gripperTimeDelayMsec",
+   "_searchVelocity",
+   "_secondSearchVelocity",
+   "_source",
+   "_sourceByLocation",
+   "_sourceVariable",
+   "_topClearanceMM",
+   "_useCustomZCarryCoord",
+   "_useCustomZCoordXYTravel",
+   "_velocity",
+   "_xOffset",
+   "_zOffset"
+  ]
+ },
+ "Move To Location(VVP96)": {
+  "examples": 20,
+  "always": [
+   "commandFlags",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "height",
+   "motionProfileName",
+   "plate"
+  ],
+  "sometimes": [
+   "VID",
+   "collisionAvoidanceDisabled"
+  ]
+ },
+ "Move To Plate(Gripper)": {
+  "examples": 18,
+  "always": [
+   "collisionAvoidanceDisabled",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "height",
+   "motionProfileName",
+   "plate",
+   "plateVariable"
+  ],
+  "sometimes": [
+   "VID",
+   "commandFlags",
+   "xOffset",
+   "yOffset"
+  ]
+ },
+ "Move To Plate(VVP96)": {
+  "examples": 62,
+  "always": [
+   "commandFlags",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "height",
+   "motionProfileName",
+   "plate",
+   "plateVariable"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "New Plate(Gripper)": {
+  "examples": 1,
+  "always": [
+   "_category",
+   "_labwareName",
+   "_locationNameVariable",
+   "_name"
+  ],
+  "sometimes": []
+ },
+ "Pause Method": {
+  "examples": 1,
+  "always": [
+   "Message",
+   "MessageVariable"
+  ],
+  "sometimes": []
+ },
+ "Put Plate(Gripper)": {
+  "examples": 12,
+  "always": [
+   "_acceleration",
+   "_capacity",
+   "_customZCarryCoord",
+   "_destinationByLocation",
+   "_endPos",
+   "_force",
+   "_gripperTimeDelayMsec",
+   "_motionProfileName",
+   "_plateNumber",
+   "_searchVelocity",
+   "_secondSearchVelocity",
+   "_source",
+   "_sourceByLocation",
+   "_speedProfileName",
+   "_startPos",
+   "_topClearanceMM",
+   "_triggerLevel",
+   "_velocity",
+   "_waitForCompletion"
+  ],
+  "sometimes": [
+   "VID",
+   "_customZCoordXYTravel",
+   "_customZCoordXYTravelVar",
+   "_destination",
+   "_destinationVariable",
+   "_useCustomZCoordXYTravel",
+   "_usePreviousOffset",
+   "_xOffset"
+  ]
+ },
+ "Query Worktable": {
+  "examples": 49,
+  "always": [
+   "DeviceName",
+   "FailIfNotFound",
+   "FailOnDuplicates",
+   "OutputVariable",
+   "QueryByLocation",
+   "QueryByPlateName",
+   "QueryName",
+   "QueryNameVariable",
+   "WorktableName"
+  ],
+  "sometimes": []
+ },
+ "Read Barcodes(SR710)": {
+  "examples": 7,
+  "always": [
+   "motionProfileName",
+   "plateStackLocation"
+  ],
+  "sometimes": [
+   "VID",
+   "plateStackLocationVariable",
+   "xOffset",
+   "zOffset"
+  ]
+ },
+ "Read Sensors(AutoFill_1)": {
+  "examples": 2,
+  "always": [
+   "_statusVar"
+  ],
+  "sometimes": [
+   "_boardNum",
+   "_boardNumVar"
+  ]
+ },
+ "Run Script": {
+  "examples": 72,
+  "always": [
+   "Filename",
+   "FilenameVariable"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Run Sub": {
+  "examples": 283,
+  "always": [
+   "Filename",
+   "FilenameVariable",
+   "InheritWorktable",
+   "MethodLabel",
+   "StatusVariable",
+   "WaitForExecution"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Section": {
+  "examples": 95,
+  "always": [
+   "CollapsedState",
+   "Data"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Set Output": {
+  "examples": 234,
+  "always": [
+   "outputName"
+  ],
+  "sometimes": [
+   "VID",
+   "outputNameVariable",
+   "stateActive"
+  ]
+ },
+ "Set Tip Type(VVP96)": {
+  "examples": 6,
+  "always": [
+   "commandFlags",
+   "height",
+   "motionProfileName",
+   "tipTypeName"
+  ],
+  "sometimes": [
+   "VID",
+   "collisionAvoidanceDisabled",
+   "commandFlagsDst",
+   "commandFlagsSrc"
+  ]
+ },
+ "Show Message": {
+  "examples": 11,
+  "always": [
+   "AutoClearError",
+   "AutoClose",
+   "AutoCloseTime",
+   "Message",
+   "MessageVariable",
+   "ResultsVariable"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Show Worktable": {
+  "examples": 5,
+  "always": [
+   "Device",
+   "DeviceVariable",
+   "ReturnVariable",
+   "TimeoutOn",
+   "TimeoutSec",
+   "Worktable",
+   "WorktableVariable"
+  ],
+  "sometimes": []
+ },
+ "Solid Phase Extraction(VVP96)": {
+  "examples": 24,
+  "always": [
+   "<well>.clogErrorAction",
+   "<well>.enable",
+   "<well>.flags",
+   "<well>.shortSampleErrorAction",
+   "aspirateHeight",
+   "clogEjectPressure",
+   "clogEjectVolume",
+   "clogErrorAction",
+   "commandFlagsDst",
+   "commandFlagsSrc",
+   "dispenseHeight",
+   "disposeTips",
+   "height",
+   "loadZForceFraction",
+   "mixCycles",
+   "motionProfileName",
+   "plate",
+   "postDispenseMixCycles",
+   "postDispenseMixHeight",
+   "postDispenseMixVVPParamsAsp",
+   "postDispenseMixVVPParamsDisp",
+   "preAspirateLLDMotionProfile",
+   "preAspirateLLDSensitivity",
+   "preAspirateLLDVVPParam",
+   "preAspirateMinTipHeight",
+   "preAspirateMixCycles",
+   "preAspirateMixHeight",
+   "preAspirateMixVVPParamsAsp",
+   "preAspirateMixVVPParamsDisp",
+   "preAspirateStartLLDHeight",
+   "remainingTransfersSuffix",
+   "shortSampleErrorAction",
+   "spePressureThreshold",
+   "tipEjectHeight",
+   "tipLoadForce",
+   "tipLoadForceString",
+   "useTipBoxListFile"
+  ],
+  "sometimes": [
+   "VID",
+   "clogRetries",
+   "collisionAvoidanceDisabled",
+   "commandFlags",
+   "inputDataName",
+   "inputDataType",
+   "plateVariable"
+  ]
+ },
+ "String Builder": {
+  "examples": 431,
+  "always": [
+   "AssignToVariable",
+   "ClearVariable",
+   "Expression"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "TimeStamp": {
+  "examples": 2,
+  "always": [
+   "CustomFormat",
+   "CustomFormatVar",
+   "UseCustomFormat",
+   "VariableName"
+  ],
+  "sometimes": []
+ },
+ "User Input": {
+  "examples": 1,
+  "always": [
+   "UserPrompt",
+   "UserPromptVariable",
+   "VariableName"
+  ],
+  "sometimes": []
+ },
+ "Wait": {
+  "examples": 164,
+  "always": [
+   "Duration",
+   "DurationVariable",
+   "HideTimer",
+   "TimestampVariable"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ },
+ "Wait For Variable": {
+  "examples": 109,
+  "always": [
+   "_compareWith",
+   "_compareWithVariable",
+   "_errorOnTimeout",
+   "_hideTimer",
+   "_operator",
+   "_timeoutSec",
+   "_timestampVariable",
+   "_variableName"
+  ],
+  "sometimes": [
+   "VID"
+  ]
+ }
+}

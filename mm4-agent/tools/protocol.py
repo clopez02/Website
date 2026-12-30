@@ -1,0 +1,622 @@
+"""The Protocol class: what each plate has done to it, and in what order.
+
+Cyrus's schema, given 2026-12-30::
+
+    s(<reagent>, <volume>, <cycles>, <sub vacuum profile>, <priority>)
+
+    "M1"
+        s("01",700,3,"Standard_Vac",)
+        s("02",700,3,"Standard_Vac",)
+        ...
+
+A protocol is a named list of steps. Up to four plates are in flight at
+once, each running its own protocol, and the driver walks step ``k`` of all
+four together. That is why the reagent for step ``k`` is emitted as one
+``+``-delimited list across the slots, with ``&`` where a slot's protocol
+has no step ``k``::
+
+    k = 1  ->  Reagents = 01+01+01+05
+
+From that list the driver reads the slot it is working on and builds two
+names by interpolation, which is how a single pair of steps serves every
+reagent::
+
+    BufferSource = "Reagent_#cur_reagent#"
+    TipsSource   = "Tips_#cur_reagent#"
+
+**Priority** decides which cycles happen first. Blank means 0. The driver
+emits the highest and lowest priority present and loops **downwards**, so
+priority 2 is done before 1, before the unprioritised 0, before -1. Steps
+of the same priority belong to the same block and may run together; steps
+of different priorities never do.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SEPARATOR = "+"
+SKIP = "&"
+
+#: Up to four plates idle at the vacuum at once.
+SLOTS = 4
+
+#: Blank priority. Cyrus: "default = 0 or null".
+DEFAULT_PRIORITY = 0
+
+#: How long each vacuum profile really takes, in seconds (Cyrus,
+#: 2026-12-30). These are the numbers the instrument will use.
+VACUUM_SECONDS = {"Standard_Vac": 25.0, "Pulse_Vac": 60.0}
+
+#: In simulation the wait is scaled down -- what matters is that the right
+#: sub is **called**, not that it takes the right time. Keeping the real
+#: numbers in one table and scaling them means the simulated run still shows
+#: which profile is longer, so a parallelisation check that depends on one
+#: slot outlasting another still means something.
+SIMULATION_SCALE = 0.12
+
+#: Appended to the profile to name the submethod: Standard_Vac + 2.
+def submethod_for(vacuum: str, slot: int) -> str:
+    """``Standard_Vac2``. Cyrus: append the slot and call that sub."""
+    if not 0 <= slot < SLOTS:
+        raise ValueError(f"slot {slot} is outside 0-{SLOTS - 1}")
+    if vacuum not in VACUUM_SECONDS:
+        # Loudly, with the known names listed. Cyrus wrote pulse1min_Vac in
+        # conversation and Pulse_Vac in the schema; accepting both as
+        # aliases would mean a typo quietly runs the wrong profile, so the
+        # schema's spelling is the only one.
+        raise ValueError(
+            f"unknown vacuum profile {vacuum!r}; known: "
+            f"{', '.join(sorted(VACUUM_SECONDS))}")
+    return f"{vacuum}{slot}"
+
+
+def seconds_for(vacuum: str, *, simulated: bool = False) -> float:
+    """How long that profile waits. Unknown profiles are an error, not 0."""
+    if vacuum not in VACUUM_SECONDS:
+        raise ValueError(
+            f"no duration known for {vacuum!r}; known: "
+            f"{', '.join(sorted(VACUUM_SECONDS))}")
+    seconds = VACUUM_SECONDS[vacuum]
+    return round(seconds * SIMULATION_SCALE, 1) if simulated else seconds
+
+_NAME = re.compile(r'^\s*"([^"]+)"\s*$')
+_STEP = re.compile(
+    r'^\s*s\(\s*"(?P<reagent>[^"]*)"\s*,'
+    r'\s*(?P<volume>-?\d+(?:\.\d+)?)\s*,'
+    r'\s*(?P<cycles>-?\d+)\s*,'
+    r'\s*"(?P<vacuum>[^"]*)"\s*,'
+    r'\s*(?P<priority>-?\d+)?\s*\)\s*$')
+
+
+@dataclass(frozen=True)
+class Step:
+    """One line of a protocol."""
+
+    reagent: str
+    volume: float
+    cycles: int
+    vacuum: str
+    priority: int = DEFAULT_PRIORITY
+    wells: str | None = None
+    """96 characters, '1' for a well that gets the volume. None = all on.
+
+    Not part of Cyrus's schema; an addition, so two plates can run the
+    same protocol with different wells on. The VI writes an empty group
+    for an off well rather than a zero -- Cyrus, 2026-12-30: "we don't
+    have to write 0 for MM4 specifically, we can write nothing for that
+    well".
+    """
+
+    @property
+    def wells_on(self) -> int:
+        return 96 if self.wells is None else self.wells.count("1")
+
+    @property
+    def buffer_source(self) -> str:
+        """``Buffer_01``, the plate this step aspirates from.
+
+        Resolved from the same template the method interpolates, so the
+        two cannot drift apart: a name that is right here and wrong in
+        the method is a run that aspirates from the wrong plate.
+        """
+        return _resolve(BUFFER_SOURCE_TEMPLATE, self.reagent)
+
+    @property
+    def tips_source(self) -> str:
+        """``TipsBuff_01``. Tips follow the reagent, so the same buffer reuses
+        the same tips and nothing cross-contaminates."""
+        return _resolve(TIPS_SOURCE_TEMPLATE, self.reagent)
+
+
+#: What the method itself holds, rather than a resolved name: MM4 fills
+#: ``#cur_reagent#`` in at run time, so one pair of steps serves every
+#: reagent instead of one pair per reagent.
+#: Cyrus wrote ``Reagent_#cur_reagent#`` and ``Tips_#cur_reagent#`` when
+#: he gave the schema, and ``Buffer_#cur_reagent#`` /
+#: ``TipsBuff_#cur_reagent#`` in his own working template. The deck has
+#: Buffer_01..12 and TipsBuff_01..12 and no Reagent_ or Tips_ anything, so
+#: the template's names are the real ones and the schema's were generic.
+#: Kept here as the deck has them; the pattern is what he meant.
+BUFFER_SOURCE_TEMPLATE = "Buffer_#Cur_Reagent#"
+TIPS_SOURCE_TEMPLATE = "TipsBuff_#Cur_Reagent#"
+
+
+def _resolve(template: str, reagent: str) -> str:
+    """Fill a ``#variable#`` template the way MM4 would.
+
+    Case-insensitively, because MM4 is: the template Cyrus wrote says
+    ``#cur_reagent#`` and the variable the method creates is
+    ``Cur_Reagent``, and his method works.
+    """
+    return _PLACEHOLDER.sub(reagent, template)
+
+
+_PLACEHOLDER = re.compile(r"#[A-Za-z_][A-Za-z0-9_]*#")
+
+
+@dataclass
+class Protocol:
+    """A named sequence of steps, run against one plate."""
+
+    name: str
+    steps: list[Step] = field(default_factory=list)
+
+    def __len__(self) -> int:
+        return len(self.steps)
+
+    def step(self, k: int) -> Step | None:
+        """Step ``k``, counting from 1, or None if this protocol is shorter.
+
+        Counting from 1 because that is how Cyrus writes it, and because the
+        None is the thing that matters: a protocol that has run out is what
+        puts ``&`` in the emitted list.
+        """
+        if k < 1 or k > len(self.steps):
+            return None
+        return self.steps[k - 1]
+
+    @property
+    def priorities(self) -> list[int]:
+        """Every priority present, **highest first**, which is run order."""
+        return sorted({s.priority for s in self.steps}, reverse=True)
+
+    def blocks(self) -> list[tuple[int, list[Step]]]:
+        """Steps grouped by priority, in the order they are to be done.
+
+        Steps sharing a priority are one block and may run together; steps
+        of different priorities must not.
+        """
+        return [(p, [s for s in self.steps if s.priority == p])
+                for p in self.priorities]
+
+
+def parse(text: str) -> dict[str, Protocol]:
+    """Read the schema. Indentation groups steps under the name above them."""
+    protocols: dict[str, Protocol] = {}
+    current: Protocol | None = None
+
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("s("):
+            match = _STEP.match(line)
+            if not match:
+                raise ValueError(f"line {number}: cannot read step {line!r}")
+            if current is None:
+                raise ValueError(f"line {number}: a step before any protocol")
+            got = match.groupdict()
+            current.steps.append(Step(
+                reagent=got["reagent"],
+                volume=float(got["volume"]),
+                cycles=int(got["cycles"]),
+                vacuum=got["vacuum"],
+                priority=(DEFAULT_PRIORITY if got["priority"] is None
+                          else int(got["priority"]))))
+            continue
+        name = _NAME.match(line)
+        if not name:
+            raise ValueError(f"line {number}: cannot read {line!r}")
+        if name.group(1) in protocols:
+            raise ValueError(f"line {number}: {name.group(1)!r} twice")
+        current = Protocol(name=name.group(1))
+        protocols[current.name] = current
+
+    return protocols
+
+
+def read(path: str | Path) -> dict[str, Protocol]:
+    return parse(Path(path).read_text(encoding="utf-8"))
+
+
+def reagents_for(protocols: list[Protocol | None], k: int) -> str:
+    """The reagent at step ``k`` of each slot, as one emitted list.
+
+    ``&`` where a slot is empty **or** its protocol has no step ``k``. The
+    two cases look the same to the driver, which is right: either way there
+    is nothing to do in that slot this time round.
+
+        >>> reagents_for([m1, m2, m3, m4], 1)
+        '01+01+01+05'
+    """
+    if len(protocols) > SLOTS:
+        raise ValueError(f"{len(protocols)} protocols; there are {SLOTS} slots")
+    out = []
+    for protocol in protocols:
+        step = protocol.step(k) if protocol else None
+        out.append(step.reagent if step else SKIP)
+    return SEPARATOR.join(out)
+
+
+def field_for(protocols: list[Protocol | None], k: int,
+              get) -> str:
+    """The same emission for any per-step value: volumes, cycles, vacuums."""
+    out = []
+    for protocol in protocols:
+        step = protocol.step(k) if protocol else None
+        out.append(str(get(step)) if step else SKIP)
+    return SEPARATOR.join(out)
+
+
+def vacuum_profiles_for(protocols: list[Protocol | None], k: int) -> str:
+    """``Cur_VacProfiles`` for step ``k``: ``a+b+c+d`` across the slots.
+
+    The driver appends its slot number to its own entry and calls that
+    submethod, so one emitted list drives four different vacuums.
+    """
+    return field_for(protocols, k, lambda step: step.vacuum)
+
+
+def longest(protocols: list[Protocol | None]) -> int:
+    """How many times round the step loop the batch needs."""
+    return max((len(p) for p in protocols if p), default=0)
+
+
+def done_after(protocol: Protocol | None, k: int) -> bool:
+    """Whether this slot has finished, as of step ``k``.
+
+    Cyrus's rule from the four-plate design: skip the work when the cycle
+    count is already past what this slot asked for.
+    """
+    return protocol is None or k >= len(protocol)
+
+
+# --------------------------------------------------------------- the batch
+#
+# Cyrus, 2026-12-30: emitting a list and iterating over it with a plate
+# batch is what makes this easy, but the driver needs a **min and a max**.
+# ``maxCycles`` bounds the loop so it runs long enough for the longest slot,
+# and a skip test stops a slot that has already done all of its own cycles
+# from doing more while another slot catches up.
+#
+# The whole shape is two nested loops:
+#
+#     for cycle in 1 .. max_cycles(batch, k):
+#         for slot, protocol in enumerate(batch):
+#             if skip_slot(protocol, k, cycle): continue
+#             ... do the transfer for this slot ...
+
+
+def cycles_for(protocols: list[Protocol | None], k: int) -> str:
+    """The cycle count of step ``k`` in each slot: ``3+3+3+&``."""
+    return field_for(protocols, k, lambda step: step.cycles)
+
+
+def max_cycles(protocols: list[Protocol | None], k: int | None = None) -> int:
+    """The most cycles any slot wants -- how far the cycle loop must go.
+
+    With ``k``, for that step; without, across every step of every
+    protocol. 0 when there is nothing to do, which ends the loop before it
+    starts rather than running it once on nothing.
+    """
+    return max(_cycle_counts(protocols, k), default=0)
+
+
+def min_cycles(protocols: list[Protocol | None], k: int | None = None) -> int:
+    """The fewest any **occupied** slot wants.
+
+    Not the same as 0 for an empty deck: an empty slot is not a slot that
+    wants no cycles, so empties are left out rather than counted as zero.
+    """
+    return min(_cycle_counts(protocols, k), default=0)
+
+
+def _cycle_counts(protocols: list[Protocol | None],
+                  k: int | None) -> list[int]:
+    counts = []
+    for item in protocols:
+        if item is None:
+            continue
+        steps = [item.step(k)] if k is not None else item.steps
+        counts.extend(s.cycles for s in steps if s)
+    return counts
+
+
+def skip_slot(item: Protocol | None, k: int, cycle: int) -> bool:
+    """Whether this slot sits out this time round.
+
+    True when the slot is empty, when its protocol has no step ``k``, or
+    when ``cycle`` is past the cycles that step asked for -- which is the
+    case Cyrus named: another slot wants more cycles, so the loop keeps
+    going, and this one must not keep pipetting while it does.
+
+    Cycles count from 1.
+    """
+    if item is None:
+        return True
+    step = item.step(k)
+    if step is None:
+        return True
+    return cycle > step.cycles
+
+
+def priority_bounds(protocols: list[Protocol | None]) -> tuple[int, int]:
+    """``(maxPrio, minPrio)`` across the batch, the bounds of the sweep."""
+    found = [s.priority for p in protocols if p for s in p.steps]
+    if not found:
+        return (DEFAULT_PRIORITY, DEFAULT_PRIORITY)
+    return (max(found), min(found))
+
+
+def priority_sweep(protocols: list[Protocol | None]) -> list[int]:
+    """Every priority from the highest down to the lowest, inclusive.
+
+    Cyrus: *"we emit maxPrio and minPrio and loop downwards so we do those
+    cycles first"*. The sweep includes priorities nothing happens to use,
+    which costs an empty pass and keeps the driver a plain countdown rather
+    than a lookup -- and means two slots with different priority sets still
+    step through in the same order.
+    """
+    top, bottom = priority_bounds(protocols)
+    return [top - n for n in range(priority_range(protocols))]
+
+
+def priority_range(protocols: list[Protocol | None]) -> int:
+    """How many passes the sweep takes -- the loop bound.
+
+    **MM4 cannot count down.** Cyrus, 2026-12-30: *"we can't step -1 even
+    if it accepts it"*. A `Loop Until` with a negative `StepSize` is taken
+    without complaint and then not honoured, so the obvious max-to-min loop
+    looks right and silently does the wrong thing.
+
+    So the method counts **up** from 0 to this number and derives the
+    priority as ``maxPrio - counter``. That is why the sweep is defined in
+    terms of a range rather than a descending iterator: the Python and the
+    emitted method then agree by construction instead of by coincidence.
+    """
+    top, bottom = priority_bounds(protocols)
+    return top - bottom + 1
+
+
+def steps_at_priority(item: Protocol | None, priority: int) -> list[Step]:
+    """That protocol's steps at one priority, in their written order."""
+    if item is None:
+        return []
+    return [s for s in item.steps if s.priority == priority]
+
+
+def filter_to_priority(protocols: list["Protocol | None"],
+                       priority: int) -> list["Protocol | None"]:
+    """One priority's worth of a batch, each slot keeping its own order.
+
+    A slot with no steps at this priority becomes an empty protocol, not
+    ``None``: it is still a plate on the deck, it simply has nothing to
+    do this pass, and dropping it would renumber every slot after it.
+    """
+    out = []
+    for item in protocols:
+        if item is None:
+            out.append(None)
+            continue
+        kept = Protocol(item.name, steps_at_priority(item, priority))
+        out.append(kept)
+    return out
+
+
+def steps_at_priority_count(protocols: list["Protocol | None"],
+                            priority: int) -> int:
+    """The loop bound for one priority: the busiest slot's step count.
+
+    Zero is a real answer and the method has to branch around it rather
+    than loop zero times, because an MM4 loop is do-while. See the
+    ``gap.txt`` fixture.
+    """
+    return max((len(steps_at_priority(p, priority)) for p in protocols),
+               default=0)
+
+
+def in_priority_order(item: "Protocol | None") -> list["Step"]:
+    """A protocol's steps in the order the sweep will actually run them.
+
+    Highest priority first, and within a priority the order they were
+    written. This is what the instrument does; the written order is only
+    what the file looks like.
+    """
+    if item is None:
+        return []
+    return sorted(item.steps, key=lambda s: -s.priority)
+
+
+def expected_transfers(protocols: list["Protocol | None"]
+                       ) -> list[tuple[str, str]]:
+    """Every ``(source plate, destination plate)`` the batch should do.
+
+    In the order the driver runs them, so a log can be compared against
+    it pair for pair rather than only counted. The nesting mirrors the
+    method exactly: step, then priority from the top down, then cycle,
+    then slot.
+    """
+    out = []
+    top, bottom = priority_bounds(protocols)
+    for k in range(1, longest(protocols) + 1):
+        for mask in range(top, bottom - 1, -1):
+            for cycle in range(1, max_cycles(protocols, k) + 1):
+                for slot, item in enumerate(protocols):
+                    step = _step_at(item, k)
+                    if step is None or step.priority != mask:
+                        continue
+                    if cycle > step.cycles:
+                        continue
+                    out.append((step.buffer_source, f"RPC_{slot + 1:02d}"))
+    return out
+
+
+def _step_at(item: "Protocol | None", k: int) -> "Step | None":
+    if item is None or len(item.steps) < k:
+        return None
+    return item.steps[k - 1]
+
+
+#: The script is the source of truth for the protocols now, because
+#: Cyrus asked for them to live there. Python reads them out of it
+#: rather than keeping a second copy: a mirror that can drift is worse
+#: than no mirror, and the drift would show up as a method that runs
+#: perfectly against the wrong protocol.
+_CSHARP_PROTOCOL = re.compile(r'new\s+Protocol\s*\(\s*"([^"]+)"\s*,(.*?)\)\s*,?\s*(?=new\s+Protocol|\}\s*;)',
+                              re.S)
+_CSHARP_STEP = re.compile(r'\bS\s*\(([^()]*)\)')
+
+
+def _strip_comments(text: str) -> str:
+    """C# source with its comments blanked out.
+
+    The protocol regex steps from one ``new Protocol`` to the next
+    across whitespace only, so a comment sitting between two of them
+    makes the first match swallow the second -- silently, as a library
+    one protocol short. Blanking rather than deleting keeps every
+    offset, so an error can still point at the right place.
+
+    Quotes are tracked because a ``//`` inside a string literal is not
+    a comment. Verbatim strings and char literals do not appear in this
+    file and are not handled.
+    """
+    out = []
+    i, n, quoted = 0, len(text), False
+    while i < n:
+        c = text[i]
+        if quoted:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                quoted = False
+            i += 1
+        elif c == '"':
+            quoted = True
+            out.append(c)
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("".join(ch if ch == "\n" else " "
+                               for ch in text[i:end]))
+            i = end
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def read_csharp(path: str) -> dict[str, "Protocol"]:
+    """The protocol library as the C# script defines it.
+
+    Only the ``Library()`` block is read, so the ``S(...)`` helpers'
+    own overloads further down the file are not mistaken for protocol
+    steps.
+    """
+    text = _strip_comments(_read_text(path))
+    try:
+        body = text[text.index("List<Protocol> Library()"):]
+        body = body[:body.index("public void Execute")]
+    except ValueError as exc:
+        raise ValueError(
+            f"{path} has no Library() block before Execute(); the "
+            f"protocols are supposed to live there."
+        ) from exc
+
+    out: dict[str, Protocol] = {}
+    for name, block in _CSHARP_PROTOCOL.findall(body + "};"):
+        steps = [_csharp_step(call) for call in _CSHARP_STEP.findall(block)]
+        if not steps:
+            raise ValueError(f"protocol {name} in {path} has no steps")
+        if name in out:
+            raise ValueError(f"{path} defines {name} twice")
+        out[name] = Protocol(name, steps)
+    if not out:
+        raise ValueError(f"{path} defines no protocols")
+    return out
+
+
+def _csharp_step(call: str) -> "Step":
+    parts = [p.strip() for p in call.split(",")]
+    if len(parts) < 4:
+        raise ValueError(f"S({call}) needs at least reagent, volume, "
+                         f"cycles and a vacuum profile")
+    reagent = parts[0].strip('"')
+    vacuum = parts[3].strip('"')
+    priority = int(parts[4]) if len(parts) > 4 and parts[4] != "null" else 0
+    wells = (parts[5].strip('"')
+             if len(parts) > 5 and parts[5] != "null" else None)
+    if wells is not None and len(wells) != 96:
+        raise ValueError(f"S({call}) has a {len(wells)}-character wells "
+                         f"mask; it has to be 96, one per well")
+    return Step(reagent=reagent, volume=int(parts[1]),
+                cycles=int(parts[2]), vacuum=vacuum, priority=priority,
+                wells=wells)
+
+
+def read_deck(path: str, library: dict[str, "Protocol"],
+              slots: int = SLOTS) -> list["Protocol | None"]:
+    """The deck file: one line per plate, ``<plate> <protocol>``.
+
+    A plate asking for a protocol the library does not define is an
+    empty slot, which is what the script does too -- "if it exists in
+    C#, run it with this driver".
+    """
+    deck: list[Protocol | None] = [None] * slots
+    for line in _read_text(path).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.replace(",", " ").replace("\t", " ").split()
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        plate = int(fields[0])
+        if not 1 <= plate <= slots:
+            continue
+        name = fields[1].strip('"')
+        if name and name != SKIP:
+            deck[plate - 1] = library.get(name)
+    return deck
+
+
+def deck_names(path: str, slots: int = SLOTS) -> list[str | None]:
+    """What each plate asks for, whether or not the library has it."""
+    out: list[str | None] = [None] * slots
+    for line in _read_text(path).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.replace(",", " ").replace("\t", " ").split()
+        if len(fields) < 2 or not fields[0].isdigit():
+            continue
+        plate = int(fields[0])
+        if 1 <= plate <= slots:
+            name = fields[1].strip('"')
+            out[plate - 1] = None if name in ("", SKIP) else name
+    return out
+
+
+def _read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()

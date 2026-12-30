@@ -20,6 +20,7 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `local/` | The local helpers: the only part that touches vendor software ([local/README.md](local/README.md)) |
 | `local/venus_helper/` | Hamilton VENUS 6: writes methods and runs them in VENUS simulation |
 | `local/mm4_helper/` | Dynamic Devices Method Manager 4: writes and checks VVP worklists |
+| `mm4-agent/` | What the MM4 agent knows, as plain text: playbook, practice tasks, command and scripting references, and `tools/met.py` ([mm4-agent/README.md](mm4-agent/README.md)) |
 
 ## Workflow planner
 

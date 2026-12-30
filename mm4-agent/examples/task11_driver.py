@@ -1,0 +1,419 @@
+"""Task 11: slot-based parallelisation, built to Cyrus's template.
+
+His ``Train_Agent_Concurrent_Await`` is the shape; this emits that shape
+from a protocol file instead of having it typed in. What the generator
+supplies that the template hard-codes:
+
+    maxSteps          the longest active protocol's step count
+    Cur_ActiveSlots   how many slots actually hold a plate
+    Cur_Reagents      per step k, across the slots, & where a slot is done
+    Cur_VacProfs      likewise
+    Cur_Cycles        likewise
+    Cur_CyclesMax     the most cycles any slot wants at this step
+
+Cyrus, on maxSteps: *"it was an example for your task, you should be
+emitting that value as the longest active protocol step count"*. So his
+template is not patched; this computes it.
+
+Four nested structures, outermost first:
+
+    k    step of the protocol        1 .. maxSteps
+    c    cycle within the step       1 .. Cur_CyclesMax
+    p    slot                        0 .. Cur_ActiveSlots
+         skip if this slot is done, else wait for its vacuum and run it
+"""
+import hashlib
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+import commands as C
+import protocol as P
+from met import Method
+
+SUBMETHODS = r"C:\MethodManager4\Workspaces\LO5042\Methods\Submethods"
+METHODS = Path(r"C:\MethodManager4\Workspaces\LO5042\Methods")
+
+IDLE, ACTIVE = "Idle", "Active"
+
+#: The script emits the lists; MM4 parses them. Cyrus's split.
+SCRIPT = "AGENT_Protocol.cs"
+#: Whose worktable to inherit. Cyrus: assume the RPC plates are
+#: already loaded on the vac deck.
+WORKTABLE_FROM = "NGS Multiple Column Types_GN.met"
+#: MM4 has no Continue, so one is built from a Label at the end of the
+#: slot body and a Go To Label that jumps to it.
+#: Cyrus's name for it, 2026-12-30.
+CONTINUE = "Continue"
+SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
+PROTOCOL_FILE = SCRIPTS_DIR + r"\deck.txt"
+
+
+def status_variable(slot: int) -> str:
+    return f"VacStatus{slot}"
+
+
+def build_submethod(vacuum: str, slot: int, template: Method,
+                    tag: str) -> tuple[str, Method]:
+    """One slot's vacuum: Active on entry, the wait, Idle on exit.
+
+    Cyrus: *"each sub method starts with 'active' and completing returns
+    'idle'"*. The Idle must be the last step and must always be reached,
+    or the driver waits forever on a slot that has already finished.
+    """
+    name = P.submethod_for(vacuum, slot)
+    seconds = P.seconds_for(vacuum, simulated=True)
+    station = C.vacuum_station(slot)
+    m = Method()
+    m.properties = dict(template.properties)
+    m.only_properties = template.only_properties
+    m.worktable_maps = template.worktable_maps
+    m.steps = [
+        C.comment(f"{name}: {station}, {P.seconds_for(vacuum)}s on the "
+                  f"instrument, {seconds}s simulated"),
+        # Each sub owns its own station name, as Cyrus asked. The slots
+        # are 0-based and the stations 1-based, so slot 0 drives
+        # VacStation1 -- an off-by-one here is a method that runs
+        # perfectly and vacuums somebody else's plate.
+        C.assign(station, "VacName"),
+        C.assign(ACTIVE, status_variable(slot)),
+        # Pump first, then the station: a station opened onto a pump that
+        # is not running is not a vacuum.
+        C.set_output(name=C.VACUUM_PUMP, active=True),
+        C.set_output(name_variable="VacName", active=True),
+        C.wait(seconds),
+        C.set_output(name_variable="VacName", active=False),
+        # The pump is deliberately NOT turned off here. Another slot may
+        # still be vacuuming -- that is the whole point of the design --
+        # and switching the pump off under it would end its vacuum
+        # silently, with its own station still open and its status still
+        # Active. The driver turns the pump off once, at the end.
+        C.assign(IDLE, status_variable(slot)),
+    ]
+    for s in m.steps:
+        s.ensure_vid()
+    return f"AGENT {name}{tag}.met", m
+
+
+def build_driver(batch: list[P.Protocol | None], template: Method,
+                 tag: str, concurrent: bool = True,
+                 names: tuple[str, ...] = (),
+                 protocol_file: str = PROTOCOL_FILE) -> Method:
+    slots = len(batch)
+    names = names or tuple(b.name if b else P.SKIP for b in batch)
+    m = Method()
+    m.properties = dict(template.properties)
+    m.only_properties = template.only_properties
+    m.worktable_maps = template.worktable_maps
+
+    steps = [
+        C.comment("AGENT Task11 driver. Slots run their own protocols; "
+                  "one slot's vacuum must not hold up another."),
+        # What the script needs to find its input. These three are the
+        # only values baked into the method; everything else it derives,
+        # so changing the batch does not mean regenerating the driver.
+        C.assign(protocol_file, "Cur_ProtocolFile"),
+        C.assign(P.SEPARATOR.join(names), "Cur_ProtocolNames"),
+        # Cyrus's init: never run stale. maxSteps, Cur_ActiveSlots and
+        # every VacStatus are written before anything reads them, so a
+        # value left by a crashed run cannot be mistaken for this one's.
+        # Two different things, and the run that confused them is why
+        # both are here. LocsRPC are deck *locations*, which is what a
+        # Move To Location wants. A Dispense wants the *plate* sitting
+        # at that location -- give it a location and it reports "can not
+        # locate a top-most plate", naming the location as though it
+        # were a plate that is missing.
+        C.assign("Loc_26+Loc_28+Loc_45+Loc_47", "LocsRPC"),
+        # RPC_01 for slot 0: one-based again, like the vacuum stations.
+        C.assign("+".join(f"RPC_{i + 1:02d}" for i in range(slots)),
+                 "DestPlates"),
+        # Never run stale: both tip variables are cleared here, so a
+        # value left by a previous run cannot make the first pass think
+        # it already has tips on.
+        C.assign("", "temp_TipSource"),
+        C.assign("no tips yet", "bool_TipsStart"),
+        C.assign("init", "Cur_ProtocolMode"),
+        C.run_script(SCRIPT),
+    ]
+
+    steps.append(C.begin_loop("k"))
+    # One script call per pass. It emits Cur_Reagents, Cur_VacProfs,
+    # Cur_Cycles, Cur_Priorities, Cur_CyclesMax and Cur_Volumes for this
+    # k, and writes what it emitted to the log -- which is the whole
+    # reason it is a script and not thirty steps.
+    steps.append(C.assign("step", "Cur_ProtocolMode"))
+    steps.append(C.run_script(SCRIPT))
+
+    # The priority sweep sits INSIDE k and OUTSIDE c, which is Cyrus's
+    # arrangement and not the one tried first.
+    #
+    # The first attempt put the sweep outermost, on the reading that
+    # priority reorders a protocol's own steps. It ran clean, but it
+    # made k count the steps at the current priority instead of the
+    # steps of the protocol, so k stopped meaning "which step are we
+    # on" and the slots drifted out of step with each other. Cyrus:
+    # "since we are parallelising by step, that should be our parent".
+    # Here priority orders the slots against each other within a step,
+    # and all of a priority's cycles finish before the next priority
+    # starts.
+    #
+    # The mask is the counter. It starts at the highest priority and is
+    # decremented after each cycles loop, so the sweep descends while
+    # the loop counter ascends -- MM4 accepts a StepSize of -1 and does
+    # not honour it.
+    steps.append(C.expression("#PrioMax#", "Cur_PriorityMask"))
+    steps.append(C.begin_loop("pm"))
+
+    steps.append(C.begin_loop("c"))
+    steps.append(C.begin_loop("p"))
+    steps += [
+        C.list_parser("Cur_Reagents", "p", "Cur_Reagent"),
+        C.list_parser("Cur_VacProfs", "p", "Cur_VacProf"),
+        C.list_parser("Cur_Cycles", "p", "Cur_Cycle"),
+        C.assign(P.TIPS_SOURCE_TEMPLATE, "TipSource"),
+        C.assign(P.BUFFER_SOURCE_TEMPLATE, "BufferSource"),
+        C.list_parser("LocsRPC", "p", "Cur_LocDest"),
+        C.list_parser("DestPlates", "p", "Cur_DestPlate"),
+        C.list_parser("Cur_Volumes", "p", "Cur_Volume"),
+        # The VIs come down as lists and are parsed per slot like
+        # everything else. Cyrus: "just to keep execution strategy
+        # similar (and if plates have different wells on/off), also
+        # easier for operators to recover if all structured the same".
+        C.list_parser("Cur_AspVIs", "p", "Cur_AspVI"),
+        C.list_parser("Cur_DispVIs", "p", "Cur_DispVI"),
+        C.assign(f"{SUBMETHODS}\\AGENT #Cur_VacProf##p#{tag}.met",
+                 "Cur_VacProfPath"),
+        C.list_parser("Cur_Priorities", "p", "Cur_Priority"),
+    ]
+    # Three reasons to sit this pass out, each its own test, and the
+    # order matters.
+    #
+    # 1. No step k at all. Every field for that slot is &, and & is not
+    #    a number. This has to come FIRST: == and >= are numeric, and
+    #    MM4 stops the method with "contents '&' can not be resolved as
+    #    a numeric value". That is what it did here, at k=4, where M1
+    #    has run out of steps -- three steps after the pass that looked
+    #    perfect.
+    steps.append(C.if_("Cur_Cycle", P.SKIP, operator="Matches"))
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+    # 2. Not this slot's turn at this priority: a lower priority waits
+    #    for a higher one to finish all of its cycles.
+    #
+    #    An equality with the jump in the Else. MM4 does have a
+    #    not-equal -- "!=", for numbers -- but the first version used
+    #    "<>", which it accepted and then evaluated false every pass,
+    #    so no slot ever sat out and every priority did everyone's work
+    #    while the method reported Success. Cyrus on the shape kept
+    #    here: "your strategy works fine for mask". The Else also keeps
+    #    the positive case the one that is spelled out, which is the
+    #    one an operator reads for.
+    steps.append(C.if_("Cur_Priority", operator="==",
+                       value_variable="Cur_PriorityMask"))
+    steps.append(C.comment("this slot's turn at this priority"))
+    steps.append(C.else_())
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+    # 3. Out of cycles while another slot catches up.
+    steps.append(C.if_("c", operator=">=", value_variable="Cur_Cycle"))
+    steps.append(C.go_to_label(CONTINUE))
+    steps.append(C.end_if())
+
+    # Tips, following Cyrus's template. Same reagent as last time means
+    # the same tips, so they are reused rather than thrown away: these
+    # are buffer tips and the buffer has not changed. A different reagent
+    # means eject first -- but only if something is loaded, which is what
+    # bool_TipsStart is for. Ejecting with no tips is an error, and the
+    # first pass of the first slot always has none.
+    steps.append(C.if_("temp_TipSource", operator="Matches",
+                       value_variable="TipSource"))
+    steps.append(C.comment("same reagent as last time; keep the tips"))
+    steps.append(C.else_())
+    steps.append(C.if_("bool_TipsStart", "True", operator="Matches"))
+    steps.append(C.eject_tips("temp_TipSource"))
+    steps.append(C.end_if())
+    steps.append(C.load_tips("TipSource"))
+    steps.append(C.assign("True", "bool_TipsStart"))
+    steps.append(C.end_if())
+
+    steps.append(C.aspirate("BufferSource", vi_variable="Cur_AspVI"))
+    steps.append(C.dispense("Cur_DestPlate", vi_variable="Cur_DispVI"))
+    steps.append(C.assign("#TipSource#", "temp_TipSource"))
+
+    # The variable's NAME cannot be interpolated, so one branch per slot.
+    for slot in range(slots):
+        steps.append(C.if_("p", str(slot)) if slot == 0
+                     else C.else_if("p", str(slot)))
+        steps.append(C.wait_for_variable(status_variable(slot), IDLE))
+    steps.append(C.end_if())
+
+    steps.append(C.run_sub(filename_variable="Cur_VacProfPath",
+                           wait=not concurrent))
+
+    # MM4 has no Continue, so one is built: a label as the last line of
+    # the body, immediately before Loop Until. Cyrus confirmed this
+    # placement and the name. Anything after the loop -- here the mask
+    # decrement -- is still reached, because the jump lands inside the
+    # loop rather than past it.
+    steps.append(C.label(CONTINUE))
+    # Positions, not live plates: see Cur_SlotCount in the script.
+    steps.append(C.loop_until("p", "Cur_SlotCount"))
+    steps.append(C.loop_until("c", "Cur_CyclesMax"))
+    # Down one priority, now that every cycle at this one is done.
+    steps.append(C.expression("#Cur_PriorityMask#-1", "Cur_PriorityMask"))
+    steps.append(C.loop_until("pm", "PrioRange"))
+    # k counts the protocol's own steps again, which is what makes it
+    # the thing the slots are kept in step on.
+    steps.append(C.loop_until("k", "maxSteps"))
+
+    # Leave the instrument initialised. Every slot has to be Idle before
+    # the pump stops, or the last vacuum is cut short by the method
+    # tidying up behind it.
+    #
+    # No If chain here, unlike inside the loop. There the branch picks
+    # the one slot whose turn it is; here all four must be Idle, so the
+    # waits are sequential. An If chain would wait for whichever slot p
+    # happened to hold when the loop exited and leave the rest running
+    # -- a method that passes every structural check and still stops the
+    # pump mid-vacuum.
+    for slot in range(slots):
+        steps.append(C.wait_for_variable(status_variable(slot), IDLE))
+    steps.append(C.set_output(name=C.VACUUM_PUMP, active=False))
+    # Leave the instrument initialised: no tips on the head either.
+    steps.append(C.if_("bool_TipsStart", "True", operator="Matches"))
+    steps.append(C.eject_tips("temp_TipSource"))
+    steps.append(C.end_if())
+    steps.append(C.comment("pump off, stations closed, no tips mounted"))
+
+    m.steps = steps
+    for s in m.steps:
+        s.ensure_vid()
+    return m
+
+
+def _stamp(method) -> str:
+    """A short hash of what the method actually does.
+
+    Over the step names and parameters, not the file bytes: the vids
+    are regenerated on every build, so hashing the file would make
+    every build look different even when nothing changed.
+    """
+    body = "\n".join(
+        s.command_name + "|" + "|".join(
+            f"{k}={v[1]}" for k, v in sorted(s.parameters.items())
+            if k != "VID")
+        for s in method.steps)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:8]
+
+
+def checkpoint(label: str) -> Path:
+    """Copy the current driver and submethods somewhere revertible.
+
+    Cyrus: "unless we're at a solid point we want to save, in that
+    case, maybe have a checkpoint folder for an easy spot to revert to
+    while testing new strategies."
+    """
+    into = METHODS / "Checkpoints" / label
+    (into / "Submethods").mkdir(parents=True, exist_ok=True)
+    kept = []
+    for src in sorted(METHODS.glob("AGENT Task11 Driver*.met")):
+        shutil.copy2(src, into / src.name)
+        kept.append(src.name)
+    for src in sorted((METHODS / "Submethods").glob("AGENT *_Vac*.met")):
+        shutil.copy2(src, into / "Submethods" / src.name)
+        kept.append("Submethods/" + src.name)
+    print(f"checkpoint {label}: {len(kept)} file(s) -> {into}")
+    return into
+
+
+def generate(deck_file: str = "deck.txt", tag: str = "",
+             concurrent: bool = True):
+    """Build the driver and its vacuum submethods for one deck.
+
+    The protocols live in the C# script, as Cyrus asked; the deck file
+    says only which protocol is on which plate. Python reads both from
+    the same places the script does, so there is no second copy of the
+    protocols to drift.
+    """
+    here = Path(__file__).parent
+    script = Path(SCRIPTS_DIR) / SCRIPT
+    library = P.read_csharp(str(script))
+    deck_here = here / deck_file
+    batch = P.read_deck(str(deck_here), library)
+
+    asked = P.deck_names(str(deck_here))
+    unknown = [f"plate {i + 1} asks for {n!r}" for i, n in enumerate(asked)
+               if n and n not in library]
+    if unknown:
+        # The script leaves the plate empty and logs it. Saying it here
+        # too means a typo is caught before a run rather than during it.
+        print("  no such protocol:", "; ".join(unknown))
+        print("  defined in", script.name + ":", ", ".join(sorted(library)))
+    if not any(batch):
+        raise SystemExit(f"{deck_file} puts no known protocol on any plate")
+
+    # The script reads the deck at run time, so it has to be where the
+    # workspace can see it, not only in the repository.
+    deployed = Path(SCRIPTS_DIR) / deck_here.name
+    deployed.write_bytes(deck_here.read_bytes())
+
+    # The worktable has to be the real one: Buffer_01..12, RPC_01..04,
+    # TipsBuff_01..12. Nothing else on this deck has the plates a
+    # protocol names, and an Aspirate against a plate that is not on
+    # the worktable fails with "can not locate a top-most plate".
+    template = Method.read(str(METHODS / WORKTABLE_FROM))
+
+    wanted = {(s.vacuum, i) for i, b in enumerate(batch) if b
+              for s in b.steps}
+    for vacuum, slot in sorted(wanted):
+        filename, sub = build_submethod(vacuum, slot, template, tag)
+        sub.write(str(METHODS / "Submethods" / filename))
+        print("sub   ", filename)
+
+    driver = build_driver(batch, template, tag, concurrent,
+                          protocol_file=str(deployed))
+
+    # One name, overwritten. Cyrus, 2026-12-30: "ideally if we could
+    # just save/close/edit/save/close/run instead of a new ones each
+    # time that would help me keep track".
+    #
+    # The reason it used to need a fresh name each time is that MM4
+    # runs the copy in its open editor tab, not the file on disk, so an
+    # overwrite can be run as the old method and report Success. The
+    # stamp below is what makes reusing the name safe: the first step
+    # of the driver logs a hash of its own steps, and the run is only
+    # believed if the log carries the hash of the file that was just
+    # written. A stale tab shows up as a mismatch in the first second
+    # rather than as a clean-looking run of the wrong method.
+    stamp = _stamp(driver)
+    driver.steps.insert(0, C.comment(f"build {stamp}"))
+    for step in driver.steps:
+        step.ensure_vid()
+
+    name = f"AGENT Task11 Driver{tag}.met"
+    driver.write(str(METHODS / name))
+    (METHODS / name).with_suffix(".stamp").write_text(stamp, encoding="utf-8")
+    print("driver", name, f"({len(driver.steps)} steps) build {stamp}")
+    print("       plates:", ", ".join(
+        f"{i + 1}={b.name if b else '-'}" for i, b in enumerate(batch)))
+    print("       maxSteps =", P.longest(batch),
+          "| active slots =", sum(1 for b in batch if b),
+          "| concurrent =", concurrent)
+    return driver
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    deck = [a for a in sys.argv[1:] if a.startswith("--deck=")]
+    save = [a for a in sys.argv[1:] if a.startswith("--checkpoint=")]
+
+    if save:
+        # Before overwriting, not after: the point of a checkpoint is
+        # the state you want to come back to.
+        checkpoint(save[0].split("=", 1)[1])
+
+    generate(deck_file=deck[0].split("=", 1)[1] if deck else "deck.txt",
+             tag=f" {args[0]}" if args else "",
+             concurrent="--serial" not in sys.argv)

@@ -1,0 +1,399 @@
+# Where to look, if you are reviewing this
+
+> **The rule that outranks everything below.** Cyrus, 2026-12-30, for every
+> agent: *"we should actually run the method through native Start/Run or API
+> call the method to run -- whichever works as a way to verify it actually
+> executes."*
+>
+> A method that parses, balances and passes every check in this repo is **not
+> verified**. Start it, trace the variables, read the log. Nothing here
+> substitutes for that, and this file exists mainly to list the ways a static
+> check can pass on something broken.
+
+Written 2026-12-29, after tasks 1-9. Everything below ran in MM4
+1.4.9557.23773 against workspace LO5042, in **Test mode only**, with no
+instrument on the network.
+
+## If you read three things
+
+1. **[`PLAYBOOK.md`](PLAYBOOK.md)** -- everything an agent needs to know
+   before touching MM4, with each claim tagged **Ran**, **Read** or
+   **Untested**. The three hazards at the top are the ones that cost real
+   time.
+2. **[`lessons/10`](lessons/10-picking-the-output.md)** -- the last task, and
+   the one where two of my six answers were wrong. It records the
+   corrections and the rule behind them.
+3. **[`lessons/06`](lessons/06-worklist-volumes.md)** -- worklists and the
+   well order, which is where a silent, plausible-looking wrong answer lives.
+
+## The thing worth disagreeing with first
+
+**Six things on this platform report success while doing nothing, or while
+doing the wrong thing.** Cyrus found the last two by reading the methods,
+which is worth knowing when weighing how much the checks here are catching. Each is written up where it was found:
+
+| | Looks like | Lesson |
+| --- | --- | --- |
+| An MM4 editor tab with unsaved changes | `StartMethod` returns OK; the previous run's result is reported again | [07](lessons/07-input-at-the-start.md) |
+| A method MM4 refused to load | identical to the above, from outside | [10](lessons/10-picking-the-output.md) |
+| A stale copy of a method MM4 already had open | the log honestly describes the **old** version | [04](lessons/04-one-column-one-transfer.md) |
+| A portrait well string read as landscape | the run succeeds, having pipetted the wrong wells | [10](lessons/10-picking-the-output.md) |
+| `Set Tip Type` instead of `Load Tips` | the run succeeds, having never picked up a tip | [11](lessons/11-tips-the-way-the-lab-does-them.md) |
+| Teach labware used as a tip box | the run succeeds, pipetting from labware meant for teaching coordinates | [11](lessons/11-tips-the-way-the-lab-does-them.md) |
+
+If any of those is wrong, or has a cause I have mis-attributed, that is the
+most useful thing to catch.
+
+## What is claimed, and how it was checked
+
+Every task writes its expected behaviour **before** the run, compares the run
+log against it with a script, and then shows the check failing on a wrong
+answer. Where a check does not exist, the lesson says so. Where something is
+inferred rather than observed, it is tagged **Untested** -- there are 30-odd
+of those, and they are deliberate.
+
+Run the checks yourself:
+
+```
+python -m unittest discover -s local/tests        # 245 tests
+python mm4-agent/tools/methodcheck.py "<a .met>"  # static checks on a method
+```
+
+## What is in your workspace that was not before
+
+All of it is named `AGENT...`, so nothing of yours was touched. **27 methods**
+in `Methods\`, **2** in `Methods\Submethods\`, and four files in `Scripts\`:
+`AGENT_Init.cs`, `AGENT_Init.txt`, `AGENT_PlateVI.cs`,
+`AGENT_Probe_Worktable.cs`. Say the word and they go; I have left them so you
+can open and run them.
+
+Two files of yours were edited and **both were restored**:
+`WorkspaceVariables.config` (I added a variable to test whether one could be
+created from outside -- it cannot) and the tip-type placeholders from task 0,
+which still hold a **placeholder `DDX-96-1250F`** and are the reason this
+workspace must not go to an instrument yet.
+
+MM4 itself added `ColVar`, `AgentSampleCount`, `AgentDone`, `AgentVolume` and
+`AgentCol` to `WorkspaceVariables.config` when I made them through the
+editor's variable picker.
+
+## What is not done
+
+- **Task 10**, the Protocol architecture, deferred by you pending this review.
+- **Task 11**, over-capacity transfers, added by you on 2026-12-29 and not
+  started.
+- **Check 5** of the ladder -- save a generated method in MM4 and run it
+  again -- was only done for task 1.
+- Eight core commands still have no example anywhere here:
+  `Abort Method`, `Begin ForEach`, `Break`, `Exit method`, `Info`,
+  `Output Worktable`, `Run Exe`, `Time past`, `Write To Output`.
+
+## Task 11 with real movements -- run 3c8e, 29 Dec 2026
+
+`AGENT Task11 Driver 3c8e.met`, 68 steps, protocols M1-M4.
+`result=Success`, `MethodCompleted 18:57:37.0`, **0 errors**.
+
+Checked against the protocol rather than eyeballed:
+
+| | |
+|---|---|
+| transfers | 48 aspirates, 48 dispenses -- exactly the 48 the protocol asks for |
+| source plates | the full ordered sequence matches `Buffer_<reagent>` for every step, cycle and slot |
+| dest plates | the full ordered sequence matches `RPC_01..04` by slot |
+| tip reuse | 31 loads for 48 transfers, so 17 reuses; every load has its eject |
+| end state | last tip action is an eject, pump ends Inactive |
+| concurrency | 48 vacuum runs, peak 2 concurrent, 12 overlapping pairs |
+
+The tip reuse is visible in the log at `k=1`, where the reagents are
+`01+01+01+05`:
+
+    Load TipsBuff_01 -> Buffer_01 -> RPC_01
+                        Buffer_01 -> RPC_02     (tips kept)
+                        Buffer_01 -> RPC_03     (tips kept)
+    Eject TipsBuff_01, Load TipsBuff_05
+                        Buffer_05 -> RPC_04     (reagent changed)
+
+Peak concurrency is 2 rather than 4 because in simulation the pipetting
+takes longer than the vacuums (4-5 s per slot against 3 s and 7.2 s).
+On the instrument the vacuums are minutes and the pipetting seconds, so
+the four overlap fully.
+
+## Task 13, the priority loop -- 29 Dec 2026
+
+### The arrangement, corrected by Cyrus
+
+The first attempt put the priority sweep **outermost**, reading
+priority as something that reorders a protocol's own steps. It ran
+clean -- `result=Success`, every emitted row matching the protocols --
+and it was still wrong. Cyrus:
+
+> I'd recommend against that unless you find something I didn't. It
+> made keeping track of which steps we are on more difficult as it
+> eventually desynced. Since we are parallelising by step, that should
+> be our parent.
+
+With the sweep outermost, `k` counted the steps at the current
+priority rather than the steps of the protocol, so `k` stopped meaning
+"which step are we on" and the slots had no shared index to be kept in
+step on. A method can run, report Success and emit correct-looking
+values while being built on the wrong idea.
+
+The arrangement he uses, and that is now in the driver:
+
+    Begin Loop k                        the parent: parallelise by step
+        script: step mode -> reagents, cycles, priorities, volumes
+        Cur_PriorityMask = PrioMax
+        Begin Loop pm                   priority, OUTSIDE cycles
+            Begin Loop c
+                Begin Loop p
+                    parse this slot's fields
+                    If Cur_Cycle Matches &        -> Continue
+                    If Cur_Priority == Mask  else -> Continue
+                    If c >= Cur_Cycle             -> Continue
+                    tips, aspirate, dispense, vacuum
+                    Label "Continue"
+                Loop Until p
+            Loop Until c
+            Cur_PriorityMask = Cur_PriorityMask - 1
+        Loop Until pm >= PrioRange
+    Loop Until k >= maxSteps
+
+Priority outside cycles means every cycle of a priority finishes
+before the next priority starts. The mask descends while `pm` ascends,
+because MM4 will not step -1.
+
+**The decrement is reachable from every path.** The Continue label is
+inside the slot body, immediately before `Loop Until p`, so a jump
+lands in the loop and both loops close normally before the decrement.
+The run bears this out: at k=1, 12 slot-turns, 36 jumps, and the
+decrement ran 4 times -- once per priority.
+
+### Two failures, one silent and one not
+
+**`<>` is not an MM4 operator.** The first version tested
+`Cur_Priority <> Cur_PriorityMask`. MM4 took it, evaluated it **false
+on every pass**, and the method reported Success while every priority
+did everyone's work -- 96 transfers at k=1 where 12 were due.
+
+The fix went in as an equality with the jump in the Else, on the
+belief that MM4 had no not-equal at all. It does: Cyrus, 2026-12-30,
+*"not equals in MM4 is '!=' for numbers, but your strategy works fine
+for mask"*. So the shape stays -- it keeps the positive case the one
+spelled out -- but the reason in the note was wrong. The real lesson
+is narrower and worse: **an operator MM4 does not know is accepted and
+silently false**. `commands.OPERATORS` now holds
+`==  !=  >  >=  Matches  Contains  Omits` and refuses the rest at
+build time.
+
+**`==` is numeric, and a finished slot's field is `&`.** With the
+operator fixed, the run reached k=4 -- where M1 has run out of steps
+and its priority is `&` -- and stopped:
+
+    Command 'If', line 27: The method variable 'Cur_Priority' with
+    contents '&' can not be resolved as a numeric value for operator '=='
+
+So the `Matches &` test has to come before any numeric comparison. All
+three sit-out tests are now flat and ordered: no step k, not my
+priority, out of cycles.
+
+### The run that counts
+
+Cyrus on the label, asked whether he meant it before `Begin Loop p`:
+
+> Label "Continue" as last line before Loop Until in p loop. "Go To
+> Label" If Cur_Priority != Cur_PriorityMask at the start of p loop
+> (after parsing Cur_Prios and Cur_Cycles)
+
+which is where it was, so only the name changed. Re-run as `c2a` after
+the rename, because a changed method is not a verified one.
+
+`AGENT Task11 Driver c2a.met`, 77 steps, M1-M4. **`result=Success`**,
+`MethodCompleted`, **0 errors**.
+
+| | |
+|---|---|
+| transfers | 48, and the **whole ordered sequence** of (source, destination) pairs equals `protocol.expected_transfers` |
+| ordering | at k=3, slot 2's `Buffer_08` at priority 2 runs all three cycles before the priority-0 slots, and slot 3's `Buffer_07` at -1 runs last |
+| tips | 19 loads, 19 ejects -- down from 31 without priority, because grouping by priority clusters same-reagent work |
+| end state | head empty, pump Inactive |
+
+(`m1c` was the same method with the label called "Next slot", and gave
+the same four rows.)
+
+`expected_transfers` mirrors the method's nesting exactly, so the
+comparison is pair-for-pair rather than a count.
+
+
+## The protocols move into C#, and the deck becomes the input -- 29 Dec 2026
+
+Cyrus:
+
+> Write out your protocols in C# following some sort of class structure
+> I gave you initially for this task. In your input file, have plates
+> (1-4) with a column for protocol and if it exists in C#, run it with
+> this driver.
+
+So `AGENT_Protocol.cs` now holds a `Library()` of `Protocol` objects
+built with `S(reagent, volume, cycles, vacuum, priority)` -- his schema
+-- and the input file is only the deck:
+
+    # plate  protocol
+    1        M1
+    2        M2
+    3        M3
+    4        M4
+
+**Python reads the protocols out of the C#** (`protocol.read_csharp`)
+rather than keeping a second copy. A copy that can drift is worse than
+no copy: the drift would show as a method that runs perfectly against
+the wrong protocol. A test asserts the library still equals
+`protocols.txt`, which is Cyrus's M1-M4 verbatim, so if either is
+edited by hand the suite says so.
+
+Also in this change, both at Cyrus's direction:
+
+- **`Cur_AspVIs` / `Cur_DispVIs` are lists**, parsed per slot like
+  everything else: *"just to keep execution strategy similar (and if
+  plates have different wells on/off), also easier for operators to
+  recover if all structured the same"*. That also removed the `vi`
+  script call from inside the `p` loop -- one call per slot per cycle
+  -- and it is what lets a step carry a wells-on mask.
+- **No `Set Tip Type`**: *"it knows by tips it loads for MM4 and/or
+  config stuff"*.
+
+### The bug only a deck with a hole in it could show
+
+`deck-partial.txt` puts M1 on plate 1 and M3 on plate 3, asks plate 2
+for a protocol that does not exist, and leaves plate 4 off. First run,
+`p2a`: **`result=Success`, 0 errors, and plate 3 ran not one
+transfer** -- 9 transfers where 21 were due, all of them to RPC_01.
+
+The `p` loop was bounded by `Cur_ActiveSlots`, the count of live
+plates. The lists are indexed by **plate position**: `01+&+01+&` puts
+plate 3 at index 2. With two live plates the loop ran p = 0 and 1 and
+never reached it. On a full deck the count and the positions coincide,
+which is why five passing runs had not caught it.
+
+The bound is `Cur_SlotCount` now. Re-run `p2b`: **21 of 21 transfers,
+the whole ordered sequence matching, plates 2 and 4 untouched**, 0
+errors.
+
+| run | deck | result |
+|---|---|---|
+| `d1a` | all four plates | Success, 48/48 in order, VIs from the lists, no Set Tip Type |
+| `p2a` | hole in it | Success, and **wrong** -- 9/21, plate 3 skipped |
+| `p2b` | hole in it | Success, 21/21 in order |
+| `d1b` | all four plates, after the fix | Success, 48/48 in order, 19 tip loads, pump off |
+
+The script names the protocol it could not find rather than silently
+leaving the plate empty, because a typo and a deliberately empty plate
+look identical on the deck:
+
+    AGENT_Protocol: no such protocol -- plate 2 asks for
+    'NOT_A_PROTOCOL'. Defined: M1, M2, M3, M4
+
+and the generator says the same thing before the run, so the typo is
+caught in a second rather than in nine minutes.
+
+### A fix to the runner, too
+
+`mm4_remote_run.ps1` reported `NOTHING RAN` on a run that had in fact
+completed. It took the log's length before starting and seeked to that
+offset afterwards -- but MM4 rolls the log over mid-run, so the newest
+file was no longer the one the offset belonged to. It now reads every
+log touched since the run began, each from the right place.
+
+## Four corrections from Cyrus, 29 Dec 2026 (evening)
+
+### 1. MM4 *does* have a not-equal
+
+> not equals in MM4 is "!=" for numbers, but youre strategy for works
+> fine for mask
+
+The earlier note said MM4 had none. It was wrong, and the wrongness
+came from a real failure being over-generalised: `<>` had been
+accepted and silently evaluated false, and the conclusion drawn was
+"no not-equal" rather than "`<>` is not one of them". `!=` is in
+`commands.OPERATORS` now, with `NUMERIC` naming the four that a `&`
+will stop the method on.
+
+The driver keeps the equality-with-Else shape, on his say-so. It also
+keeps the positive case the one spelled out, which is the one an
+operator reads for.
+
+**The lesson that survives is the narrower one**: an operator MM4 does
+not know is accepted and never fires. That is what the build-time
+check is for, and the check is the same either way.
+
+### 2. A VI writes nothing for a well that is off
+
+> we don't have to write 0 for MM4 specifically, we can write noting
+> for that well (instead of ...,0,... we write ....,,....)
+
+Done. A well that is off gets an empty group, not `0;0;0`.
+
+None of M1-M4 carries a wells mask, so the first run after the change
+exercised none of it -- every group was still `700;0;0`. `MASK8` is a
+protocol with a 96-character mask, eight wells on, kept so the path
+has something to produce. On the instrument:
+
+    AGENT_Protocol VI: VI;12;8,700;0;0,700;0;0,700;0;0,700;0;0,
+                       ...[,,,,,,,,,,,,] empty=88/96
+
+`result=Success`, 0 errors.
+
+### 3. Validate in init, before any work
+
+> having the C# validate protocols ... before we execute steps in init
+> is a good catch so we dont perform work just to have an error
+
+`Validate()` checks every step of every live plate -- vacuum profile
+against the submethods the driver actually builds, cycles, volume,
+reagent, mask length -- and throws before a single movement. Init also
+writes the whole plan out once, for the person reading the log:
+
+    AGENT_Protocol plan: plate 3 M3 = 1:01 700uL x3 Pulse_Vac,
+    2:02 700uL x3 Standard_Vac, 3:08 700uL x3 Standard_Vac p2, ...
+
+Proved with `BROKEN`, a protocol with zero cycles -- a fault the
+generator cannot see, so it builds a perfectly good method and the
+script has to be the one to catch it. It did: the run stopped at step
+9 with `plate 1 (BROKEN) step 1: cycles is 0` and **0 transfers**.
+
+`BROKEN` and `MASK8` are fixtures living in the shipped library. The
+validation refuses `BROKEN` so it cannot run, but both should come out
+before this goes near an instrument.
+
+### 4. One method name, not a new tag every time
+
+> ideally if we could just save/close/edit/save/close/run instead of a
+> new ones each time ... maybe have a checkpoint folder for an easy
+> spot to revert to
+
+The reason it needed a fresh name was that MM4 runs the copy in its
+open editor tab, so an overwrite can be run as the *old* method and
+report Success. Renaming was a way of never testing that.
+
+Now the driver's first step logs an eight-character hash of its own
+steps, the generator writes the same hash to a `.stamp` beside the
+method, and the runner refuses a result whose logged stamp does not
+match the file on disk:
+
+    build 2922e7e2 matches the method on disk.
+
+So the name can be reused. `--checkpoint=<label>` copies the current
+driver and submethods to `Methods\Checkpoints\<label>\` first.
+
+### Two bugs found on the way
+
+- **A comment between two protocols hid the one after it.**
+  `read_csharp` stepped from one `new Protocol` to the next across
+  whitespace only, so a comment made the previous match swallow the
+  next -- a library one protocol short, silently. It blanks comments
+  before parsing now, quotes respected.
+- **`mm4_remote_run.ps1` reported `NOTHING RAN` on a completed run**,
+  because it seeked to an offset in a log MM4 had rolled over. It
+  reads every log touched since the run began now. `-StopOnly` is also
+  real now rather than a switch the script ignored; an error-paused
+  method blocks the next run and the GUI both, so clearing it is a
+  step of its own.
