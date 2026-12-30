@@ -1,0 +1,161 @@
+"""The Protocol class -- Cyrus's schema, given 2026-12-30.
+
+The fixture is his M1-M4 example copied exactly, so these tests fail if the
+parser drifts from what he actually wrote.
+"""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__),
+                                "..", "..", "mm4-agent", "tools"))
+
+import protocol as P
+
+FIXTURE = os.path.join(os.path.dirname(__file__), "..", "..", "mm4-agent",
+                       "examples", "protocols.txt")
+
+
+class ReadingTheSchema(unittest.TestCase):
+
+    def setUp(self):
+        self.protocols = P.read(FIXTURE)
+        self.batch = [self.protocols[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_four_protocols_and_their_lengths(self):
+        self.assertEqual({n: len(p) for n, p in self.protocols.items()},
+                         {"M1": 3, "M2": 4, "M3": 4, "M4": 5})
+
+    def test_a_blank_priority_is_zero(self):
+        self.assertEqual(self.protocols["M1"].steps[0].priority, 0)
+
+    def test_a_negative_priority_is_read(self):
+        self.assertEqual(self.protocols["M4"].steps[2].priority, -1)
+
+    def test_the_reagent_stays_a_string(self):
+        # "01" is a code, not the number one: Reagent_01, not Reagent_1.
+        self.assertEqual(self.protocols["M1"].steps[0].reagent, "01")
+        self.assertIsInstance(self.protocols["M1"].steps[0].reagent, str)
+
+    def test_volume_and_cycles(self):
+        step = self.protocols["M2"].steps[0]
+        self.assertEqual((step.volume, step.cycles), (700.0, 3))
+
+    def test_the_vacuum_profile_is_kept_per_step(self):
+        self.assertEqual([s.vacuum for s in self.protocols["M2"].steps],
+                         ["Standard_Vac", "Standard_Vac", "Pulse_Vac",
+                          "Standard_Vac"])
+
+    def test_a_malformed_step_is_refused(self):
+        with self.assertRaises(ValueError):
+            P.parse('"M1"\n\ts("01",700,"Standard_Vac",)\n')
+
+    def test_a_step_before_any_name_is_refused(self):
+        with self.assertRaises(ValueError):
+            P.parse('\ts("01",700,3,"Standard_Vac",)\n')
+
+    def test_a_repeated_protocol_name_is_refused(self):
+        with self.assertRaises(ValueError):
+            P.parse('"M1"\n\ts("01",700,3,"V",)\n"M1"\n\ts("02",700,3,"V",)\n')
+
+
+class EmittingAcrossTheSlots(unittest.TestCase):
+    """Four plates in flight; the driver walks step k of all of them."""
+
+    def setUp(self):
+        self.protocols = P.read(FIXTURE)
+        self.batch = [self.protocols[n] for n in ("M1", "M2", "M3", "M4")]
+
+    def test_the_example_from_cyrus(self):
+        # His own words: "if k = 1 --> Reagents = 01+01+01+05".
+        self.assertEqual(P.reagents_for(self.batch, 1), "01+01+01+05")
+
+    def test_a_protocol_that_has_run_out_emits_a_skip(self):
+        # M1 has three steps, so at k = 4 its slot is '&'.
+        self.assertEqual(P.reagents_for(self.batch, 4), "&+04+02+07")
+
+    def test_the_last_step_of_the_batch(self):
+        self.assertEqual(P.reagents_for(self.batch, 5), "&+&+&+06")
+
+    def test_an_empty_slot_is_a_skip_too(self):
+        self.assertEqual(P.reagents_for([self.protocols["M1"], None], 1),
+                         "01+&")
+
+    def test_a_step_past_every_protocol_is_all_skips(self):
+        self.assertEqual(P.reagents_for(self.batch, 9), "&+&+&+&")
+
+    def test_the_batch_runs_as_long_as_its_longest_protocol(self):
+        self.assertEqual(P.longest(self.batch), 5)
+
+    def test_more_protocols_than_slots_is_refused(self):
+        with self.assertRaises(ValueError):
+            P.reagents_for(self.batch + [self.protocols["M1"]], 1)
+
+    def test_any_per_step_value_emits_the_same_way(self):
+        self.assertEqual(P.field_for(self.batch, 4, lambda s: s.cycles),
+                         "&+3+3+3")
+        self.assertEqual(P.field_for(self.batch, 1, lambda s: s.vacuum),
+                         "Standard_Vac+Standard_Vac+Pulse_Vac+Pulse_Vac")
+
+
+class NamesFollowTheReagent(unittest.TestCase):
+    """One pair of steps serves every reagent, by interpolation."""
+
+    def test_the_sources_are_built_from_the_reagent_code(self):
+        step = P.Step(reagent="05", volume=700, cycles=3, vacuum="Pulse_Vac")
+        self.assertEqual(step.buffer_source, "Reagent_05")
+        self.assertEqual(step.tips_source, "Tips_05")
+
+    def test_tips_follow_the_reagent_so_nothing_cross_contaminates(self):
+        step = P.Step(reagent="02", volume=700, cycles=3, vacuum="V")
+        self.assertTrue(step.tips_source.endswith(step.reagent))
+
+    def test_the_method_holds_the_template_not_a_resolved_name(self):
+        self.assertEqual(P.BUFFER_SOURCE_TEMPLATE, "Reagent_#cur_reagent#")
+        self.assertEqual(P.TIPS_SOURCE_TEMPLATE, "Tips_#cur_reagent#")
+
+
+class PriorityDecidesWhatHappensFirst(unittest.TestCase):
+    """Highest first, looping downwards; blanks are their own block."""
+
+    def setUp(self):
+        self.protocols = P.read(FIXTURE)
+
+    def test_m3_does_its_priority_two_step_first(self):
+        blocks = self.protocols["M3"].blocks()
+        self.assertEqual(blocks[0][0], 2)
+        self.assertEqual([s.reagent for s in blocks[0][1]], ["08"])
+
+    def test_m3_in_full(self):
+        self.assertEqual(
+            [(p, [s.reagent for s in ss])
+             for p, ss in self.protocols["M3"].blocks()],
+            [(2, ["08"]), (1, ["02"]), (0, ["01", "02"])])
+
+    def test_a_negative_priority_goes_last(self):
+        blocks = self.protocols["M4"].blocks()
+        self.assertEqual(blocks[-1][0], -1)
+        self.assertEqual([s.reagent for s in blocks[-1][1]], ["07"])
+
+    def test_m4_puts_the_default_block_between_two_and_minus_one(self):
+        self.assertEqual([p for p, _ in self.protocols["M4"].blocks()],
+                         [2, 0, -1])
+
+    def test_steps_of_the_same_priority_share_a_block(self):
+        same = [s.reagent for p, ss in self.protocols["M4"].blocks()
+                if p == 0 for s in ss]
+        self.assertEqual(same, ["05", "02", "06"])
+
+    def test_a_protocol_with_no_priorities_is_one_block(self):
+        self.assertEqual(len(self.protocols["M1"].blocks()), 1)
+
+    def test_every_step_appears_exactly_once_across_the_blocks(self):
+        for name, protocol in self.protocols.items():
+            with self.subTest(protocol=name):
+                counted = sum(len(ss) for _, ss in protocol.blocks())
+                self.assertEqual(counted, len(protocol))
+
+
+if __name__ == "__main__":
+    unittest.main()
