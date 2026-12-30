@@ -71,6 +71,21 @@ public class MMScriptExecutor : IMMScriptExecutor
                 S("07", 700, 3, "Standard_Vac", -1),
                 S("07", 700, 3, "Pulse_Vac", 2),
                 S("06", 700, 3, "Standard_Vac")),
+
+            // Not one of Cyrus's four. A protocol with a wells mask, so
+            // the empty-group VI has something to produce: without it
+            // every well is on and every group is "700;0;0", which
+            // exercises none of that path.
+            // A deliberately broken one, kept so the init validation
+            // has something to refuse. Zero cycles is a fault the
+            // generator cannot see -- it builds a perfectly good
+            // method -- so it is the honest test of the script's own
+            // check rather than of the generator's.
+            new Protocol("BROKEN",
+                S("01", 700, 0, "Standard_Vac")),
+
+            new Protocol("MASK8",
+                S("01", 700, 1, "Standard_Vac", 0, "111111110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000")),
         };
     }
 
@@ -81,6 +96,22 @@ public class MMScriptExecutor : IMMScriptExecutor
 
         if (mode == "init")
         {
+            // Validate before any work is done. Cyrus: "having the C#
+            // validate protocols ... before we execute steps in init is
+            // a good catch so we don't perform work just to have an
+            // error". A bad vacuum profile used to surface as a missing
+            // submethod file nine minutes in, with tips on the head and
+            // a plate half processed.
+            var faults = Validate(batch);
+            if (faults.Count > 0)
+            {
+                foreach (var f in faults)
+                    app.OutputMsg("AGENT_Protocol INVALID: " + f, true);
+                throw new Exception("AGENT_Protocol: "
+                    + faults.Count + " problem(s) with the protocols; "
+                    + "nothing has been run. See the lines above.");
+            }
+
             int longest = batch.Max(p => p == null ? 0 : p.Steps.Count);
             Set(app, "maxSteps", longest.ToString());
             Set(app, "Cur_ActiveSlots", batch.Count(p => p != null).ToString());
@@ -113,6 +144,24 @@ public class MMScriptExecutor : IMMScriptExecutor
                 + " | maxSteps=" + longest
                 + " activeSlots=" + batch.Count(p => p != null)
                 + " prioMax=" + top + " prioRange=" + (top - bottom + 1), false);
+
+            // The whole plan, written out once before anything runs.
+            // Not used by the method -- it is for the person reading
+            // the log afterwards, who otherwise has to reconstruct it
+            // from the per-step lines.
+            for (int i = 0; i < batch.Count; i++)
+            {
+                var p = batch[i];
+                if (p == null) continue;
+                app.OutputMsg("AGENT_Protocol plan: plate " + (i + 1)
+                    + " " + p.Name + " = " + string.Join(", ",
+                    p.Steps.Select((s, n) => (n + 1) + ":" + s.Reagent
+                        + " " + s.Volume + "uL x" + s.Cycles
+                        + " " + s.Vacuum
+                        + (s.Priority == 0 ? "" : " p" + s.Priority)
+                        + (s.Wells == null ? "" : " " + s.WellsOn() + "w")
+                        ).ToArray()), false);
+            }
             return;
         }
 
@@ -146,6 +195,21 @@ public class MMScriptExecutor : IMMScriptExecutor
         int maxCycles = present.Count == 0 ? 0 : present.Max(s => s.Cycles);
         Set(app, "Cur_CyclesMax", maxCycles.ToString());
 
+        // The VI itself, so the format can be checked from the log
+        // rather than taken on trust. Truncated: 96 groups is far more
+        // than a log line wants, and the head shows the shape.
+        app.OutputMsg("AGENT_Protocol VI: " + Field(batch, k, s =>
+        {
+            var v = Vi("VI", s);
+            var groups = v.Split(',');
+            // head, then how the string actually ends and how many
+            // wells were left empty rather than sent a zero.
+            return v.Substring(0, Math.Min(40, v.Length))
+                 + "...[" + v.Substring(Math.Max(0, v.Length - 12)) + "]"
+                 + " empty=" + groups.Skip(1).Count(g => g.Length == 0)
+                 + "/" + (groups.Length - 1);
+        }), false);
+
         app.OutputMsg("AGENT_Protocol k=" + k
             + " reagents=" + Get(app, "Cur_Reagents")
             + " vacuums=" + Get(app, "Cur_VacProfs")
@@ -154,6 +218,47 @@ public class MMScriptExecutor : IMMScriptExecutor
             + " maxCycles=" + maxCycles
             + " volumes=" + Get(app, "Cur_Volumes")
             + " wellsOn=" + Field(batch, k, s => s.WellsOn().ToString()), false);
+    }
+
+    // Everything that would stop the run later, found before it
+    // starts. The vacuum profiles are checked against the submethod
+    // names the driver builds, which is the pair that actually has to
+    // line up.
+    List<string> Validate(List<Protocol> batch)
+    {
+        var faults = new List<string>();
+        var profiles = new[] { "Standard_Vac", "Pulse_Vac" };
+
+        if (!batch.Any(p => p != null))
+            faults.Add("no plate carries a protocol this script defines");
+
+        for (int i = 0; i < batch.Count; i++)
+        {
+            var p = batch[i];
+            if (p == null) continue;
+            string where = "plate " + (i + 1) + " (" + p.Name + ")";
+            if (p.Steps.Count == 0)
+                faults.Add(where + " has no steps");
+            for (int n = 0; n < p.Steps.Count; n++)
+            {
+                var s = p.Steps[n];
+                string at = where + " step " + (n + 1);
+                if (!profiles.Contains(s.Vacuum))
+                    faults.Add(at + ": no vacuum profile '" + s.Vacuum
+                        + "'. Known: " + string.Join(", ", profiles));
+                if (s.Cycles < 1)
+                    faults.Add(at + ": cycles is " + s.Cycles
+                        + "; a step that runs no cycles is not a step");
+                if (s.Volume <= 0)
+                    faults.Add(at + ": volume is " + s.Volume);
+                if (s.Reagent == null || s.Reagent.Length == 0)
+                    faults.Add(at + ": no reagent");
+                if (s.Wells != null && s.Wells.Length != 96)
+                    faults.Add(at + ": wells mask is " + s.Wells.Length
+                        + " characters, not 96");
+            }
+        }
+        return faults;
     }
 
     // ---------------------------------------------------------------
@@ -206,7 +311,14 @@ public class MMScriptExecutor : IMMScriptExecutor
         var parts = new List<string>();
         parts.Add(code + ";12;8");
         for (int i = 0; i < 96; i++)
-            parts.Add(Num(s.On(i) ? s.Volume : 0) + ";0;0");
+            // Cyrus, 2026-12-30: "we don't have to write 0 for MM4
+            // specifically, we can write nothing for that well (instead
+            // of ...,0,... we write ....,,....)". An empty group is a
+            // channel that does not pipette; "0;0;0" is a channel asked
+            // to move nothing, which still carries the tip through the
+            // motion. The string is shorter too, which matters at 96
+            // groups per slot and four slots in one variable.
+            parts.Add(s.On(i) ? Num(s.Volume) + ";0;0" : "");
         return string.Join(",", parts);
     }
 

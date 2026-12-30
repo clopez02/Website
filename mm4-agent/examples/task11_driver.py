@@ -22,6 +22,8 @@ Four nested structures, outermost first:
     p    slot                        0 .. Cur_ActiveSlots
          skip if this slot is done, else wait for its vacuum and run it
 """
+import hashlib
+import shutil
 import sys
 from pathlib import Path
 
@@ -200,11 +202,14 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     # 2. Not this slot's turn at this priority: a lower priority waits
     #    for a higher one to finish all of its cycles.
     #
-    #    An equality with the jump in the Else, because MM4 has no
-    #    not-equal. The first version used "<>", which MM4 accepted and
-    #    then evaluated false every pass, so no slot ever sat out and
-    #    every priority did everyone's work -- and the method reported
-    #    Success. commands.OPERATORS now refuses the spelling.
+    #    An equality with the jump in the Else. MM4 does have a
+    #    not-equal -- "!=", for numbers -- but the first version used
+    #    "<>", which it accepted and then evaluated false every pass,
+    #    so no slot ever sat out and every priority did everyone's work
+    #    while the method reported Success. Cyrus on the shape kept
+    #    here: "your strategy works fine for mask". The Else also keeps
+    #    the positive case the one that is spelled out, which is the
+    #    one an operator reads for.
     steps.append(C.if_("Cur_Priority", operator="==",
                        value_variable="Cur_PriorityMask"))
     steps.append(C.comment("this slot's turn at this priority"))
@@ -288,6 +293,41 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     return m
 
 
+def _stamp(method) -> str:
+    """A short hash of what the method actually does.
+
+    Over the step names and parameters, not the file bytes: the vids
+    are regenerated on every build, so hashing the file would make
+    every build look different even when nothing changed.
+    """
+    body = "\n".join(
+        s.command_name + "|" + "|".join(
+            f"{k}={v[1]}" for k, v in sorted(s.parameters.items())
+            if k != "VID")
+        for s in method.steps)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:8]
+
+
+def checkpoint(label: str) -> Path:
+    """Copy the current driver and submethods somewhere revertible.
+
+    Cyrus: "unless we're at a solid point we want to save, in that
+    case, maybe have a checkpoint folder for an easy spot to revert to
+    while testing new strategies."
+    """
+    into = METHODS / "Checkpoints" / label
+    (into / "Submethods").mkdir(parents=True, exist_ok=True)
+    kept = []
+    for src in sorted(METHODS.glob("AGENT Task11 Driver*.met")):
+        shutil.copy2(src, into / src.name)
+        kept.append(src.name)
+    for src in sorted((METHODS / "Submethods").glob("AGENT *_Vac*.met")):
+        shutil.copy2(src, into / "Submethods" / src.name)
+        kept.append("Submethods/" + src.name)
+    print(f"checkpoint {label}: {len(kept)} file(s) -> {into}")
+    return into
+
+
 def generate(deck_file: str = "deck.txt", tag: str = "",
              concurrent: bool = True):
     """Build the driver and its vacuum submethods for one deck.
@@ -334,9 +374,28 @@ def generate(deck_file: str = "deck.txt", tag: str = "",
 
     driver = build_driver(batch, template, tag, concurrent,
                           protocol_file=str(deployed))
+
+    # One name, overwritten. Cyrus, 2026-12-30: "ideally if we could
+    # just save/close/edit/save/close/run instead of a new ones each
+    # time that would help me keep track".
+    #
+    # The reason it used to need a fresh name each time is that MM4
+    # runs the copy in its open editor tab, not the file on disk, so an
+    # overwrite can be run as the old method and report Success. The
+    # stamp below is what makes reusing the name safe: the first step
+    # of the driver logs a hash of its own steps, and the run is only
+    # believed if the log carries the hash of the file that was just
+    # written. A stale tab shows up as a mismatch in the first second
+    # rather than as a clean-looking run of the wrong method.
+    stamp = _stamp(driver)
+    driver.steps.insert(0, C.comment(f"build {stamp}"))
+    for step in driver.steps:
+        step.ensure_vid()
+
     name = f"AGENT Task11 Driver{tag}.met"
     driver.write(str(METHODS / name))
-    print("driver", name, f"({len(driver.steps)} steps)")
+    (METHODS / name).with_suffix(".stamp").write_text(stamp, encoding="utf-8")
+    print("driver", name, f"({len(driver.steps)} steps) build {stamp}")
     print("       plates:", ", ".join(
         f"{i + 1}={b.name if b else '-'}" for i, b in enumerate(batch)))
     print("       maxSteps =", P.longest(batch),
@@ -347,7 +406,14 @@ def generate(deck_file: str = "deck.txt", tag: str = "",
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    flags = [a for a in sys.argv[1:] if a.startswith("--deck=")]
-    generate(deck_file=flags[0].split("=", 1)[1] if flags else "deck.txt",
+    deck = [a for a in sys.argv[1:] if a.startswith("--deck=")]
+    save = [a for a in sys.argv[1:] if a.startswith("--checkpoint=")]
+
+    if save:
+        # Before overwriting, not after: the point of a checkpoint is
+        # the state you want to come back to.
+        checkpoint(save[0].split("=", 1)[1])
+
+    generate(deck_file=deck[0].split("=", 1)[1] if deck else "deck.txt",
              tag=f" {args[0]}" if args else "",
              concurrent="--serial" not in sys.argv)

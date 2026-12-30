@@ -987,18 +987,23 @@ would assign the nine characters `#PrioMax#-#pr#` had the variables not
 existed, and the literal text where they do not interpolate.
 
 
-## MM4's operators, and the one it does not have
+## MM4's operators, and the ones it only looks like it has
 
-    ==   >   >=   Matches   Contains   Omits
+    ==   !=   >   >=   Matches   Contains   Omits
 
-**There is no not-equal.** `<>`, `!=` and the rest are accepted
-without complaint and evaluate **false on every pass**, so the branch
-simply never fires. A whole run was lost to this: every priority did
-every slot's work and the method still reported `result=Success`.
-Write an inequality as the Else of an equality.
-`commands.OPERATORS` refuses the others at build time.
+`!=` is real and works on numbers. **`<>` is not**, and that is the
+trap: an operator MM4 does not know is accepted without complaint and
+evaluates **false on every pass**, so the branch simply never fires. A
+whole run was lost to `<>`: every priority did every slot's work and
+the method still reported `result=Success`. `commands.OPERATORS`
+refuses anything off the list at build time.
 
-`==`, `>` and `>=` are **numeric**. A variable holding a non-numeric
+An inequality can also be written as the Else of an equality, which is
+what the driver does for the priority mask -- it keeps the positive
+case the one spelled out. Either is fine; the point is that the
+spelling has to be one MM4 knows.
+
+`==`, `!=`, `>` and `>=` are **numeric**. A variable holding a non-numeric
 marker -- `&` for a slot with no step left -- stops the method:
 
     The method variable 'Cur_Priority' with contents '&' can not be
@@ -1041,3 +1046,40 @@ the empty positions, which is the whole reason the marker is there.
 
 A full deck hides this completely, so a deck with a gap belongs in the
 test runs, not only a full one.
+
+## Reusing a method name safely: stamp the build
+
+MM4 runs the copy in its open editor tab, not the file on disk. So an
+overwritten method can be run as the *old* one and report Success,
+which is why generated methods used to get a fresh tag each time.
+
+Stamp instead. The generator hashes the method's steps, writes the
+hash to a `.stamp` beside the file, and makes the method's first step
+a Comment that logs it. The runner compares what the log carries with
+what is on disk, and refuses a result that does not match. A stale tab
+then shows up in the first second rather than as a clean-looking run
+of the wrong method.
+
+Hash the steps, not the file: the vids are regenerated on every build,
+so the bytes differ even when nothing does.
+
+Checkpoint before overwriting, not after: the point of a checkpoint is
+the state worth coming back to.
+
+## Validate the protocol before the first movement
+
+A fault in the inputs should stop the run at the init script, not nine
+minutes in with tips on the head and a plate half processed. Check the
+things that cannot be seen from the method's structure -- a vacuum
+profile with no submethod, zero cycles, a volume of zero, a wells mask
+that is not 96 characters -- and throw with every fault named, not
+just the first.
+
+Write the whole plan to the log there too. The per-step lines say what
+is happening; only the plan says what was *meant* to happen, and that
+is the one a person needs when a run ends badly.
+
+Keep a deliberately broken fixture so the check is known to fire.
+Choose a fault the generator cannot see -- zero cycles builds a
+perfectly good method -- or the test proves the generator rather than
+the script.

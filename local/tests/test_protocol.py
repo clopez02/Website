@@ -456,8 +456,14 @@ class TheProtocolsLiveInCSharp(unittest.TestCase):
     def setUp(self):
         self.lib = P.read_csharp(CSHARP)
 
-    def test_it_reads_all_four(self):
-        self.assertEqual(sorted(self.lib), ["M1", "M2", "M3", "M4"])
+    def test_it_reads_cyrus_four(self):
+        # M1-M4 are his. BROKEN and MASK8 are fixtures: one with a
+        # wells mask so the empty-group VI has something to produce,
+        # one with zero cycles so the init validation has something to
+        # refuse. Both should come out before this goes near an
+        # instrument; BROKEN cannot run while the validation stands.
+        self.assertEqual(sorted(self.lib),
+                         ["BROKEN", "M1", "M2", "M3", "M4", "MASK8"])
 
     def test_it_matches_the_protocols_cyrus_wrote_out(self):
         # protocols.txt is his M1-M4 verbatim. If the C# ever stops
@@ -480,7 +486,7 @@ class TheProtocolsLiveInCSharp(unittest.TestCase):
     def test_the_helper_overloads_are_not_read_as_steps(self):
         # S(...) is defined three times further down the file; only the
         # Library() block counts.
-        self.assertEqual(sum(len(p.steps) for p in self.lib.values()), 16)
+        self.assertEqual(sum(len(p.steps) for p in self.lib.values()), 18)
 
     def test_a_file_with_no_library_is_refused(self):
         import tempfile
@@ -527,3 +533,60 @@ class TheDeckSaysWhichPlateRunsWhat(unittest.TestCase):
                           for p in P.read_deck(path, self.lib)],
                          ["M1", None, None, None])
         os.unlink(path)
+
+
+class AWellMaskSurvivesTheTrip(unittest.TestCase):
+
+    def setUp(self):
+        self.lib = P.read_csharp(CSHARP)
+
+    def test_a_masked_step_carries_its_wells(self):
+        self.assertEqual(self.lib["MASK8"].steps[0].wells_on, 8)
+
+    def test_no_mask_means_every_well(self):
+        self.assertEqual(self.lib["M1"].steps[0].wells_on, 96)
+        self.assertIsNone(self.lib["M1"].steps[0].wells)
+
+    def test_a_mask_of_the_wrong_length_is_refused(self):
+        with self.assertRaises(ValueError) as e:
+            P._csharp_step('"01", 700, 1, "Standard_Vac", 0, "1111"')
+        self.assertIn("96", str(e.exception))
+
+
+class CommentsDoNotHideProtocols(unittest.TestCase):
+    """A comment between two protocols used to make the first match
+    swallow the second -- a library one protocol short, with nothing
+    said. The parser blanks comments before it reads."""
+
+    def test_a_comment_between_two_protocols(self):
+        src = '''
+        List<Protocol> Library()
+        {
+            return new List<Protocol>
+            {
+                new Protocol("A", S("01", 700, 1, "Standard_Vac")),
+                // a comment that used to eat the next one
+                new Protocol("B", S("02", 700, 1, "Pulse_Vac")),
+            };
+        }
+        public void Execute(IMMApp app) { }
+        '''
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".cs", delete=False,
+                                         encoding="utf-8") as handle:
+            handle.write(src)
+            path = handle.name
+        self.assertEqual(sorted(P.read_csharp(path)), ["A", "B"])
+        os.unlink(path)
+
+    def test_a_double_slash_inside_a_string_is_not_a_comment(self):
+        self.assertIn('"http://x"', P._strip_comments('var a = "http://x";'))
+
+
+class TheFixturesAreWhatTheyClaim(unittest.TestCase):
+
+    def test_broken_is_still_broken(self):
+        # If someone "fixes" it, the validation has nothing left to
+        # prove and the negative control quietly stops being one.
+        step = P.read_csharp(CSHARP)["BROKEN"].steps[0]
+        self.assertEqual(step.cycles, 0)

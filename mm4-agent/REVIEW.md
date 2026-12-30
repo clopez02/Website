@@ -173,10 +173,17 @@ decrement ran 4 times -- once per priority.
 **`<>` is not an MM4 operator.** The first version tested
 `Cur_Priority <> Cur_PriorityMask`. MM4 took it, evaluated it **false
 on every pass**, and the method reported Success while every priority
-did everyone's work -- 96 transfers at k=1 where 12 were due. MM4's
-operators are `==`, `>`, `>=`, `Matches`, `Contains`, `Omits`; there is
-no not-equal, so an inequality is the Else of an equality.
-`commands.OPERATORS` now refuses anything else at build time.
+did everyone's work -- 96 transfers at k=1 where 12 were due.
+
+The fix went in as an equality with the jump in the Else, on the
+belief that MM4 had no not-equal at all. It does: Cyrus, 2026-12-30,
+*"not equals in MM4 is '!=' for numbers, but your strategy works fine
+for mask"*. So the shape stays -- it keeps the positive case the one
+spelled out -- but the reason in the note was wrong. The real lesson
+is narrower and worse: **an operator MM4 does not know is accepted and
+silently false**. `commands.OPERATORS` now holds
+`==  !=  >  >=  Matches  Contains  Omits` and refuses the rest at
+build time.
 
 **`==` is numeric, and a finished slot's field is `&`.** With the
 operator fixed, the run reached k=4 -- where M1 has run out of steps
@@ -295,3 +302,98 @@ completed. It took the log's length before starting and seeked to that
 offset afterwards -- but MM4 rolls the log over mid-run, so the newest
 file was no longer the one the offset belonged to. It now reads every
 log touched since the run began, each from the right place.
+
+## Four corrections from Cyrus, 29 Dec 2026 (evening)
+
+### 1. MM4 *does* have a not-equal
+
+> not equals in MM4 is "!=" for numbers, but youre strategy for works
+> fine for mask
+
+The earlier note said MM4 had none. It was wrong, and the wrongness
+came from a real failure being over-generalised: `<>` had been
+accepted and silently evaluated false, and the conclusion drawn was
+"no not-equal" rather than "`<>` is not one of them". `!=` is in
+`commands.OPERATORS` now, with `NUMERIC` naming the four that a `&`
+will stop the method on.
+
+The driver keeps the equality-with-Else shape, on his say-so. It also
+keeps the positive case the one spelled out, which is the one an
+operator reads for.
+
+**The lesson that survives is the narrower one**: an operator MM4 does
+not know is accepted and never fires. That is what the build-time
+check is for, and the check is the same either way.
+
+### 2. A VI writes nothing for a well that is off
+
+> we don't have to write 0 for MM4 specifically, we can write noting
+> for that well (instead of ...,0,... we write ....,,....)
+
+Done. A well that is off gets an empty group, not `0;0;0`.
+
+None of M1-M4 carries a wells mask, so the first run after the change
+exercised none of it -- every group was still `700;0;0`. `MASK8` is a
+protocol with a 96-character mask, eight wells on, kept so the path
+has something to produce. On the instrument:
+
+    AGENT_Protocol VI: VI;12;8,700;0;0,700;0;0,700;0;0,700;0;0,
+                       ...[,,,,,,,,,,,,] empty=88/96
+
+`result=Success`, 0 errors.
+
+### 3. Validate in init, before any work
+
+> having the C# validate protocols ... before we execute steps in init
+> is a good catch so we dont perform work just to have an error
+
+`Validate()` checks every step of every live plate -- vacuum profile
+against the submethods the driver actually builds, cycles, volume,
+reagent, mask length -- and throws before a single movement. Init also
+writes the whole plan out once, for the person reading the log:
+
+    AGENT_Protocol plan: plate 3 M3 = 1:01 700uL x3 Pulse_Vac,
+    2:02 700uL x3 Standard_Vac, 3:08 700uL x3 Standard_Vac p2, ...
+
+Proved with `BROKEN`, a protocol with zero cycles -- a fault the
+generator cannot see, so it builds a perfectly good method and the
+script has to be the one to catch it. It did: the run stopped at step
+9 with `plate 1 (BROKEN) step 1: cycles is 0` and **0 transfers**.
+
+`BROKEN` and `MASK8` are fixtures living in the shipped library. The
+validation refuses `BROKEN` so it cannot run, but both should come out
+before this goes near an instrument.
+
+### 4. One method name, not a new tag every time
+
+> ideally if we could just save/close/edit/save/close/run instead of a
+> new ones each time ... maybe have a checkpoint folder for an easy
+> spot to revert to
+
+The reason it needed a fresh name was that MM4 runs the copy in its
+open editor tab, so an overwrite can be run as the *old* method and
+report Success. Renaming was a way of never testing that.
+
+Now the driver's first step logs an eight-character hash of its own
+steps, the generator writes the same hash to a `.stamp` beside the
+method, and the runner refuses a result whose logged stamp does not
+match the file on disk:
+
+    build 2922e7e2 matches the method on disk.
+
+So the name can be reused. `--checkpoint=<label>` copies the current
+driver and submethods to `Methods\Checkpoints\<label>\` first.
+
+### Two bugs found on the way
+
+- **A comment between two protocols hid the one after it.**
+  `read_csharp` stepped from one `new Protocol` to the next across
+  whitespace only, so a comment made the previous match swallow the
+  next -- a library one protocol short, silently. It blanks comments
+  before parsing now, quotes respected.
+- **`mm4_remote_run.ps1` reported `NOTHING RAN` on a completed run**,
+  because it seeked to an offset in a log MM4 had rolled over. It
+  reads every log touched since the run began now. `-StopOnly` is also
+  real now rather than a switch the script ignored; an error-paused
+  method blocks the next run and the GUI both, so clearing it is a
+  step of its own.

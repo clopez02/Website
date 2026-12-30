@@ -23,7 +23,12 @@ param(
   # How long to let the method run before stopping it. A method with a User
   # Input step waits for a person, so give it enough time to be answered;
   # the default suits a method that runs by itself.
-  [int]$WaitSeconds = 12
+  [int]$WaitSeconds = 12,
+  # Stop whatever is running or error-paused and exit, starting nothing.
+  # A run that ends in ErrorPaused leaves MM4 sitting on a Method Error
+  # dialog, which blocks the next run and anything a person tries to do
+  # in the GUI, so clearing it is a step of its own.
+  [switch]$StopOnly
 )
 
 $dll = "C:\Program Files (x86)\Dynamic Devices\MethodManager4\MethodMgr4Client.dll"
@@ -53,6 +58,7 @@ if ($state -notmatch "SimulationMode") { "NOT in simulation - refusing to start.
 # checks below.
 $logDir = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "x"  # placeholder
 $logDir = "C:\MethodManager4\Workspaces\LO5042\Output"
+$methodDir = "C:\MethodManager4\Workspaces\LO5042\Methods"
 $logFile = Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $logLengthBefore = if ($logFile) { $logFile.Length } else { 0 }
 $logNameBefore = if ($logFile) { $logFile.FullName } else { "" }
@@ -95,6 +101,15 @@ if ($p.Args[0]) {
   $x = Call "StopMethod" @()
   "StopMethod: $($x.Result)"
 }
+if ($StopOnly) {
+  Start-Sleep -Seconds 2
+  $st = Call "GetApplicationState" @($null, $null, $null)
+  "state now: $($st.Args[0])"
+  $c.Disconnect()
+  "Disconnected."
+  exit 0
+}
+
 Start-Sleep -Seconds 3
 $x = Call "GetLastMethodResult" @($null, $null)
 $ranMethod = "$($x.Args[0])"
@@ -134,6 +149,36 @@ foreach ($f in Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime) 
   $fs.Close()
 }
 if ($new -match [Regex]::Escape("$want") -and $new -match "MethodStarted") { $started = $true }
+
+# MM4 runs the copy in its open editor tab, not the file on disk, so an
+# overwritten method can be run as the OLD one and report Success. The
+# generator writes a .stamp beside the method and makes the method's
+# first step log it. If the log carries a different stamp, the method
+# that ran is not the method on disk -- say so rather than let a clean
+# result stand for the wrong method.
+$stampFile = [IO.Path]::ChangeExtension((Join-Path $methodDir $want), ".stamp")
+if (Test-Path $stampFile) {
+  $expect = (Get-Content -Raw $stampFile).Trim()
+  $seen = [Regex]::Matches($new, "build ([0-9a-f]{8})")
+  if ($seen.Count -eq 0) {
+    ""
+    "STALE TAB. The run logged no build stamp, so MM4 ran a copy from"
+    "before stamping -- an editor tab holding the old method. Close the"
+    "'$want' tab in MM4 and run again."
+    $c.Disconnect()
+    exit 1
+  }
+  $ran = $seen[$seen.Count - 1].Groups[1].Value
+  if ($ran -ne $expect) {
+    ""
+    "STALE TAB. The method on disk is build $expect; the run was build"
+    "$ran. MM4 ran the copy in its open editor tab, not the file just"
+    "written. Close the '$want' tab in MM4 and run again."
+    $c.Disconnect()
+    exit 1
+  }
+  "build $ran matches the method on disk."
+}
 if (-not $started) {
   ""
   "NOTHING RAN. The workspace log gained no MethodStarted line for '$want'."

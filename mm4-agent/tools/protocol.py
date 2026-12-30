@@ -100,6 +100,19 @@ class Step:
     cycles: int
     vacuum: str
     priority: int = DEFAULT_PRIORITY
+    wells: str | None = None
+    """96 characters, '1' for a well that gets the volume. None = all on.
+
+    Not part of Cyrus's schema; an addition, so two plates can run the
+    same protocol with different wells on. The VI writes an empty group
+    for an off well rather than a zero -- Cyrus, 2026-12-30: "we don't
+    have to write 0 for MM4 specifically, we can write nothing for that
+    well".
+    """
+
+    @property
+    def wells_on(self) -> int:
+        return 96 if self.wells is None else self.wells.count("1")
 
     @property
     def buffer_source(self) -> str:
@@ -467,6 +480,53 @@ _CSHARP_PROTOCOL = re.compile(r'new\s+Protocol\s*\(\s*"([^"]+)"\s*,(.*?)\)\s*,?\
 _CSHARP_STEP = re.compile(r'\bS\s*\(([^()]*)\)')
 
 
+def _strip_comments(text: str) -> str:
+    """C# source with its comments blanked out.
+
+    The protocol regex steps from one ``new Protocol`` to the next
+    across whitespace only, so a comment sitting between two of them
+    makes the first match swallow the second -- silently, as a library
+    one protocol short. Blanking rather than deleting keeps every
+    offset, so an error can still point at the right place.
+
+    Quotes are tracked because a ``//`` inside a string literal is not
+    a comment. Verbatim strings and char literals do not appear in this
+    file and are not handled.
+    """
+    out = []
+    i, n, quoted = 0, len(text), False
+    while i < n:
+        c = text[i]
+        if quoted:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                quoted = False
+            i += 1
+        elif c == '"':
+            quoted = True
+            out.append(c)
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("".join(ch if ch == "\n" else " "
+                               for ch in text[i:end]))
+            i = end
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 def read_csharp(path: str) -> dict[str, "Protocol"]:
     """The protocol library as the C# script defines it.
 
@@ -474,7 +534,7 @@ def read_csharp(path: str) -> dict[str, "Protocol"]:
     own overloads further down the file are not mistaken for protocol
     steps.
     """
-    text = _read_text(path)
+    text = _strip_comments(_read_text(path))
     try:
         body = text[text.index("List<Protocol> Library()"):]
         body = body[:body.index("public void Execute")]
@@ -505,8 +565,14 @@ def _csharp_step(call: str) -> "Step":
     reagent = parts[0].strip('"')
     vacuum = parts[3].strip('"')
     priority = int(parts[4]) if len(parts) > 4 and parts[4] != "null" else 0
+    wells = (parts[5].strip('"')
+             if len(parts) > 5 and parts[5] != "null" else None)
+    if wells is not None and len(wells) != 96:
+        raise ValueError(f"S({call}) has a {len(wells)}-character wells "
+                         f"mask; it has to be 96, one per well")
     return Step(reagent=reagent, volume=int(parts[1]),
-                cycles=int(parts[2]), vacuum=vacuum, priority=priority)
+                cycles=int(parts[2]), vacuum=vacuum, priority=priority,
+                wells=wells)
 
 
 def read_deck(path: str, library: dict[str, "Protocol"],

@@ -604,9 +604,11 @@ class ThePrioritySweep(unittest.TestCase):
             self.m.steps[self._at("Label")].param("Data"))
 
     def test_the_slot_sits_out_when_it_is_not_its_turn(self):
-        # An equality with the jump in the Else, because MM4 has no
-        # not-equal. "<>" was accepted and evaluated false every pass,
-        # so no slot ever sat out and the method still reported Success.
+        # An equality with the jump in the Else. MM4 does have "!=",
+        # but "<>" does not exist and was accepted and evaluated false
+        # every pass, so no slot ever sat out and the method still
+        # reported Success. Cyrus kept this shape: "your strategy
+        # works fine for mask".
         test = self._at("If", VariableName="Cur_Priority")
         self.assertEqual(self.m.steps[test].param("Operator"), "==")
         self.assertEqual(self.m.steps[test].param("UseValueVariable"),
@@ -650,10 +652,18 @@ class OperatorsAreChecked(unittest.TestCase):
     """An operator MM4 does not know never fires and never errors."""
 
     def test_a_made_up_operator_is_refused(self):
-        for bad in ("<>", "!=", "~="):
+        # "<>" looks like not-equal and is not one. MM4 accepts it and
+        # evaluates it false on every pass.
+        for bad in ("<>", "~=", "/="):
             with self.assertRaises(ValueError) as e:
                 C.if_("x", operator=bad, value_variable="y")
-            self.assertIn("not-equal", str(e.exception))
+            self.assertIn("'!='", str(e.exception))
+
+    def test_the_real_not_equal_is_allowed(self):
+        # Cyrus, 2026-12-30: "not equals in MM4 is '!=' for numbers".
+        C.if_("x", "1", operator="!=")
+        self.assertIn("!=", C.OPERATORS)
+        self.assertIn("!=", C.NUMERIC)
 
     def test_an_operator_that_is_merely_wrong_is_refused(self):
         with self.assertRaises(ValueError):

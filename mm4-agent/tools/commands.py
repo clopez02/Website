@@ -123,21 +123,26 @@ def else_if(variable: str, value: str = "", operator: str = "==",
     return _branch("Else If", variable, value, operator, value_variable)
 
 
-#: Every operator the workspace's own methods use, and as far as can be
-#: told the whole vocabulary. MM4 takes an operator it does not know
-#: without complaint and evaluates the test FALSE every time, so an
-#: invented one is a branch that never fires -- a method that runs, ends
-#: Success, and quietly does the wrong work. ``<>`` cost a whole run
-#: before this check existed: MM4 has no "not equal", so an inequality
-#: is written as the Else of an equality.
-OPERATORS = ("==", ">", ">=", "Matches", "Contains", "Omits")
+#: MM4 takes an operator it does not know without complaint and
+#: evaluates the test FALSE every time, so an invented one is a branch
+#: that never fires -- a method that runs, ends Success, and quietly
+#: does the wrong work. ``<>`` cost a whole run before this check
+#: existed.
+#:
+#: ``!=`` is real and works on numbers (Cyrus, 2026-12-30); ``<>`` is
+#: not. The six after it are the ones the workspace's own methods use.
+OPERATORS = ("==", "!=", ">", ">=", "Matches", "Contains", "Omits")
+
+#: Numeric operators. A variable holding a non-numeric marker -- ``&``
+#: for a slot with no step left -- stops the method on these, so a
+#: ``Matches`` test for the marker has to come first.
+NUMERIC = ("==", "!=", ">", ">=")
 
 
 def _branch(name, variable, value, operator, value_variable) -> Step:
     if operator not in OPERATORS:
-        extra = (" MM4 has no not-equal: put the work in the If and the "
-                 "jump in the Else." if operator in ("!=", "<>", "~=")
-                 else "")
+        extra = (" MM4 spells not-equal '!=', not '<>'."
+                 if operator in ("<>", "~=", "/=") else "")
         raise ValueError(
             f"{operator!r} is not an MM4 operator. Use one of "
             f"{', '.join(OPERATORS)}.{extra} An unknown operator does not "

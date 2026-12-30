@@ -193,9 +193,10 @@ descends while the loop counter ascends.
 
 Three things the exercise turned up that the brief did not name:
 
-- **MM4 has no not-equal.** `<>` is accepted, evaluates false on every
-  pass, and the method reports Success having done every slot's work
-  at every priority.
+- **`<>` is accepted and silently false.** It is not an MM4 operator
+  -- the real not-equal is `!=` -- and an unknown one never fires, so
+  the method reports Success having done every slot's work at every
+  priority.
 - **`==` is numeric**, so the `Matches &` test for a slot that has run
   out of steps has to come before it.
 - **Continue is a Label plus a Go To Label**, placed at the end of the
