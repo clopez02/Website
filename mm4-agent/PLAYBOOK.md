@@ -850,3 +850,25 @@ Task 0 ran on 2026-12-29 and settled three of these; see
 8. Does a `Run Sub` error name both files in the stack trace? (Task 7.)
 9. What does the per-component `Sim` column in the hardware dialog do, and is it
    different from Test mode?
+
+
+### Edit the workspace config files only while MM4 is closed
+
+Found by losing the work, 2026-12-30. Both edits below were made while MM4
+was running, and both were gone when it closed:
+
+```
+WorkspaceSettings.config    RunConcurrentSubAsSequential  false -> back to true
+WorkspaceVariables.config   the deleted VacStatu3         -> back
+```
+
+MM4 holds its own copy of the workspace state and writes it out on exit, so
+an edit made underneath it is overwritten rather than merged. `.met` files it
+did not have open survived.
+
+This is the third form of the same mechanism today: MM4's in-memory copy
+beating the file on disk. The others were a run using a stale open tab, and
+the editor showing a method as empty when the file had steps.
+
+The upside is that editing while MM4 is **closed** needs no reload -- the
+next launch reads the file.

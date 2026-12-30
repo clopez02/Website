@@ -1,5 +1,15 @@
 # Where to look, if you are reviewing this
 
+> **The rule that outranks everything below.** Cyrus, 2026-12-30, for every
+> agent: *"we should actually run the method through native Start/Run or API
+> call the method to run -- whichever works as a way to verify it actually
+> executes."*
+>
+> A method that parses, balances and passes every check in this repo is **not
+> verified**. Start it, trace the variables, read the log. Nothing here
+> substitutes for that, and this file exists mainly to list the ways a static
+> check can pass on something broken.
+
 Written 2026-12-29, after tasks 1-9. Everything below ran in MM4
 1.4.9557.23773 against workspace LO5042, in **Test mode only**, with no
 instrument on the network.
