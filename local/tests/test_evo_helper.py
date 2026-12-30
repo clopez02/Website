@@ -403,6 +403,24 @@ class FactorVolumes(unittest.TestCase):
             self.assertEqual(values["csvOk"], 0, change)
 
 
+class LeaveItInitialized(unittest.TestCase):
+    """Cyrus's rule: a script never ends, or stops itself, with tips on."""
+
+    @unittest.skipUnless(Config().database.is_dir(), "needs EVOware's files")
+    def test_no_tips_stay_on(self):
+        helper = Helper()
+        for name in ("evo-dilution-factor", "evo-serial-dilution", "evo-stamp-asked"):
+            spec = json.loads((Path(__file__).parents[1] / "examples" / f"{name}.json").read_text(encoding="utf-8"))
+            mounted = False
+            for step in one_script(helper.method_plan(spec)[0]):
+                if step.startswith("GetDITI"):
+                    mounted = True
+                elif step.startswith("DropDITI"):
+                    mounted = False
+                self.assertFalse(mounted and step.startswith("EndScript"), name)
+            self.assertFalse(mounted, name)
+
+
 class DilutionMath(unittest.TestCase):
     def test_cyrus_example(self):
         v = volumes(200, 200)

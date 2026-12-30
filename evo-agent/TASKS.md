@@ -66,6 +66,7 @@ After three failed attempts at the same problem, the agent stops and reports.
 | 9 | **Reusable parts.** Tasks 5a and 8 become subroutines that other scripts call | Native | A parent script runs both, and each still runs alone |
 | 10 | **Let us decide.** [Ten written requests](examples/let-us-decide.md), with the right output agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
 | 11 | **Workcell method.** Normalize, dilute, then stamp read plates, driven by one file | Native and worklist | The full log matches, and a wrong file is refused before anything moves |
+| 12 | **Volumes over one transfer.** Not started. Asked for by Cyrus for every agent. Split a volume that one tip cannot hold, such as 1500 uL, and keep the same tips while source and destination stay the same. See "Sample count, dropouts and split volumes" in the [playbook](PLAYBOOK.md) | Native and worklist | In the log and the exported reports: every well gets its full volume, at n = 12, 95 with a dropout, and 96, with one, two and mixed numbers of passes. A dropout gets 0 uL and H12 is not skipped. No extra tips for the repeat passes |
 
 ## How "let us decide" chooses
 

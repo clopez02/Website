@@ -36,6 +36,11 @@ def _reset() -> list[str]:
     return [set_var("column", 0), set_var("nCols", 1), *(set_var(f"{k}{r}", 0) for k in "sdm" for r in range(1, 9))]
 
 
+def _drop_first(steps: list[str], drop: str) -> list[str]:
+    """For a check made with tips on: drop them before the script stops itself."""
+    return [y for x in steps for y in ([drop, x] if x.startswith("EndScript") else [x])]
+
+
 def _leg(plan: Plan, buffer: str, source: str, dest: str, vbs: Path, name: str, why: str, step: str) -> list[str]:
     """`step` is Int for the middle plate, R for the read plate."""
     cells = {k: [f"{k}{r}" for r in range(1, 9)] for k in "sdm"}
@@ -51,7 +56,7 @@ def _leg(plan: Plan, buffer: str, source: str, dest: str, vbs: Path, name: str, 
     return [set_var("volSampleNow", f"volSample{step}"), set_var("loads", 1),
             f'IfThen("volBuffer{step}",2,"volMax");', set_var("loads", 2), "Else();", "EndIf();", set_var("volBufferNow", f"volBuffer{step}/loads"),
             f'Comment("Buffer, with one set of tips: {buffer} to {dest}");', set_var("column", 0), tips_on(plan),
-            f'BeginLoop("nCols","{name}d");', *turn,
+            f'BeginLoop("nCols","{name}d");', *_drop_first(turn, tips_off(plan)),
             f'BeginLoop("loads","{name}l");', move(plan, "Aspirate", buffer, cells["d"], loop=f"{name}d"),
             move(plan, "Dispense", dest, cells["d"], loop=f"{name}d"), "EndLoop();", "EndLoop();", tips_off(plan),
             f'Comment("Samples, with new tips for each column, then mix: {source} to {dest}");', *small]
