@@ -26,6 +26,11 @@ here when a task proves it wrong.
    arithmetic buried in a step. A scientist changes the settings and nothing
    else. `tools/dilution.py` holds the formulas and the names, the same ones
    the EVO and MM4 agents use.
+10. **Every method leaves the instrument initialized.** No tips and no plate
+    adapters left mounted, every device waited on until it reports complete,
+    and all labware put back on the deck, into storage, or into waste. A
+    method that ends mid-air is a failure however well it pipetted. Cyrus's
+    standing rule, 2026-12-29, for every platform.
 
 ## Method files
 
