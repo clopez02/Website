@@ -162,6 +162,10 @@ def check(method_path: str) -> list[str]:
         method = Method.read(method_path)
         problems += check_tips(method)
         problems += check_end_state(method)
+        # Structure last: these two are the cheapest and the ones whose
+        # absence cost a run each on 2026-12-30.
+        problems += unbalanced(method)
+        problems += missing_submethods(method)
     except Exception as exc:         # a broken tip check must not hide the rest
         problems.append(f"could not check tips: {exc}")
     return problems
@@ -204,4 +208,54 @@ def missing_submethods(method, methods_dir=None) -> list[str]:
         if not os.path.exists(path):
             problems.append(f"step {i}: Run Sub names {name!r}, "
                             f"which does not exist")
+    return problems
+
+
+_OPEN_IF = ("If",)
+_CLOSE_IF = ("End If",)
+_MIDDLE_IF = ("Else", "Else If")
+_OPEN_LOOP = ("Begin Loop",)
+_CLOSE_LOOP = ("Loop Until",)
+
+
+def unbalanced(method) -> list[str]:
+    """Every `If` needs an `End If`; every `Begin Loop` needs a `Loop Until`.
+
+    Cyrus, 2026-12-30: *"when you see a loop until or missing end if type
+    errors, usually means a loop wasn't closed or an end if is missing,
+    but a missing loop until could just mean a missing end if -- doesn't
+    exactly differentiate 100% of the time"*.
+
+    That is the important part, and it is why this check reports the
+    **opener** rather than trusting where MM4 points. MM4 blames the step
+    it choked on, which is downstream of the one that is actually wrong:
+    an unclosed `If` swallows the `Loop Until` that follows it, and the
+    error arrives naming the loop. Chasing the loop is chasing a symptom.
+
+    So the two structures are counted separately and each unclosed opener
+    is named by its own index, with the warning that one kind of fault
+    shows up as the other.
+    """
+    problems = []
+    for opens, closes, middles, what, closer in (
+            (_OPEN_IF, _CLOSE_IF, _MIDDLE_IF, "If", "End If"),
+            (_OPEN_LOOP, _CLOSE_LOOP, (), "Begin Loop", "Loop Until")):
+        stack = []
+        for i, step in enumerate(method.steps):
+            name = step.command_name
+            if name in opens:
+                stack.append(i)
+            elif name in closes:
+                if not stack:
+                    problems.append(
+                        f"step {i}: {closer} with no {what} open")
+                else:
+                    stack.pop()
+            elif name in middles and not stack:
+                problems.append(f"step {i}: {name} outside any {what}")
+        for i in stack:
+            problems.append(
+                f"step {i}: {what} is never closed by a {closer}"
+                + ("; MM4 may report this as an error on a later "
+                   "Loop Until instead" if what == "If" else ""))
     return problems

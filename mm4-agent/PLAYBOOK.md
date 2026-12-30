@@ -872,3 +872,25 @@ the editor showing a method as empty when the file had steps.
 
 The upside is that editing while MM4 is **closed** needs no reload -- the
 next launch reads the file.
+
+
+### MM4 blames the step it choked on, not the step that is wrong
+
+Cyrus, 2026-12-30: *"when you see a loop until or missing end if type
+errors, usually means a loop wasn't closed or an end if is missing, but a
+missing loop until could just mean a missing end if -- doesn't exactly
+differentiate 100% of the time"*.
+
+Every `If` needs an `End If`; every `Begin Loop` needs a `Loop Until`. When
+one is missing, the error arrives **downstream**: an unclosed `If` swallows
+the `Loop Until` after it, and MM4 reports a loop problem. Chasing the loop
+is chasing a symptom.
+
+`methodcheck.unbalanced` counts the two structures separately, follows the
+nesting rather than just the totals, and names the **opener** -- adding, for
+an unclosed `If`, that MM4 may report it on a later `Loop Until` instead.
+
+The same misattribution bit for a different reason an hour earlier: a run
+failed at the driver's `Loop Until` because a *submethod* three levels down
+could not load. The step named in an MM4 error is where execution stopped,
+which is not the same question as what is broken.

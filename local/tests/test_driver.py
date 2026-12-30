@@ -1,4 +1,5 @@
 """The emitted task 11 driver, checked against Cyrus's template's shape."""
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -368,3 +369,66 @@ class EverySubmethodNamedMustExist(unittest.TestCase):
                     if s.param("Expression") == "Idle")
         self.assertLess(active, names.index("Wait"))
         self.assertLess(names.index("Wait"), idle)
+
+
+class EveryOpenerNeedsItsCloser(unittest.TestCase):
+    """Cyrus, 2026-12-30: every If needs an End If, every loop a Loop Until.
+
+    And the part that matters for debugging: *"a missing loop until could
+    just mean a missing end if -- doesn't exactly differentiate 100% of
+    the time"*. MM4 blames the step it choked on, which is downstream of
+    the one that is wrong, so the check names the opener.
+    """
+
+    def setUp(self):
+        import methodcheck
+        self.check = methodcheck.unbalanced
+
+    def _method(self, *steps):
+        m = Method()
+        m.steps = list(steps)
+        return m
+
+    def test_the_generated_driver_balances(self):
+        self.assertEqual(self.check(_driver()), [])
+
+    def test_an_unclosed_if_is_named_by_its_own_step(self):
+        problems = self.check(self._method(
+            C.if_("p", "0"), C.begin_loop("c"), C.loop_until("c", "n")))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("step 0", problems[0])
+
+    def test_an_unclosed_if_warns_that_mm4_will_blame_the_loop(self):
+        # Without this the reader chases the Loop Until, which is fine.
+        problems = self.check(self._method(C.if_("p", "0")))
+        self.assertIn("Loop Until", problems[0])
+
+    def test_an_unclosed_loop_is_reported(self):
+        problems = self.check(self._method(C.begin_loop("c")))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Loop Until", problems[0])
+
+    def test_a_closer_with_nothing_open_is_reported(self):
+        self.assertIn("no If open", self.check(self._method(C.end_if()))[0])
+
+    def test_an_else_outside_an_if_is_reported(self):
+        self.assertIn("outside any If",
+                      self.check(self._method(C.else_()))[0])
+
+    def test_ifs_and_loops_are_counted_separately(self):
+        # An If closed by a Loop Until must not look balanced.
+        problems = self.check(self._method(C.if_("p", "0"),
+                                           C.loop_until("c", "n")))
+        self.assertEqual(len(problems), 2)
+
+    def test_nesting_is_followed_not_just_counted(self):
+        # Equal numbers of openers and closers in the wrong order.
+        problems = self.check(self._method(
+            C.end_if(), C.if_("p", "0")))
+        self.assertEqual(len(problems), 2)
+
+    def test_cyrus_own_template_balances(self):
+        path = (r"C:\MethodManager4\Workspaces\LO5042\Methods"
+                r"\Train_Agent_Concurrent_Await.met")
+        if os.path.exists(path):
+            self.assertEqual(self.check(Method.read(path)), [])
