@@ -1,0 +1,143 @@
+#include "T10_Native.res"
+global device ML_STAR ("C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T01_Native\\DNA_Formulation_Workcell.lay", "ML_STAR", hslTrue);
+/* {{ 2 "LibraryInsertLine" "" */ // }} ""
+variable automated;
+variable scenario;
+dialog customDialog69e5ac7995d045d7bc5f9f3bc855c48a;
+variable intStroke;
+/* {{ 2 "VariableInsertLine" "" */ // }} ""
+// {{ 2 "TemplateIncludeBlock" ""
+ namespace _Method { #include "HSLMETEDLib.hs_" } 
+ namespace _Method { #include "HSLMECCLib.hs_" } 
+// }} ""
+// {{{ 2 "LocalSubmethodInclude" ""
+ namespace _Method {  #include __filename__ ".sub"  } 
+// }} ""
+/* {{ 2 "ProcessInsertLine" "" */ // }} ""
+// {{{ 5 "main" "Begin"
+namespace _Method { method main(  ) void {
+// }} ""
+// {{ 5 "main" "InitLocals"
+// }} ""
+// {{ 2 "AutoInitBlock" ""
+::RegisterAbortHandler( "OnAbort");
+// }} ""
+// {{ 1 1 0 "bb03fbf6_318f_4965_a3d4b721cb252cbf" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+if (automated != 1)
+{
+// }} ""
+// {{ 2 1 0 "71e39241_424d_489e_911c4ceab62b029a" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+scenario = 1;
+// }} ""
+// {{ 3 1 0 "733407c9_9998_448f_b1a1f4df6df9f9cc" "{998A7CCC-4374-484D-A6ED-E8A4F0EB71BA}"
+customDialog69e5ac7995d045d7bc5f9f3bc855c48a.InitCustomDialog( "733407c9_9998_448f_b1a1f4df6df9f9cc" );
+customDialog69e5ac7995d045d7bc5f9f3bc855c48a.SetCustomDialogProperty( "numscenario.Value", scenario );
+customDialog69e5ac7995d045d7bc5f9f3bc855c48a.ShowCustomDialog();
+scenario = customDialog69e5ac7995d045d7bc5f9f3bc855c48a.GetCustomDialogProperty( "numscenario.Value" );
+// }} ""
+// {{ 4 1 0 "bb03fbf6_318f_4965_a3d4b721cb252cbf" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+}
+// }} ""
+// {{ 5 1 0 "497cf2af_0465_4d66_8d99ebc95f64bab6" "ML_STAR:{1C0C0CB0-7C87-11D3-AD83-0004ACB1DCB2}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._1C0C0CB0_7C87_11D3_AD83_0004ACB1DCB2("497cf2af_0465_4d66_8d99ebc95f64bab6"); // Initialize
+}
+// }} ""
+// {{ 6 1 0 "16354232_676f_4c6b_a706a3ff93d050ab" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+if (scenario == 1)
+{
+// }} ""
+// {{ 7 1 0 "0e9851fc_95c3_4dee_aad4e089f2d30cb9" "{B31F353A-5D80-11d4-A5EB-0050DA737D89}"
+ML_STAR.Tips384_1.SetCurrentPosition(385);
+// }} ""
+// {{ 8 1 0 "3466c9bb_94a0_4439_8d14df5bfa36f885" "ML_STAR:{BAE15959-BFAF-451b-AEBC-25AE7E04EB82}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._BAE15959_BFAF_451b_AEBC_25AE7E04EB82("3466c9bb_94a0_4439_8d14df5bfa36f885"); // Head384TipPickUp
+}
+// }} ""
+// {{ 9 1 0 "35efd48a_3fd2_4858_9c568a9b0eb2534f" "ML_STAR:{F80572BC-ED64-4dc5-8D51-2BB7EA308DCD}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._F80572BC_ED64_4dc5_8D51_2BB7EA308DCD("35efd48a_3fd2_4858_9c568a9b0eb2534f"); // Head384TipEject
+}
+// }} ""
+// {{ 10 1 0 "16354232_676f_4c6b_a706a3ff93d050ab" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+}
+// }} ""
+// {{ 11 1 0 "c9498531_eb78_410f_814034e85d1b634a" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+if (scenario == 2)
+{
+// }} ""
+// {{ 12 1 0 "c7876936_4af2_4977_b4e6abd25d4b5171" "ML_STAR:{8A76E9A2-8053-4a32-B36F-AD9556B09C99}"
+{
+	ML_STAR._8A76E9A2_8053_4a32_B36F_AD9556B09C99("c7876936_4af2_4977_b4e6abd25d4b5171"); // iSWAPTransport
+}
+// }} ""
+// {{ 13 1 0 "c9498531_eb78_410f_814034e85d1b634a" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+}
+// }} ""
+// {{ 14 1 0 "7beb5ab8_2a34_4b79_ac48d509b842fdad" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+if (scenario == 3)
+{
+// }} ""
+// {{ 15 1 0 "601f5122_9aa3_43f9_b05e7e2e54a969da" "ML_STAR:{8A76E9A2-8053-4a32-B36F-AD9556B09C99}"
+{
+	ML_STAR._8A76E9A2_8053_4a32_B36F_AD9556B09C99("601f5122_9aa3_43f9_b05e7e2e54a969da"); // iSWAPTransport
+}
+// }} ""
+// {{ 16 1 0 "458bd9d3_2816_4221_a3b5f95a6f0b98b0" "ML_STAR:{BAE15959-BFAF-451b-AEBC-25AE7E04EB82}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._BAE15959_BFAF_451b_AEBC_25AE7E04EB82("458bd9d3_2816_4221_a3b5f95a6f0b98b0"); // Head384TipPickUp
+}
+// }} ""
+// {{ 17 1 0 "47afffa6_493b_4613_af83813e12b01fd7" "{B31F3532-5D80-11d4-A5EB-0050DA737D89}"
+{
+for(intStroke = 0; intStroke < 60;)
+{
+intStroke = intStroke + 1;
+// }} ""
+// {{ 18 1 0 "dfc42f0e_205d_49ab_a5bdf4dbcd6e1092" "{B31F353A-5D80-11d4-A5EB-0050DA737D89}"
+ML_STAR.MP01.SetCurrentPosition(1);
+// }} ""
+// {{ 19 1 0 "fcd1369d_6e03_40ce_91dd60db875666e0" "{B31F353A-5D80-11d4-A5EB-0050DA737D89}"
+ML_STAR.UV_OD_01.SetCurrentPosition(1);
+// }} ""
+// {{ 20 1 0 "127ca154_0d7e_4aea_8c804a8fe95e25e4" "ML_STAR:{149227F1-42F6-45d3-A8D9-5B97230BA8FF}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._149227F1_42F6_45d3_A8D9_5B97230BA8FF("127ca154_0d7e_4aea_8c804a8fe95e25e4"); // Head384Aspirate
+}
+// }} ""
+// {{ 21 1 0 "cae1d70d_4048_462f_87247162449cac4a" "ML_STAR:{A755BA24-6FEB-4031-A672-BF3D7FC150C5}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._A755BA24_6FEB_4031_A672_BF3D7FC150C5("cae1d70d_4048_462f_87247162449cac4a"); // Head384Dispense
+}
+// }} ""
+// {{ 22 1 0 "47afffa6_493b_4613_af83813e12b01fd7" "{B31F3532-5D80-11d4-A5EB-0050DA737D89}"
+}
+}
+// }} ""
+// {{ 23 1 0 "03c77e43_d862_4a52_acf40612eb652e69" "ML_STAR:{F80572BC-ED64-4dc5-8D51-2BB7EA308DCD}"
+{
+	variable arrRetValues[];
+	arrRetValues = ML_STAR._F80572BC_ED64_4dc5_8D51_2BB7EA308DCD("03c77e43_d862_4a52_acf40612eb652e69"); // Head384TipEject
+}
+// }} ""
+// {{ 24 1 0 "937d02ba_3070_466f_8d42701bcd27547c" "ML_STAR:{8A76E9A2-8053-4a32-B36F-AD9556B09C99}"
+{
+	ML_STAR._8A76E9A2_8053_4a32_B36F_AD9556B09C99("937d02ba_3070_466f_8d42701bcd27547c"); // iSWAPTransport
+}
+// }} ""
+// {{ 25 1 0 "7beb5ab8_2a34_4b79_ac48d509b842fdad" "{B31F3531-5D80-11d4-A5EB-0050DA737D89}"
+}
+// }} ""
+// {{ 2 "AutoExitBlock" ""
+// }} ""
+// {{{ 5 "main" "End"
+} }
+// }} ""
+// $$author=cyrus$$valid=1$$time=2026-12-30 15:52$$checksum=c00d9bf5$$length=084$$

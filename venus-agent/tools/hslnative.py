@@ -188,6 +188,7 @@ class NativeMethod:
     general: list[bytes] = field(default_factory=list)                # .med blocks
     decls: list[str] = field(default_factory=list)
     libs: list[str] = field(default_factory=list)
+    on_abort: list[str] = field(default_factory=list)
     _lib: dict[str, bytes] = field(default_factory=_library)
     _demo: dict[str, list[str]] = field(default_factory=_demo)
     _n: int = 0
@@ -668,7 +669,14 @@ class NativeMethod:
         (out_dir / f"{self.name}.stp").write_bytes(self.stp())
         (out_dir / f"{self.name}.med").write_bytes(self.med())
         src = HAM / "Methods" / "VenusAgent" / "T01_Native" / "Demo_Movements.sub"
-        (out_dir / f"{self.name}.sub").write_bytes(
-            sign_bytes(src.read_bytes().split(b"// $$author=")[0], "//"))
+        sub = src.read_bytes().split(b"// $$author=")[0].decode("cp1252")
+        if self.on_abort:
+            # VENUS calls OnAbort when a run is aborted, and the handler it
+            # writes is empty, so an aborted run keeps its tips. Anything that
+            # has to come off goes in here.
+            mark = '// {{{ 5 "OnAbort" "End"'
+            body = "".join(line + "\r\n" for line in self.on_abort)
+            sub = sub.replace(mark, body + mark)
+        (out_dir / f"{self.name}.sub").write_bytes(sign_bytes(sub.encode("cp1252"), "//"))
         (out_dir / f"{self.name}.res").write_bytes(sign_bytes(b"", "//"))
         return hsl

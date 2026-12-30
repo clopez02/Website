@@ -277,5 +277,14 @@ here when a task proves it wrong.
   trace already carries per-step labware, volume and channel detail. Direct
   VENUS commands are open if a check needs more. *Cyrus, 2026-12-28.*
 - The API can register an error handler and submit a recovery. *Read, task 9.*
+- **With nobody at the PC an error aborts the run**, with no prompt and no
+  wait. Refusing a bad input before Initialize is the only recovery a headless
+  run gets for free. *Ran, task 10.*
+- **An aborted run keeps its tips on.** VENUS's "Clean up instrument" raises
+  the arms and nothing else. Put the eject in `OnAbort`, which VENUS calls on
+  every abort and generates empty; a step's own guid can be called from there.
+  *Ran, task 10.* This is how a method meets rule 10 when it is interrupted.
+- **VENUS checks labware type before reach**, so a transport to a site holding
+  the wrong labware fails on the type, not on the gripper. *Ran, task 10.*
 - 384 head trace lines name the plate and volume, and only `channel 1: A1` for
   position. They do not list 384 wells. *Ran.*
