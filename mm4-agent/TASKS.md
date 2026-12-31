@@ -108,7 +108,7 @@ same problem, the agent stops and reports.
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 | 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
-| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the split volumes exact, 4 tip loads against 15 transfers. Check 5 outstanding. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
+| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the split volumes exact, 4 tip loads against 15 transfers, and check 5 passed on MM4's own saved copy. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
 
 ## Why task 0 is not a formality
 
@@ -206,7 +206,7 @@ Three things the exercise turned up that the brief did not name:
 
 ## Task 12 -- where it stands
 
-**Passed on 2026-12-30**, build `9f071c68`.
+**Passed on 2026-12-30**, build `9f071c68`, check 5 included.
 [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) has the run
 and what it proves. To rebuild and re-check:
 
@@ -218,9 +218,6 @@ python examples/task12_check.py --deck=deck-big.txt
 
 **Still open:**
 
-- **Check 5** -- open the method in MM4, save it there, run it again.
-  MM4 loaded it, so it parses; the save half is untested for the new
-  steps.
 - **The small last pass.** 1001 uL at a 1000 uL tip is a full tip and
   then 1 uL. Full-tips-first is Cyrus's EVO shape and is what this
   does; an even split never produces one. His call, asked and not yet

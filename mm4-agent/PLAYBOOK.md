@@ -1138,3 +1138,29 @@ concurrent run whole -- MM4 logs a concurrent submethod as a top-level
 `Process`, so a 48-transfer run read as one transfer. Run
 every checker against a run that is known good **and** against one you
 have deliberately broken, and make it name the first difference.
+
+## Never open an MM4 dialog from the background
+
+The background window tools cannot capture a modal MM4 dialog -- and
+once one is up they cannot capture the main window either, so there is
+no way to read it or dismiss it. The remote API keeps answering
+normally, which makes it easy to miss that the GUI is wedged.
+
+If a step needs the GUI, take the screen for it on purpose, do the
+whole sequence while holding it, and give it back. If nobody is there
+to approve that, defer the step and say so. Do not try it in the
+background and hope.
+
+## MM4 has no Open and no Save over the API
+
+The full command list is on `MethodMgr4Client.MM4Client`; read it off
+the DLL rather than guessing. Starting, stopping, variables, worktable
+queries and state are all there. Opening a method in the editor and
+making MM4 write one out are not, so check 5 needs a person once per
+method shape -- and `tools/saveparity.py` makes everything after that
+unattended.
+
+Two things about that one trip: MM4's **Save As will not overwrite the
+method it has open** -- the button stays disabled with no message, so
+the copy needs another name -- and pasting into the field does not
+enable it either.

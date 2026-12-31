@@ -163,13 +163,19 @@ showing up as a VI that parses and pipettes the wrong wells.
 volume changed from 2500 to 2400, it reports
 `first difference at 2: got 500.0, wanted 400.0`.
 
-### Check 5 is outstanding
+### Check 5, done
 
-The method has not been opened in MM4, saved there and run again. MM4
-did *load* it, which proves it parses, but the save half is untested
-for the new steps -- all of which (`Begin Loop`, `Loop Until`,
-`ListParser`, `Comment`, `Aspirate`, `Dispense`) have round-tripped in
-earlier tasks, so the risk is small. It is deferred, not skipped.
+MM4 saved the open driver itself, as `AGENT Task11 Driver resave.met`
+-- it will not Save As over the method it has open, so the copy needs
+another name. Run over the API: `result=Success`, and the checker
+passes against it unchanged: the same 15 transfers, the same split
+volumes, the same 4 tip loads.
+
+`tools/saveparity.py` on the pair: **22 harmless differences, nothing
+that matters.** All of them are MM4 dropping a `False` or a `0` we
+wrote, or adding a default of its own. Nothing about the pass loop,
+the two delimiters or the VI fed from a variable.
+See [`lessons/14`](14-what-runs-without-a-person.md).
 
 ### How it was allowed to run
 

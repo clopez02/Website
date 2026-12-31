@@ -111,7 +111,11 @@ if __name__ == "__main__":
                  if a.startswith("--deck=")), "deck-big.txt")
     log = next((a.split("=", 1)[1] for a in sys.argv[1:]
                 if a.startswith("--log=")), None)
-    found = check(deck, log=log)
+    # --method is for check 5: MM4 will not Save As over the method it
+    # has open, so its own copy has to be written under another name.
+    method = next((a.split("=", 1)[1] for a in sys.argv[1:]
+                   if a.startswith("--method=")), METHOD)
+    found = check(deck, method=method, log=log)
     for line in found:
         print(line)
     print("ok" if not found else f"{len(found)} problem(s)")

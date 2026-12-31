@@ -418,7 +418,9 @@ did three passes at step 1 where plate 2 did one, and two against plate
 for. Change one volume in the library and the check reports the exact
 pass it differs at.
 
-Check 5 -- open it in MM4, save there, run again -- has not been done.
+Check 5 is done too: MM4 saved the driver itself and the saved copy
+runs and checks out identically, with 22 harmless differences and
+nothing that matters.
 
 ### A question for you: the small last pass
 
@@ -484,3 +486,41 @@ remote command returns `ApplicationBlocked`, including
 `GetApplicationState`, which still reports the workspace and the
 worktable as though all were well. Worth knowing before chasing the
 network.
+
+
+## "Without user intervention", 2026-12-31
+
+> eventually with all these functions, we need to make sure we can get
+> to a solution or set of questions/clarifications without user
+> intervention
+
+[`lessons/14`](lessons/14-what-runs-without-a-person.md) is the audit.
+The short of it:
+
+**The whole loop runs unattended** -- write the method, check it, start
+it in Test mode, prove it was this build, read back what it did, clear
+a run that error-paused. None of that needs the screen.
+
+**One thing cannot:** making MM4 save. The remote API has no Open and
+no Save -- that is the full command list, read off the client DLL, not
+a guess -- so only the GUI can make MM4 rewrite a method. Three things
+make that worse than it sounds: Save As refuses to overwrite the method
+MM4 has open and gives no reason, pasted text does not enable the
+button, and **a modal MM4 dialog cannot be reached by the background
+tools at all** -- they cannot even capture the main window while one is
+up. That is what left a Save As box on your screen earlier: I opened it
+in the background and then could not close it.
+
+So the rule now: never open an MM4 dialog from the background. Take the
+screen deliberately, do the whole sequence, give it back -- and if
+nobody is there to approve that, defer the step and say so rather than
+try.
+
+**What was built to shrink the gap:** `tools/saveparity.py`. One trip
+to the GUI per method shape still produces MM4's copy; after that the
+verdict is unattended. It sorts each difference into a dropped default
+(we wrote False/0/empty, judged by the *value*, not a list of names
+that would go stale), a default MM4 added, or a real change -- and
+fails on only the third. `test_saveparity.py` has one test per kind,
+including the dangerous one: a parameter MM4 dropped that was **not** a
+default.
