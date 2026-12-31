@@ -18,6 +18,13 @@ over USB with a v1 rewrite in progress. Neither makes a VENUS step; both
 are Python on the outside, so either would be reached through PyBridge or a
 small service, not through the toolbox.
 
+Cyrus chose between them on 2026-12-31: no hardware is picked yet, this is
+a proof of concept to pitch, so whichever has the most documentation wins.
+That is PyLabRobot. `FinishRead` takes a plate, a wavelength and an output
+file on purpose - the same vocabulary as PyLabRobot's
+`read_absorbance(plate, wavelength)` - so filling the seam is a PyBridge
+call inside that one function.
+
 ## What to do instead: one seam, honestly marked
 
 `PlateReaderLib` is the agent's reader. A method calls
