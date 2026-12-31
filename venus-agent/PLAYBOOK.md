@@ -234,6 +234,13 @@ here when a task proves it wrong.
   are taken by reference, so they must be variables. Cancel comes back as
   something that is not a number: test `GetType(answer)`, never `answer == ""`.
   *Ran.*
+- **A row bigger than the tip becomes equal cycles**, never a full tip and a
+  remainder: start at one cycle and divide again while the per-cycle volume is
+  over capacity. *Ran, task 14.*
+- **One tip serves consecutive transfers from the same source well**, and
+  changes when the source changes, with one more eject after the loop for the
+  last one. Safe because the dispense is jet and never touches the target's
+  contents. *Ran, task 14.*
 - **A method can write a file too.** File: Open mode `12037` is write and
   the step writes the header itself; File: Write is
   `{B31F3537-5D80-11d4-A5EB-0050DA737D89}`. Floats come out at full

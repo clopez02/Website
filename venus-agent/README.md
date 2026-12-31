@@ -44,7 +44,7 @@ the VENUS licence terms before publishing them.
   settings a scientist changes; `venusrun.py` runs a method in simulation and keeps the
   trace; `check_trace.py` reconciles the two; `check_dilution.py` checks the dilution math
   against a real run; `t00_` to `t06_` build each task's method as HSL, and
-  `t02_native.py` to `t11_native.py` build the same tasks as editor-native methods;
+  `t02_native.py` to `t14_native.py` build the same tasks as editor-native methods;
   `t07_native.py` also writes the sample worklists it is run against, and
   `t08_check.py` judges task 8's runs against the maths in `dilution.py`.
 - `expected/` - what each method said it would do, written before its run.
@@ -52,11 +52,12 @@ the VENUS licence terms before publishing them.
 - `examples/`, `lessons/` - what each task produced, and what it cost to learn.
 - `methods/T01_Native/` - the probes from task 1, written by hand to work out what an
   editor-native method is made of.
-- `worklists/` - the CSVs task 7 is run against: one good, four that must be refused.
+- `worklists/` - the CSVs task 7 is run against: one good, four that must be refused,
+  plus task 14's `big-volumes.csv`.
 - `modules/` - the files task 12's modules hand each other: `readings.csv` in,
   `normalization.csv` out.
 - `workcell/` - task 13's parameter file: one row, and the whole run follows it.
-- `methods/T02_Native/` to `methods/T11_Native/` - tasks 2 to 11 as methods the Method
+- `methods/T02_Native/` to `methods/T14_Native/` - tasks 2 to 14 as methods the Method
   Editor opens, every one of them run in simulation.
 - `methods/` - a copy of everything the generator wrote into
   `C:\Program Files (x86)\Hamilton\Methods\VenusAgent\`: the practice layout, the

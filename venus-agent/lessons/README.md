@@ -22,4 +22,5 @@ failed:
 | [11-submethods.md](11-submethods.md) | a function of the method's own: where it lives, how results come back, and what it keeps out of the variable list |
 | [12-modules.md](12-modules.md) | the five-module workflow, and the first one built: readings in, normalization volumes out, through files |
 | [13-workcell-file.md](13-workcell-file.md) | a whole workcell run out of a parameter file, with no dialog, and why a file needs more checking than a menu |
+| [14-big-volumes-and-tips.md](14-big-volumes-and-tips.md) | splitting a row too big for the tip, and the rule for when one tip carries on to the next row |
 | [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |
