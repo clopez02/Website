@@ -422,26 +422,29 @@ Check 5 is done too: MM4 saved the driver itself and the saved copy
 runs and checks out identically, with 22 harmless differences and
 nothing that matters.
 
-### A question for you: the small last pass
+### Answered: even splits
 
-The split is full tips first and the remainder last -- 2500 uL becomes
-1000 + 1000 + 500 -- which is the shape you described on EVO. It falls
-out badly at one place: 1001 uL at a 1000 uL tip is a full tip and then
-**1 uL**, which is not a volume anyone wants pipetted.
+> we should always aim for even splits
 
-An even split (834, 833, 833) never produces one. It is not what you
-described, so it is not what this does; the script logs a note when the
-last pass is under a tenth of a tip and runs anyway. Say which you want
-and it is a one-line change in two places -- `protocol.split_volume`
-and the script's `Split`, which the tests already hold to each other.
+Done, 2026-12-31, and re-run: 2500 uL is now 833.4 + 833.3 + 833.3, and
+the instrument metered exactly those figures. The pass count is
+unchanged, so it costs nothing.
+
+Two things the change turned up. The arithmetic has to be in whole
+tenths of a microlitre -- 2500 / 3 is 833.333..., which no pipette
+delivers and which MM4's log, reporting to 0.1 uL, could not be checked
+against. And the rounding has to be *shared out*: giving the leftover
+to the last pass looks even and is not, since 12345 uL over 13 passes
+came to twelve of 949.6 and one of 949.8.
 
 ### The tip capacity is a placeholder
 
 `TIP_CAPACITY = 1000 uL`, in `protocol.py` and in the script, both
-flagged. The boxes are DDX-96-1250F and that definition is itself the
-placeholder we have been working around, so this is a round number
-under the nominal 1250 rather than a measured working volume. Every
-split is derived from it, so the real figure changes the method, the
+flagged. Your note, 2026-12-31: *"I think DD has a cap below 1250 even
+if the tip says it - not sure which, probably a function of airgaps.
+1000 blanket is fine for now - can optimize it later."* So the real
+figure is not the box's 1250 either. Every split derives from this one
+number, so when it is known, changing it here changes the method, the
 script and the checks together.
 
 ### The user level, resolved

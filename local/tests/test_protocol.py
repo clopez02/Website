@@ -610,23 +610,51 @@ class VolumesThatExceedOneTip(unittest.TestCase):
         # which MM4 would take and pipette as a real aspirate.
         self.assertEqual(P.split_volume(P.TIP_CAPACITY), [P.TIP_CAPACITY])
 
-    def test_full_tips_first_and_the_remainder_last(self):
-        self.assertEqual(P.split_volume(2500), [1000.0, 1000.0, 500.0])
-        self.assertEqual(P.split_volume(1800), [1000.0, 800.0])
+    def test_the_passes_are_even(self):
+        # Cyrus, 2026-12-31: "we should always aim for even splits".
+        self.assertEqual(P.split_volume(2500), [833.4, 833.3, 833.3])
+        self.assertEqual(P.split_volume(1800), [900.0, 900.0])
+
+    def test_no_pass_is_over_the_capacity(self):
+        for volume in (1, 999, 1000, 1001, 1800, 2500, 3000, 12345):
+            for each in P.split_volume(volume):
+                self.assertLessEqual(each, P.TIP_CAPACITY + 1e-9,
+                                     msg=f"{volume} uL")
+
+    def test_the_passes_differ_by_no_more_than_the_rounding(self):
+        for volume in (1001, 1800, 2500, 3000, 12345, 4567):
+            split = P.split_volume(volume)
+            spread = max(split) - min(split)
+            self.assertLessEqual(round(spread, 6), 10 ** -P.PRECISION,
+                                 msg=f"{volume} uL -> {split}")
+
+    def test_the_pass_count_is_the_fewest_tipfuls_that_will_do(self):
+        # An even split must not buy its evenness with an extra pass.
+        for volume, passes in ((700, 1), (1000, 1), (1001, 2), (1800, 2),
+                               (2500, 3), (3000, 3), (3001, 4)):
+            self.assertEqual(len(P.split_volume(volume)), passes,
+                             msg=f"{volume} uL")
 
     def test_an_exact_multiple_does_not_gain_an_empty_pass(self):
         self.assertEqual(P.split_volume(3000), [1000.0, 1000.0, 1000.0])
+
+    def test_the_rounding_is_shared_not_dumped_on_the_last_pass(self):
+        # 12345 uL over 13 passes: twelve of 949.6 and one of 949.8 if
+        # the leftover all lands at the end. Two of 949.7 instead.
+        split = P.split_volume(12345)
+        self.assertEqual(len(split), 13)
+        self.assertEqual(round(max(split) - min(split), 6), 0.1)
+        self.assertAlmostEqual(sum(split), 12345, places=6)
 
     def test_the_passes_add_up_to_the_volume(self):
         for volume in (1, 250, 700, 999, 1000, 1001, 1800, 2500, 3000, 12345):
             self.assertAlmostEqual(sum(P.split_volume(volume)), volume,
                                    places=6, msg=f"{volume} uL")
 
-    def test_a_tiny_last_pass_is_produced_not_hidden(self):
-        # 1001 uL is a full tip and then 1 uL. The split does not
-        # round it away or level the passes: that is a decision for
-        # Cyrus, and silently doing either would be worse.
-        self.assertEqual(P.split_volume(1001), [1000.0, 1.0])
+    def test_the_case_that_decided_it(self):
+        # Full-tips-first made 1001 uL a full tip and then 1 uL, which
+        # is not a volume anyone wants pipetted. Two half tips instead.
+        self.assertEqual(P.split_volume(1001), [500.5, 500.5])
 
     def test_no_volume_is_not_a_transfer(self):
         for bad in (0, -5):
@@ -641,7 +669,16 @@ class VolumesThatExceedOneTip(unittest.TestCase):
     def test_a_step_knows_its_own_passes(self):
         step = P.Step(reagent="01", volume=2500, cycles=1,
                       vacuum="Standard_Vac")
-        self.assertEqual(step.passes, [1000.0, 1000.0, 500.0])
+        self.assertEqual(step.passes, [833.4, 833.3, 833.3])
+
+    def test_a_pass_is_never_finer_than_the_log_can_report(self):
+        # MM4 logs a channel to 0.1 uL, so a figure finer than that
+        # could not be checked against a run even if the head could
+        # meter it.
+        for volume in (2500, 1001, 7, 12345, 4567):
+            for each in P.split_volume(volume):
+                self.assertEqual(round(each, P.PRECISION), each,
+                                 msg=f"{volume} uL")
 
 
 class TheEmittedPassLists(unittest.TestCase):
@@ -662,9 +699,10 @@ class TheEmittedPassLists(unittest.TestCase):
         # "+" between slots as everywhere else, "~" between the passes
         # inside one slot.
         self.assertEqual(P.pass_volumes_for(self.batch, 1),
-                         "1000~1000~500+700+&+&")
+                         "833.4~833.3~833.3+700+&+&")
 
     def test_a_volume_is_written_without_a_trailing_zero(self):
+        # 900, not 900.0 -- BIG1's 1800 splits into two round halves.
         # "700", not "700.0" -- the VI the script writes says 700 and
         # the two have to be comparable in a log.
         self.assertNotIn(".0", P.pass_volumes_for(self.batch, 2))
@@ -710,7 +748,7 @@ class TheSplitRunIsCheckable(unittest.TestCase):
         # Plate 1 splits 2500 into three; plate 2's 700 is one. Both at
         # k=1, cycle 1, which is where a shared pass counter would show.
         self.assertEqual(P.expected_pass_volumes(self.batch)[:4],
-                         [1000.0, 1000.0, 500.0, 700.0])
+                         [833.4, 833.3, 833.3, 700.0])
 
     def test_tips_are_reused_across_the_passes(self):
         # Far fewer loads than transfers is the whole point. Equal
@@ -743,3 +781,22 @@ class ThePythonAndTheScriptAgreeOnCapacity(unittest.TestCase):
         with open(CSHARP, encoding="utf-8-sig") as handle:
             text = handle.read()
         self.assertIn('const string PASS = "~";', text)
+
+
+class ThePrecisionIsTheSameInBoth(unittest.TestCase):
+
+    def test_the_rounding_matches_the_script(self):
+        import re
+        with open(CSHARP, encoding="utf-8-sig") as handle:
+            text = handle.read()
+        hit = re.search(r"const\s+int\s+PRECISION\s*=\s*(\d+)\s*;", text)
+        self.assertIsNotNone(hit, "the script has no PRECISION")
+        self.assertEqual(int(hit.group(1)), P.PRECISION)
+
+    def test_the_script_shares_the_volume_out(self):
+        # The shape of the arithmetic, so a revert to full-tips-first
+        # in one language and not the other cannot pass quietly.
+        with open(CSHARP, encoding="utf-8-sig") as handle:
+            text = handle.read()
+        self.assertIn("long each = tenths / passes;", text)
+        self.assertIn("tenths % passes", text)

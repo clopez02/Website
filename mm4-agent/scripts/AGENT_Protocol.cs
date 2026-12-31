@@ -46,10 +46,12 @@ public class MMScriptExecutor : IMMScriptExecutor
     // of tip, and this sits under that: a tip filled to the brim drips
     // on the way across the deck and leaves no air for the blowout.
     //
-    // PLACEHOLDER, like the labware definition it comes from. It must
-    // be the real figure before this runs on an instrument. Python's
-    // protocol.TIP_CAPACITY holds the same number and the checks are
-    // derived from it, so the two have to be changed together.
+    // PLACEHOLDER. Cyrus, 2026-12-31: "I think DD has a cap below 1250
+    // even if the tip says it - not sure which, probably a function of
+    // airgaps. 1000 blanket is fine for now - can optimize it later."
+    // So the real figure is not 1250 either, and is not yet known.
+    // Python's protocol.TIP_CAPACITY holds the same number and the
+    // checks derive from it, so the two change together.
     const double TIP_CAPACITY = 1000;
 
     // ---------------------------------------------------------------
@@ -324,16 +326,18 @@ public class MMScriptExecutor : IMMScriptExecutor
                         + "; a step that runs no cycles is not a step");
                 if (s.Volume <= 0)
                     faults.Add(at + ": volume is " + s.Volume);
-                // Not a fault: a volume over one tip is the whole point
-                // of the splitting. A last pass small enough to pipette
-                // badly is worth saying out loud, though -- 1001 uL at
-                // a 1000 uL tip is a full tip and then 1 uL.
+                // Not a fault: a volume over one tip is the whole
+                // point of the splitting. The note is kept because an
+                // even split still has a floor -- a volume just over
+                // the capacity gives two passes of about half a tip,
+                // which is fine, but a capacity someone has lowered
+                // far enough would not be.
                 else
                 {
                     var split = Split(s.Volume);
                     if (split.Count > 1 && split[split.Count - 1] < TIP_CAPACITY / 10)
                         notes.Add(at + ": " + s.Volume + "uL splits into "
-                            + split.Count + " passes and the last is only "
+                            + split.Count + " passes of only about "
                             + Num(split[split.Count - 1]) + "uL");
                 }
                 if (s.Reagent == null || s.Reagent.Length == 0)
@@ -396,25 +400,47 @@ public class MMScriptExecutor : IMMScriptExecutor
     // well, in landscape order. Every well is named: a VI has no way to
     // leave one out, so a well that should not be pipetted gets 0.
     // ---------------------------------------------------------------
-    // One step's volume as the tipfuls it takes, full tips first and
-    // the remainder last -- the shape Cyrus described on EVO: "the span
-    // except on the last pass where it is the partial span". A volume
-    // at or under the capacity is one pass, so every protocol written
-    // before splitting existed behaves exactly as it did.
+    // One step's volume as the tipfuls it takes, shared out EVENLY.
+    // Cyrus, 2026-12-31: "we should always aim for even splits".
+    // 2500 uL at a 1000 uL tip is 833.3 + 833.3 + 833.4, not
+    // 1000 + 1000 + 500 -- full-tips-first would make 1001 uL a full
+    // tip and then 1 uL, and an even split keeps every pass in the
+    // middle of the tip's range where it meters best. Same number of
+    // passes either way, so it costs nothing.
     //
-    // Subtracting rather than dividing: 3000/1000 in floating point can
-    // be 2.9999999999999996, and the ceiling of that is 3 only by luck.
+    // Counting the passes by subtracting rather than dividing: a float
+    // division of 3000/1000 can be 2.9999999999999996, and the ceiling
+    // of that is 3 only by luck. The epsilon keeps a volume exactly at
+    // the capacity to one pass instead of a second pass of ~0 uL.
+    //
+    // Counted in whole tenths of a microlitre (PRECISION), so the
+    // passes add up to the volume exactly and no two differ by more
+    // than one tenth. The same arithmetic is in protocol.split_volume
+    // and a test holds the two constants to each other.
+    const int PRECISION = 1;
+
     List<double> Split(double volume)
     {
-        var passes = new List<double>();
+        int passes = 0;
         double left = volume;
-        while (left > TIP_CAPACITY + 1e-9)
-        {
-            passes.Add(TIP_CAPACITY);
-            left -= TIP_CAPACITY;
-        }
-        passes.Add(Math.Round(left, 6));
-        return passes;
+        while (left > TIP_CAPACITY + 1e-9) { passes++; left -= TIP_CAPACITY; }
+        passes++;
+
+        // Shared out in whole tenths of a microlitre, so the passes
+        // add up to the volume exactly AND no two differ by more than
+        // one tenth. Putting the whole rounding error on the last pass
+        // looks even and is not: 12345 uL over 13 passes came to
+        // twelve of 949.6 and one of 949.8.
+        long step = (long)Math.Pow(10, PRECISION);
+        long tenths = (long)Math.Round(volume * step,
+            MidpointRounding.AwayFromZero);
+        long each = tenths / passes;
+        long over = tenths % passes;
+
+        var split = new List<double>();
+        for (int i = 0; i < passes; i++)
+            split.Add((i < over ? each + 1 : each) / (double)step);
+        return split;
     }
 
     // Every pass of one step, as the VIs the driver will parse one at a

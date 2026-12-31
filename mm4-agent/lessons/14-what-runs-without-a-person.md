@@ -110,10 +110,10 @@ Where the agent cannot proceed alone, it should arrive at a *question*
 rather than a stall. The ones outstanding are all of that kind, and
 none of them blocks a run:
 
-1. **The small last pass.** 1001 uL at a 1000 uL tip is a full tip and
-   then 1 uL. Full-tips-first is Cyrus's EVO shape; an even split never
-   produces one.
-2. **`TIP_CAPACITY = 1000`** is a placeholder under the DDX-96-1250F's
-   nominal 1250, which is itself a placeholder definition.
+1. ~~The small last pass.~~ **Answered 2026-12-31: even splits.**
+2. **`TIP_CAPACITY = 1000`** is a placeholder, and not merely because
+   the labware definition is: Cyrus expects DD's real cap to sit below
+   the box's 1250 as a function of airgaps, and which figure is not yet
+   known. 1000 stands for now.
 3. **The fixtures** `BROKEN`, `MASK8`, `BIG1` and `BIG2` live in the
    shipped library and should come out before an instrument sees it.

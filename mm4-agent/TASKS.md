@@ -108,7 +108,7 @@ same problem, the agent stops and reports.
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 | 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
-| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the split volumes exact, 4 tip loads against 15 transfers, and check 5 passed on MM4's own saved copy. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
+| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the even-split volumes exact, 4 tip loads against 15 transfers, and check 5 passed on MM4's own saved copy. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
 
 ## Why task 0 is not a formality
 
@@ -218,12 +218,11 @@ python examples/task12_check.py --deck=deck-big.txt
 
 **Still open:**
 
-- **The small last pass.** 1001 uL at a 1000 uL tip is a full tip and
-  then 1 uL. Full-tips-first is Cyrus's EVO shape and is what this
-  does; an even split never produces one. His call, asked and not yet
-  answered.
-- **`TIP_CAPACITY = 1000`** is a placeholder under the nominal 1250 of
-  the DDX-96-1250F, which is itself a placeholder definition.
+- **`TIP_CAPACITY = 1000`** is a placeholder. Cyrus, 2026-12-31: *"I
+  think DD has a cap below 1250 even if the tip says it - not sure
+  which, probably a function of airgaps. 1000 blanket is fine for now
+  - can optimize it later"*. So the real figure is not 1250 either and
+  is not yet known.
 - **The fixtures** `BROKEN`, `MASK8`, `BIG1` and `BIG2` are still in
   the shipped library and should come out before it goes near an
   instrument.

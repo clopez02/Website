@@ -80,17 +80,33 @@ digits, `;` and `,`, so it cannot contain one.
 
 ## How the volume is split
 
-Full tips first, the remainder last: 2500 becomes 1000 + 1000 + 500.
-That is the shape Cyrus described on EVO -- *"the span except on the
-last pass where it is the partial span"* -- and it means every protocol
-written before splitting existed is a single pass and behaves exactly as
-it did. M1-M4 still come to 48 transfers and 19 tip loads.
+**Evenly.** Cyrus, 2026-12-31: *"we should always aim for even
+splits"*. 2500 uL at a 1000 uL tip is 833.4 + 833.3 + 833.3.
 
-**The open question** is what to do about a last pass too small to
-pipette well. 1001 uL at a 1000 uL tip is a full tip and then 1 uL. An
-even split (834, 833, 833) avoids it; it is not what Cyrus described,
-so it is not what this does. The script logs a note when the last pass
-is under a tenth of a tip rather than deciding for him.
+The first version did full tips first and the remainder last, which is
+the shape he described on EVO -- but that was for *sample counts*, and
+for volumes it falls out badly: 1001 uL becomes a full tip and then
+1 uL, which is not a volume anyone wants pipetted. An even split never
+produces one, and it keeps every pass in the middle of the tip's range
+where it meters best. The pass count is the same either way, so it
+costs nothing.
+
+Two details that are easy to get wrong:
+
+**The arithmetic is in whole tenths of a microlitre.** 2500 / 3 is
+833.333..., which no pipette delivers and no VI should claim. A tenth
+is what MM4's log reports per channel, so a finer figure could not be
+checked against a run even if the head could meter it.
+
+**The rounding is shared out, not dumped on the last pass.** Giving
+the leftover to the last one looks even and is not: 12345 uL over 13
+passes came to twelve of 949.6 and one of 949.8. Counting in tenths and
+handing the remainder to the first few passes gives two of 949.7 and
+eleven of 949.6 -- exact total, and no two passes more than a tenth
+apart.
+
+M1-M4 are all single-pass, so none of this touches them: still 48
+transfers and 19 tip loads.
 
 ## Three things found on the way
 
@@ -134,10 +150,11 @@ every expectation above met exactly:
 * **30 visits = 15 transfers**, in the order `expected_transfers`
   gives;
 * the aspirate volumes, in order:
-  `1000, 1000, 500, 700, 1000, 1000, 500, 700, 1000, 1000, 1000, 800,
-  1000, 1000, 500` -- the predicted sequence, character for character,
-  including the 800 that is `1800 - 1000` and the three 1000s of
-  `BIG2`'s step 3;
+  `833.4, 833.3, 833.3, 700, 833.4, 833.3, 833.3, 700, 1000, 1000,
+  900, 900, 833.4, 833.3, 833.3` -- the predicted sequence, figure for
+  figure. The instrument metered the shared-out tenths exactly, which
+  is also the proof that the C# `Split` and `protocol.split_volume`
+  agree: two implementations, one answer, checked through a run;
 * **4 tip loads and 4 ejects** against 15 transfers, so the passes
   reused their tips and the head ended empty;
 * plates 3 and 4 never touched.
@@ -159,9 +176,8 @@ The VI lengths are logged too -- 4171 characters at step 3, the longest
 -- so a variable silently truncated would be visible rather than
 showing up as a VI that parses and pipettes the wrong wells.
 
-**The check is not vacuous.** Against this same log with `BIG1`'s first
-volume changed from 2500 to 2400, it reports
-`first difference at 2: got 500.0, wanted 400.0`.
+**The check is not vacuous.** Against the same log with `BIG1`'s first
+volume changed, it names the exact pass it differs at.
 
 ### Check 5, done
 

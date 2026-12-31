@@ -1164,3 +1164,23 @@ Two things about that one trip: MM4's **Save As will not overwrite the
 method it has open** -- the button stays disabled with no message, so
 the copy needs another name -- and pasting into the field does not
 enable it either.
+
+## Split a volume evenly, in whole units of what the log reports
+
+Cyrus, 2026-12-31: *"we should always aim for even splits"*. Full tips
+first and a remainder is the right shape for **sample counts** and the
+wrong one for **volumes**: it puts a last pass of 1 uL in a 1250 uL tip
+whenever the volume is just over a tipful. An even split never does,
+keeps every pass mid-range where the tip meters best, and uses the same
+number of passes, so it costs nothing.
+
+Two traps in the arithmetic:
+
+- **Work in whole units of the log's resolution.** 2500 / 3 is
+  833.333..., which no pipette delivers and which a log reporting 0.1
+  uL cannot be checked against. Count in tenths.
+- **Share the rounding out; do not dump it on the last pass.** That
+  looks even and is not -- 12345 uL over 13 passes came to twelve of
+  949.6 and one of 949.8. Divide the tenths, hand the remainder to the
+  first few passes, and no two differ by more than one tenth while the
+  total stays exact.

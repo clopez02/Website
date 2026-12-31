@@ -56,8 +56,12 @@ DEFAULT_PRIORITY = 0
 #: capacity, not a measured one.
 #:
 #: **This is a placeholder, like the labware definition it comes from.**
-#: The real figure belongs here before anything runs on an instrument,
-#: and because every split is derived from it, changing it here changes
+#: Cyrus, 2026-12-31: *"I think DD has a cap below 1250 even if the tip
+#: says it - not sure which, probably a function of airgaps. 1000
+#: blanket is fine for now - can optimize it later"*. So the real
+#: figure is not 1250 either, and it is not yet known.
+#:
+#: Because every split is derived from this, changing it here changes
 #: the method, the script and the checks together.
 TIP_CAPACITY = 1000.0
 
@@ -65,33 +69,56 @@ TIP_CAPACITY = 1000.0
 def split_volume(volume: float, capacity: float = TIP_CAPACITY) -> list[float]:
     """One step's volume as the passes it takes, in order.
 
-    Full tips first and the remainder last, which is the shape Cyrus
-    described on EVO: *"set it to the span except on the last pass where
-    it is the partial span"*. 2500 uL at 1000 is ``[1000, 1000, 500]``;
-    anything at or under the capacity is a single pass, so every
-    protocol written before this existed splits into exactly what it
-    already did.
+    **Even passes.** Cyrus, 2026-12-31: *"we should always aim for even
+    splits"*. 2500 uL at a 1000 uL tip is 833.3 + 833.3 + 833.4, not
+    1000 + 1000 + 500.
 
-    An even split (834, 833, 833) is the alternative, and it avoids a
-    last pass small enough to pipette badly. It is not what he
-    described, so it is not what this does -- see the question in
-    REVIEW.md.
+    The alternative -- full tips first and the remainder last, which is
+    the shape he described on EVO for *sample counts* -- falls out badly
+    for volumes: 1001 uL becomes a full tip and then 1 uL, and 1 uL in a
+    1250 uL tip is not a volume anyone wants pipetted. An even split
+    never produces one, and it keeps every pass in the middle of the
+    tip's range where it meters best.
+
+    The number of passes is unchanged, so this costs nothing: it is the
+    same tipfuls, carrying the same total, just shared out.
+
+    Rounded to 0.1 uL, with the **last** pass carrying whatever the
+    rounding left over, so the passes still add up to the volume
+    exactly. 2500 / 3 is 833.333..., which no pipette can deliver and
+    no VI should claim.
     """
     if capacity <= 0:
         raise ValueError(f"tip capacity {capacity} is not a capacity")
     if volume <= 0:
         raise ValueError(f"volume {volume} does not need any passes")
-    passes = []
-    left = float(volume)
-    # Subtract rather than divide: a float division of 3000/1000 can
-    # land on 2.9999999999999996, and ceil() of that is 3 only by luck.
-    # The epsilon is what keeps a volume exactly at the capacity to one
-    # pass instead of a second pass of ~0 uL.
+    # Subtract rather than divide to count the passes: a float division
+    # of 3000/1000 can land on 2.9999999999999996, and ceil() of that is
+    # 3 only by luck. The epsilon is what keeps a volume exactly at the
+    # capacity to one pass instead of a second pass of ~0 uL.
+    passes, left = 0, float(volume)
     while left > capacity + 1e-9:
-        passes.append(capacity)
+        passes += 1
         left -= capacity
-    passes.append(round(left, 6))
-    return passes
+    passes += 1
+
+    # Shared out in whole tenths of a microlitre, so the passes add up
+    # to the volume exactly AND no two of them differ by more than one
+    # tenth. Putting the whole rounding error on the last pass instead
+    # looks even and is not: 12345 uL over 13 passes came to twelve of
+    # 949.6 and one of 949.8.
+    step = 10 ** PRECISION
+    tenths = round(float(volume) * step)
+    base, over = divmod(tenths, passes)
+    return [(base + 1) / step if i < over else base / step
+            for i in range(passes)]
+
+
+#: Decimal places a pass volume is rounded to. One tenth of a
+#: microlitre is what MM4's log reports per channel, so a finer figure
+#: could not be checked against a run even if the head could meter it.
+PRECISION = 1
+
 
 #: How long each vacuum profile really takes, in seconds (Cyrus,
 #: 2026-12-30). These are the numbers the instrument will use.
