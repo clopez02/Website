@@ -134,19 +134,29 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 
 ## Sample count, dropouts and split volumes
 
-From Cyrus (2026-12-29), from their own EVO methods. *Untested here*, so test each one against the log or EVOware's
-exported reports before relying on it.
+The first two points are from Cyrus (2026-12-29), from their own EVO methods. The rest was tested on 2026-12-30 with small
+probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
 
 - **EVOware's sample count goes down the columns (portrait).** That is fine, because reformatting and cherry picking go
   in worklists.
 - **A dropout stays in the count, with a volume of 0.** With A2 missing from a full plate, a count of 95 skips H12, not
-  A2. Keep n = 96 and write 0 uL for A2.
-- **A split volume can use the count up early.** When a volume is over one transfer, the inner loop runs
-  `ceiling(volume / volMaxTransfer)` times. With n = 96 and two passes, the script may stop after 48 samples.
-- **Cyrus's fix:** set the count inside the plate loop only. It is 8, except in the last column when that is partial:
-  then it is n % 8 (n = 12 gives 4). Set it again after the split volume loop. When n % 8 is 0, the last column is a full 8.
-- EVOware's expressions have no ceiling, so the number of passes needs a VBScript.
-- **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume.
+  A2. Keep n = 96 and write 0 uL for A2. *Ran:* a channel with 0 uL still counts as a sample. Our script refuses a count
+  that would leave out a well with a volume.
+- **The sample count is the variable `SAMPLE_CNT`.** While it is above 0, steps use only that many tips, Get DiTis and Drop
+  DiTis included. So 12 samples take 8 + 4 tips, where 0 uL channels would take 16. -1 switches it off. *Read, help
+  14.1.4.18, and ran.*
+- **Every End Loop takes off the tips in use, the inner loop's too, and ends the loop when nothing is left.** *Ran:*
+  - With 32 samples and two passes for each column, the script stopped after 16. So 96 would stop after 48, as Cyrus said.
+  - Set to 8 once for each column, the inner loop ended after its first pass. **The second pass never happened, and there
+    was no error.** Setting it again after the inner loop, or at the start of each pass, does not help.
+- **What works:** set the count to the tips in this column right before Get DiTis, before the pipetting steps of each pass,
+  and before Drop DiTis. Set it to -1 right before each End Loop. The loops then end on their own numbers. *Ran.*
+- EVOware's expressions have no ceiling, so a VBScript gives the number of passes and the last column's tips.
+- **Split in equal parts**, not full loads and a rest: 1500 uL is 2 x 750. A rest can be too small to pipette.
+- **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume. *Ran, native
+  and worklist.* In a worklist, leave out the `W;` until the well is full: EVOware then keeps the tips, and still groups up
+  to 8 channels in each pass.
+- A split hides a volume that is simply wrong, so the request has to say what the well holds (`well_max_ul`). Ask for it.
 
 ## Liquid classes and tips
 
@@ -161,8 +171,12 @@ exported reports before relying on it.
   more than the tip holds. For `Water free dispense` in a 210 uL tip the most is
   192.55 uL. The helper's first check missed this, and a 193.8 uL transfer
   stopped a run half way. *Ran.*
+- **The syringe has a limit too.** *Ran.* This PC has 1000 uL syringes (`DilutorVolume` in `evoware.inf`), and 1000 uL in a
+  1000 uL tip stopped with "27.12 uL too much in diluter": the extra liquid and the air have to fit as well. The helper now
+  allows 944.59 uL for `Water free dispense`, a little less than EVOware would. EVOware finds this before a run for fixed
+  volumes in a worklist, but only during the run for volumes from a file.
 - Cancelling a run leaves the tips on the arm, and the next script then shows red:
-  "DiTi already mounted". Clear it with Direct commands, Drop DiTis. *Ran.*
+  "DiTi already mounted". Clear it with Direct commands, Drop DiTis, or run a script with only a Drop DiTis step. *Ran.*
 
 ## Simulating
 
@@ -208,6 +222,9 @@ exported reports before relying on it.
 - **A script's Set Variable steps still ask, and overwrite `SetScriptVariable`.** A run
   without a person needs a script with its values written in. *Ran.*
 - The status `ERROR` can also mean that a message box is open. *Ran.*
+- **A User Prompt also gives the status `ERROR`** until it is answered, and the starter then stops watching. So a run that will need new
+  tips is refused when nobody is there. *Ran.*
+- Line 2 of an exported report holds a stamp of any four bytes, so skip that line and do not decode it. *Ran.*
 - When the tip racks have been used up, "Change DiTi labware!" appears and waits. EVOware
   counts tips across runs. *Ran.*
 
@@ -242,6 +259,31 @@ exported reports before relying on it.
 - **The log's script name has no `.esc`.** *Ran.*
 - **The menu refuses an answer over its limit.** *Ran.* With 2000 against a limit of 1600, OK left the menu
   open and showed no message. Its cells need real mouse and keyboard input, not background clicks.
+
+## What a scientist sets, and what we ask for
+
+From Cyrus, 2026-12-31. The same answers are needed whoever starts the script.
+
+- **Started by a person:** the script asks at start-up for the number of sample plates, the read plates for each of them, and the
+  dilution factor. With 8 channels also the number of wells: one line for each sample plate, where 0 skips it.
+- **Started through the API:** the values come from the user's prompt, and `"start": "api"` writes them into the script. So the
+  prompt has to be screened for them, and before them for the instrument: 8 channels or MCA96, and with the MCA96 whether a RoMa
+  can throw the wafers away. `screen_dilution` returns the questions still open, or the finished request. What it assumed (well
+  format, total volume, baseDF, deck) is in `assumed`, to show to the user.
+- **Read plates** (`nReads`, 1 to 3): copies of the read plate for one sample plate. Our reading of "1 read plate vs 2 read plates":
+  duplicates and triplicates are the same well on neighbouring plates, and those wells are averaged. The averaging is not in the
+  script, because EVOware does not have the reader's numbers. `read_plates` in the result says which plates belong together.
+- Sample plate 1 takes the first read plates and plate 2 the next: with 2 reads, plate 2 is on read plates 3 and 4. In a 384, every
+  sample plate keeps its quarter on each read plate. The script stops before a tip when the deck has too few read plates.
+- **8 channels need no more tips for more reads.** The tip gives every read plate its sample by free dispense, and only then mixes
+  them, so it never goes back into the source after touching a read plate. The MCA96's sample class touches the liquid, so there each
+  read plate gets new tips.
+- **A middle plate well has to hold enough for every read.** 1 in 120 in triplicate takes 3 x 66.7 uL out of 200. The script stops
+  when less than `volDead` (10 uL, our guess) would be left. A lower `baseDF` solves it: 1 in 100 in triplicate in a 384 needs 20.
+- A question's limits still let 1.5 through, so the script checks for whole numbers itself.
+- **Worklist file** (request 9): `source,source_well,dest,dest_well,volume_ul`, one line for each move, with worktable labels.
+  Required for a worklist, and enough: the number of moves is the number of lines. 0 uL is a dropout and is left out.
+  `"moves_csv"` takes the place of `transfers`.
 
 ## MCA96 and its tips
 

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from itertools import groupby
 from pathlib import Path
 
 from .config import Config
-from .worktable import (EvoError, LabwareType, Placed, read_labware, read_liquid_classes, read_tip_loads,
+from .worktable import (EvoError, LabwareType, Placed, read_labware, read_liquid_classes, read_syringe, read_tip_loads,
                         read_worktable, well_index)
 
 
@@ -17,6 +18,11 @@ class Transfer:
     dest_pos: int
     volume_ul: float
     liquid_class: str = field(default="", compare=False)     # empty: the plan's own
+
+
+def groups(transfers: list[Transfer]) -> list[list[Transfer]]:
+    """Transfers that follow each other between the same two wells. Each group is one tip."""
+    return [list(g) for _, g in groupby(transfers, lambda t: (t.source, t.source_pos, t.dest, t.dest_pos))]
 
 
 @dataclass
@@ -32,6 +38,7 @@ class Plan:
     types: dict[str, LabwareType]
     liquid_ranges: list[tuple[str, float, float]]
     tip_loads: list[tuple[float, float, float, float, float]]
+    syringe_ul: float = float("inf")
     second: Plan | None = None       # the same deck with another tip and liquid class, for some of the transfers
 
     @property
@@ -41,6 +48,11 @@ class Plan:
 
     def tool(self, transfer: Transfer) -> Plan:
         return self.tools[transfer.liquid_class or self.liquid_class]
+
+    @property
+    def holds_ul(self) -> float:
+        """What a channel can take up, extra liquid and air included: the tip or the syringe, whichever is less."""
+        return min(self.types[self.tip_type].tip_capacity_ul, self.syringe_ul)
 
     def tips_there(self) -> int:
         return sum(p.type == self.tip_type for p in self.placed.values()) * self.types[self.tip_type].positions
@@ -181,4 +193,4 @@ def make_plan(spec: dict, config: Config) -> Plan:
             str(row["dest"]), well_index(row["dest_well"], dest), volume))
     return Plan(str(spec.get("name") or "evo"), path, spec["liquid_class"], tip, channels,
                 str(spec["waste"]), transfers, placed, types, classes[spec["liquid_class"]],
-                read_tip_loads(config.database, spec["liquid_class"]))
+                read_tip_loads(config.database, spec["liquid_class"]), read_syringe(config.database))

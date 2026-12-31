@@ -23,6 +23,18 @@ in EVOware's log as asked, and nothing extra.
 | 9 | Passed, with a limit | Task 11 calls three parts as subroutines. A part's own file has no questions, so to run it alone the helper writes a separate script from the same part |
 | 10 | **Waiting** | Proposed answers written, not agreed. Not tried on local Qwen |
 | 11 | Match, 183 transfers and 152 tips, in order | `EVO_20261228_155150`. A wrong volume in the file stopped it with no tip picked up: `EVO_20261228_155624`. It is native only: the native script reads the file itself, so it needs no worklist |
+| 12 | Match, native and worklist (2026-12-30) | Full plate with A2 as a dropout and H12 filled, one to three passes: 133 transfers, 88 tips, log and reports match, `EVO_20261230_155139`. 12 samples with up to four passes: 32 transfers, 12 tips, `EVO_20261230_153903`. Worklist: 23 transfers, 11 tips, `EVO_20261230_160157`. A 2500 uL line in the file stopped it with no tip picked up: `EVO_20261230_160107`. A count of 95 on that plate is refused in the tests, not tried in EVOware. The first full plate run stopped at a 1000 uL transfer, because the syringe holds less |
+
+After Cyrus's answers of 2026-12-31 (start-up values, read plates, worklist file), run the same day:
+
+| What | Result | Log |
+| --- | --- | --- |
+| 8 channels, 12 samples, 1 in 200, duplicate, start-up menu | Match, 84 transfers, 48 tips, log and reports | `EVO_20261231_141952` |
+| 8 channels, 10 samples, 1 in 50, triplicate, values from `screen_dilution`, API | Match, 90 transfers, 24 tips, log and reports | `EVO_20261231_142254` |
+| Two sample plates in duplicate, with three read plates on the deck | Stopped with no tip picked up | `EVO_20261231_141922` |
+| Worklist from `evo-moves.csv` | Match, 8 transfers | `EVO_20261231_142454` |
+| MCA96, 384, two plates in duplicate, 1 in 100, API | Match, 51 head moves, log and reports | `EVO_20261231_142526` |
+| MCA96, 96, two plates in duplicate, 1 in 200, start-up menu, tips loaded again half way | All 51 head moves match in the log, and all four reports match. The log has no "end of script" answer, because our starter stopped asking when the "load new tips" box came up. The reports come from the script's last step, so it did get there | `EVO_20261231_142653` |
 
 Rule 5 (save in the editor, run again) was done on the task 6 script, and the run
 still matched. The task 1 and 11 scripts were saved and their steps compared, not run
@@ -66,7 +78,7 @@ After three failed attempts at the same problem, the agent stops and reports.
 | 9 | **Reusable parts.** Tasks 5a and 8 become subroutines that other scripts call | Native | A parent script runs both, and each still runs alone |
 | 10 | **Let us decide.** [Ten written requests](examples/let-us-decide.md), with the right output agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
 | 11 | **Workcell method.** Normalize, dilute, then stamp read plates, driven by one file | Native and worklist | The full log matches, and a wrong file is refused before anything moves |
-| 12 | **Volumes over one transfer.** Not started. Asked for by Cyrus for every agent. Split a volume that one tip cannot hold, such as 1500 uL, and keep the same tips while source and destination stay the same. See "Sample count, dropouts and split volumes" in the [playbook](PLAYBOOK.md) | Native and worklist | In the log and the exported reports: every well gets its full volume, at n = 12, 95 with a dropout, and 96, with one, two and mixed numbers of passes. A dropout gets 0 uL and H12 is not skipped. No extra tips for the repeat passes |
+| 12 | **Volumes over one transfer.** Asked for by Cyrus for every agent. Split a volume that one tip cannot hold, such as 1500 uL, and keep the same tips while source and destination stay the same. See "Sample count, dropouts and split volumes" in the [playbook](PLAYBOOK.md) | Native and worklist | In the log and the exported reports: every well gets its full volume, at n = 12, 95 with a dropout, and 96, with one, two and mixed numbers of passes. A dropout gets 0 uL and H12 is not skipped. No extra tips for the repeat passes |
 
 ## How "let us decide" chooses
 

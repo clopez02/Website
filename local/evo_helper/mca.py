@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .bridge import save_script
 from .config import SCRIPT_SUBFOLDER, Config
-from .dilution import BASE_DF, MIN_UL, TOTAL_UL, math_steps, settings, stop_if, volumes
+from .dilution import (BASE_DF, MAX_READS, MIN_UL, TOTAL_UL, each_read, math_steps, one_of, read_plates, reads_question, reads_steps,
+                       settings, stop_if, volumes)
 from .factor import MIXES
 from .method import Question, replay, set_var
 from .plan import Transfer
@@ -202,11 +203,33 @@ def _settings(spec: dict) -> dict:
     one = final / low
     for edge in {f["low"], f["default"], f["high"]} | ({one, one * 1.0001} if f["low"] <= one < f["high"] else set()):
         volumes(edge, final, base, low)
-    return {"format": form, "factor": f, "final": final, "base": base, "low": low, "plates": plates, "box": box, "tips": tips}
+    reads, most = int(spec.get("reads", 1)), MAX_READS * PLATES if form == 384 else PLATES
+    if not 1 <= reads <= MAX_READS or plates * reads > most:
+        raise EvoError(f"Each sample plate can fill 1 to {MAX_READS} read plates, and this deck has {len(_pool(form, 1))} read plates.")
+    volumes(f["default"], final, base, low, reads)
+    return {"reads": reads, "format": form, "factor": f, "final": final, "base": base, "low": low, "plates": plates, "box": box, "tips": tips}
 
 
-def _dest(form: int, n: int) -> tuple[str, list[int]]:
-    return ("Read Plate 384", quadrant(n)) if form == 384 else (f"Read Plate 96 {n}", list(range(1, 97)))
+def _pool(form: int, n: int) -> list[tuple[str, list[int]]]:
+    """Plate and wells for the reads of sample plate n. Four sample plates share each 384 well plate."""
+    if form == 384:
+        return [(x, quadrant(n)) for x in ("Read Plate 384", "Read Plate 384 2", "Read Plate 384 3")]
+    return [(f"Read Plate 96 {k}", list(range(1, 97))) for k in range(1, PLATES + 1)]
+
+
+def _reads(form: int, n: int, block) -> list[str]:
+    """In 96 well plates, sample plate 1 takes the first read plates and 2 the next. In a 384, every sample plate has its own quarter."""
+    return each_read(1 if form == 384 else n, _pool(form, n), MAX_READS, block)
+
+
+def _dests(form: int, n: int, reads: int) -> list[tuple[str, list[int]]]:
+    return read_plates(1 if form == 384 else n, reads, _pool(form, n))
+
+
+def reads_map(spec: dict) -> dict[str, list[str]]:
+    """Sample plate -> its read plates. The same well on each of them is the same sample, to average."""
+    s = _settings(spec)
+    return {f"Sample Plate {n}": [d for d, _ in _dests(s["format"], n, s["reads"])] for n in range(1, s["plates"] + 1)}
 
 
 def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> list[str]:
@@ -231,37 +254,41 @@ def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> l
                 _move("MCADispense", kinds, b, volume, SAMPLE_CLASS, wells),
                 _move("MCAMix", kinds, b, "volMix", SAMPLE_CLASS, wells, f"{MIXES},"), off]
 
-    dests = [_dest(s["format"], n) for n in range(1, PLATES + 1)]
+    form = s["format"]
+    enough = [] if form == 384 else stop_if("nPlates*nReads", ">", PLATES, f"this deck has {PLATES} read plates")
     used = ["Buffer", *(f"Sample Plate {n}" for n in range(1, PLATES + 1)), *(f"Middle Plate {n}" for n in range(1, PLATES + 1)),
-            *dict.fromkeys(d for d, _ in dests)]
+            *(d for d, _ in _pool(form, 1))]
     places = "".join(f",{PLACED[x].grid},{PLACED[x].site}" for x in used)
     return [*settings(Question("dilutionFactor", float(f["default"]), text("Dilution factor"), f["low"], f["high"]),
-                      [Question("nPlates", s["plates"], text("Sample plates"), 1, PLATES),
+                      [Question("nPlates", s["plates"], text("Sample plates"), 1, PLATES), replace(q := reads_question(s["reads"], MAX_READS), text=text(q.text)),
                        Question("firstTips", s["box"], text(s["tips"].ask), 1, s["tips"].count)],
                       s["format"], s["final"], s["base"], s["low"], TIP_MAX),
-            *math_steps(), *stop_if("volTotalUV", ">", "volMax", "the total is more than one tip holds"), set_var("tipNext", "firstTips"),
+            *math_steps(), *stop_if("volTotalUV", ">", "volMax", "the total is more than one tip holds"), *reads_steps(MAX_READS),
+            *one_of("nPlates", PLATES), *enough, set_var("tipNext", "firstTips"),
             f'Comment("Buffer, with one set of tips. Samples go to {where}");', on,
             'IfThen("nSteps",0,"2");', *each(fill(f"Middle Plate {n}", None, "volBufferInt") for n in range(1, PLATES + 1)), "Else();", "EndIf();",
-            *each(fill(*d, "volBufferR") for d in dests), off,
-            'Comment("Samples, with new tips for each plate and each step");',
-            *each(['IfThen("nSteps",0,"2");', *leg(f"Sample Plate {n}", f"Middle Plate {n}", None, "volSampleInt"), *leg(f"Middle Plate {n}", *d),
-                   "Else();", *leg(f"Sample Plate {n}", *d), "EndIf();"] for n, d in enumerate(dests, 1)),
+            *each(_reads(form, n, lambda d: fill(*d, "volBufferR")) for n in range(1, PLATES + 1)), off,
+            'Comment("Samples, with new tips for each plate, each step and each read plate");',
+            *each(['IfThen("nSteps",0,"2");', *leg(f"Sample Plate {n}", f"Middle Plate {n}", None, "volSampleInt"),
+                   *_reads(form, n, lambda d: leg(f"Middle Plate {n}", *d)), "Else();", *_reads(form, n, lambda d: leg(f"Sample Plate {n}", *d)),
+                   "EndIf();"] for n in range(1, PLATES + 1)),
             f"Export(0,32,1,0,{len(used)}{places},1);"]
 
 
 def wanted(spec: dict) -> dict:
     """What should move, worked out from the request and not from the steps."""
     s = _settings(spec)
-    v = volumes(s["factor"]["default"], s["final"], s["base"], s["low"])
+    v = volumes(s["factor"]["default"], s["final"], s["base"], s["low"], s["reads"])
     every, out, mixes = list(range(1, 97)), [], []
     for n in range(1, s["plates"] + 1):
-        middle, last = (f"Middle Plate {n}", every), _dest(s["format"], n)
-        moves = [(f"Sample Plate {n}", *last, "R")] if v["nSteps"] == 1 else [(f"Sample Plate {n}", *middle, "Int"), (middle[0], *last, "R")]
+        middle, last = (f"Middle Plate {n}", every), _dests(s["format"], n, s["reads"])
+        first = [] if v["nSteps"] == 1 else [(f"Sample Plate {n}", *middle, "Int")]
+        moves = [*first, *((middle[0] if first else f"Sample Plate {n}", *x, "R") for x in last)]
         for a, b, wells, x in moves:
             out += [Transfer("Buffer", 0, b, w, v[f"volBuffer{x}"]) for w in wells]
             out += [Transfer(a, k, b, w, v[f"volSample{x}"]) for k, w in zip(every, wells)]
             mixes += [(b, w, s["final"] / 2, MIXES) for w in wells]
-    return {"transfers": out, "mixes": mixes, "tips": [s["tips"].place((s["box"] - 1 + n) % s["tips"].count + 1) for n in range(1 + s["plates"] * v["nSteps"])],
+    return {"transfers": out, "mixes": mixes, "tips": [s["tips"].place((s["box"] - 1 + n) % s["tips"].count + 1) for n in range(1 + s["plates"] * (v["nSteps"] - 1 + s["reads"]))],
             "supply": s["tips"], "volumes": v}
 
 
@@ -305,6 +332,7 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
     there = {(p.grid, p.site): p.label for p in _placed(supply.layout).values() if p.type == supply.name}
     nested = supply.kind == "nested"
     held, on, gone, used, transfers, mixes = None, None, set(), [], [], []
+    spent: set[tuple] = set()             # since the last reload
     before: set[tuple] = set()            # layers the operator says were used up earlier
     for line in flat:
         name, rest = re.fullmatch(r"(\w+)\((.*)\);", line, re.S).groups()
@@ -314,18 +342,23 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
         if name == "MCAGetDitis":
             on, held = (int(a[0]), int(a[1]) - 1), None                 # from the variable, so from 1
             above = {(on[0], n) for n in range(on[1] % 3, on[1], 3)} if nested else set()
+            if used and on == supply.place(1):    # all used up: the script has asked for new ones
+                if nested and gone != spent:
+                    raise EvoError("New tips are loaded on top of an empty wafer.")
+                spent, gone, before = set(), set(), set()
             if not used:
                 before = above
-            if on not in there or on in used or above - gone - before:
+            if on not in there or on in spent or above - gone - before:
                 raise EvoError(f"Tips at {there.get(on, on)} are used, still covered, or not there.")
             used.append(on)
+            spent.add(on)
         elif name == "MCADropDitis":
             if on is None or (int(a[0]), int(a[1])) != TIP_WASTE:
                 raise EvoError("Tips are dropped but none are on, or not into the waste.")
             on = None
         elif name == "Transfer_Rack":
             site = int(a[0]), int(a[15]) - 1
-            if on is not None or site not in used or site in gone or (int(a[1]), int(a[17]) - 1) != WAFER_WASTE:
+            if on is not None or site not in spent or site in gone or (int(a[1]), int(a[17]) - 1) != WAFER_WASTE:
                 raise EvoError("A wafer is moved with tips on, before its tips were used, or not to the waste.")
             gone.add(site)
         else:
@@ -345,7 +378,7 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
                     raise EvoError("The head dispenses more than it holds.")
                 transfers += [Transfer(held[0], s, label, w, volume) for s, w in zip(held[1], wells)]
                 held = (held[0], held[1], held[2] - volume)
-    if on is not None or (nested and gone != set(used)):
+    if on is not None or (nested and gone != spent):
         raise EvoError("The script leaves tips on, or an empty wafer on the stack.")
     return {"transfers": transfers, "mixes": mixes, "tips": used}
 

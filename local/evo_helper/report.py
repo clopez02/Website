@@ -83,11 +83,12 @@ def printout(name: str, path: Path, plan: Plan, steps: list[str]) -> str:
 
 def read_export(path: Path) -> dict:
     """One labware report. Volumes are + for a dispense and - for an aspirate."""
-    rows = list(csv.reader(path.read_text(encoding="cp1252").splitlines()))
-    if len(rows) < 2 or rows[0][:1] != ["Position"]:
+    lines = path.read_text(encoding="cp1252", errors="replace").splitlines()
+    rows = list(csv.reader(lines[:1] + lines[2:]))       # line 2 is about the labware, with a stamp of any four bytes in it
+    if len(lines) < 2 or rows[0][:1] != ["Position"]:
         raise EvoError(f"{path.name} is not an EVOware labware report.")
     head = rows[0]
-    moves = [dict(zip(head, r)) for r in rows[2:] if r and r[0]]
+    moves = [dict(zip(head, r)) for r in rows[1:] if r and r[0]]
     return {"labware": path.stem, "file": str(path), "moves": [
         {"position": int(float(m["Position"])), "volume_ul": float(m["Volume"]), "from": m["SRCRackID"],
          "from_position": int(float(m["SRCPos"] or 0)), "tip": m["TipNumber"], "error": m["Error"], "time": m["Time"]}

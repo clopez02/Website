@@ -37,6 +37,7 @@ class Part:
     transfers: list[Transfer] = field(default_factory=list)
     tips: int = 0
     mixes: list = field(default_factory=list)          # (plate, well, uL, times)
+    reads: dict = field(default_factory=dict)          # sample plate -> its read plates, to average
 
 
 def set_var(name: str, value: object) -> str:
@@ -145,15 +146,17 @@ def stamp(plan: Plan, source: str, dests: list[str], samples: int, volume_ul: fl
 def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
     """The parts a request asks for. `folder` is where the VBScripts are kept."""
     from .factor import dilute_samples
+    from .split import split_fill
     parts, diluted = [], None
     for n, p in enumerate(spec["parts"], 1):
         kind = p.get("do")
         need = {"normalize": ("csv", "source", "dest"),
                 "dilute": ("plate", "diluent", "columns", "transfer_ul", "diluent_ul"),
                 "dilute_samples": ("diluent", "factor", "plates"),
-                "stamp": ("source", "dests", "volume_ul")}.get(kind)
+                "stamp": ("source", "dests", "volume_ul"),
+                "split": ("csv", "source", "dest", "well_max_ul")}.get(kind)
         if need is None:
-            raise EvoError(f"Part {n}: 'do' must be normalize, dilute, dilute_samples or stamp.")
+            raise EvoError(f"Part {n}: 'do' must be normalize, split, dilute, dilute_samples or stamp.")
         gaps = [k for k in need if not p.get(k)]
         if gaps:
             raise EvoError(f"Part {n} ({kind}) still needs: {', '.join(gaps)}.")
@@ -161,7 +164,9 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
         if any(not isinstance(x, dict) or not all(x.get(k) for k in ("source", "middle", "dest")) for x in sets):
             raise EvoError(f"Part {n}: each plate needs a source, a middle and a dest.")
         trio = [x[k] for x in sets for k in ("source", "middle", "dest")]
-        if len(set(trio)) != len(trio):
+        pool = p.get("read_plates") or [] if kind == "dilute_samples" else []
+        trio += [x for x in pool if x not in [y["dest"] for y in sets]]
+        if len(set(trio)) != len(trio) or len(set(pool)) != len(pool):
             raise EvoError(f"Part {n}: a plate is used twice.")
         for label in [p.get("source"), p.get("dest"), p.get("plate"), p.get("diluent"), *p.get("dests", []), *trio]:
             if label and label not in plan.placed:
@@ -174,6 +179,8 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
             samples, rows = read_csv(path, p.get("samples"), plan.kind(p["dest"]))
             parts.append(normalize(plan, p["source"], p["dest"], path, rows, samples, folder / VBS.name,
                                    p.get("ask_samples", True)))
+        elif kind == "split":
+            parts.append(split_fill(plan, p, folder, p.get("ask_samples", True)))
         elif kind == "dilute_samples":
             parts.append(dilute_samples(plan, p, folder))
         elif kind == "dilute":
@@ -220,7 +227,11 @@ def stand_ins(folder: Path, parts: list[Part], plan: Plan) -> dict:
         values["csvOk"] = 1
 
     from .factor import FACTOR_VBS, stand_in
-    return {str(folder / FACTOR_VBS.name): stand_in, str(folder / EVEN_VBS.name): even, str(folder / VBS.name): from_csv}
+    from .split import SPLIT_VBS, stand_in as split
+
+    def split_csv(values: dict) -> None:
+        split(values, next(k for k in map(plan.kind, plan.placed) if (k.columns, k.rows) == (12, 8)))
+    return {str(folder / SPLIT_VBS.name): split_csv, str(folder / FACTOR_VBS.name): stand_in, str(folder / EVEN_VBS.name): even, str(folder / VBS.name): from_csv}
 
 
 def questions(parts: list[Part]) -> list[str]:
@@ -254,10 +265,24 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
     """Every pipetting step in the order it would run, with loops and variables worked out.
 
     `vbs` maps a script path to a Python stand-in, `answers` replaces the defaults
-    of asked questions. Returns the steps, and whether the script ended itself."""
+    of asked questions. Returns the steps, and whether the script ended itself.
+
+    EVOware's SAMPLE_CNT works as it did in five probe runs on 2026-12-30: while it is 0 or
+    more, a step uses no more tips than it says, and every End Loop takes off the tips used
+    since the last one (dropping tips is not using them) and ends that loop when nothing is
+    left. -1 switches it off."""
     values: dict[str, float | str] = {}
     out: list[str] = []
     answers = answers or {}
+    in_use: set[int] = set()                     # tips since the last End Loop
+
+    def tips(mask: str, counts: bool = True) -> int:
+        """The tips a step uses, as a mask, after SAMPLE_CNT has had its say."""
+        found = [t for t in range(8) if int(mask) >> t & 1]
+        left = values.get("SAMPLE_CNT", -1)
+        found = found[:round(left)] if left > 0 else found
+        in_use.update(found if counts else ())
+        return sum(1 << t for t in found)
 
     def number(text: str) -> float:
         names = re.findall(r"[A-Za-z_]\w*", text)
@@ -300,6 +325,11 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                 end = end_of(block, i, ("BeginLoop(",), "EndLoop(")
                 for turn in range(round(number(a[0]))):
                     run(block[i + 1:end], {**turns, a[1]: turn})
+                    if values.get("SAMPLE_CNT", -1) >= 0:
+                        values["SAMPLE_CNT"] = max(0, values["SAMPLE_CNT"] - len(in_use))
+                    in_use.clear()
+                    if values.get("SAMPLE_CNT", -1) == 0:
+                        break
                 i = end
             elif name == "IfThen":
                 end = end_of(block, i, ("IfThen(",), "EndIf(")
@@ -331,7 +361,10 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                 for k in range(int(a[at])):
                     loop, _, by = a[at + 1 + 3 * k:at + 4 + 3 * k]
                     wells = [w + turns[loop] * int(by) * kind.rows for w in wells]
-                raw[2:10] = [f'"{number(v):g}"' for v in a[2:10]]
+                mask = tips(a[0])
+                on = [t for t in range(8) if mask >> t & 1]
+                raw[0], wells = str(mask), wells[:len(on)]
+                raw[2:10] = [f'"{round(number(v), 3):.8g}"' if t in on else "0" for t, v in enumerate(a[2:10])]
                 raw[17] = f'"{selection(kind, wells)}"'
                 out.append(f"{name}({','.join(raw[:18] + (raw[18:19] if name == 'Mix' else []))},0,0);")
             elif name.startswith("MCA") or name == "Transfer_Rack":                # the 96-channel head: see mca.py
@@ -340,7 +373,7 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                     raw[k] = f"{number(a[k]):g}"
                 out.append(f"{name}({','.join(raw)});")
             elif name in ("GetDITI2", "DropDITI"):
-                out.append(block[i])
+                out.append(f"{name}({','.join([str(tips(a[0], name != "DropDITI")), *raw[1:]])});")
             elif name not in ("Comment", "Else", "EndIf", "Export", "UserPrompt"):
                 raise EvoError(f"{name} is not a step this helper writes.")
             i += 1

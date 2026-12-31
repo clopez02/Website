@@ -27,13 +27,13 @@ def compare(plan: Plan, got: list[Transfer]) -> dict:
 def run_checks(plan: Plan, got: list[Transfer], tips_used: int, by_type: dict | None = None) -> dict:
     checks = [compare(plan, got)]
 
-    capacity = lambda p: p.types[p.tip_type].tip_capacity_ul
+    capacity = lambda p: p.holds_ul
     names = " and ".join(f"{capacity(p):g} uL" for p in plan.tools.values())
     over = [t.volume_ul for t in plan.transfers if round(plan.tool(t).tip_load(t.volume_ul), 2) > capacity(plan.tool(t))]
     checks.append(_check("tip_capacity", not over,
-                         f"{len(over)} transfers do not fit the {names} tip with their extra liquid and air gap, "
+                         f"{len(over)} transfers do not fit the {names} that a tip and its syringe hold, with their extra liquid and air gap, "
                          f"largest {max(over):g} uL." if over
-                         else f"Every transfer fits the {names} tip, with its extra liquid and air gap."))
+                         else f"Every transfer fits the {names} that a tip and its syringe hold, with its extra liquid and air gap."))
 
     ranges = {name: [(lo, hi) for kind, lo, hi in p.liquid_ranges if kind == "DiTi"] for name, p in plan.tools.items()}
     outside = sorted({(t.volume_ul, plan.tool(t).liquid_class) for t in plan.transfers

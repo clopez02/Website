@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import mca
+from . import intake, mca
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
@@ -21,10 +21,12 @@ from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
 from .dilution import BASE_DF, TOTAL_UL
 from .factor import FACTOR_VBS, SAMPLE_TIP
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
-from .plan import add_tool, make_plan, questions, worktable_path
+from .moves import read_moves
+from .plan import add_tool, groups, make_plan, questions, worktable_path
 from .recommend import recommend
 from .report import compare_exports, export_step, in_words, printout, read_export
 from .runlog import START, compare, read_run
+from .split import SPLIT_VBS, split_plan
 from .script import loader_steps, read_steps_back, write_steps
 from .tubes import transfers as tube_transfers
 from .worklist import read_gwl, write_gwl
@@ -34,10 +36,11 @@ ACTIONS = {
     "health": "whether EVOware is on this PC, and which scripts have a worktable to use",
     "read_worktable": "the labware on one script's worktable",
     "check_spec": "what is still needed before anything can be written",
+    "screen_dilution": "what a dilution request still has to say (head, RoMa, plates, wells, reads, factor), or the finished request",
     "recommend_output": "whether a worklist, a native script or the API fits, and why",
-    "create_worklist": "write and check an EVOware worklist (.gwl)",
+    "create_worklist": "write and check an EVOware worklist (.gwl), from transfers or from a file of moves",
     "create_worklist_script": "write a worklist, and a small native script that loads and runs it",
-    "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, "
+    "create_method_script": "write a native script from parts (normalize from a CSV, volumes over one transfer from a CSV, serial dilution, "
                             "dilute samples by a factor, stamp), with every question in one menu at the start",
     "create_tube_worklist": "write a worklist that moves tubes to a plate, from a file or one to one",
     "create_mca_dilution": "write a script that dilutes whole plates with the MCA96, into 96 or 384 well plates, "
@@ -103,19 +106,34 @@ class Helper:
                 problem = str(exc)
         return {"ready": not missing and not problem, "missing": missing, "problem": problem}
 
+    def screen_dilution(self, answers: dict) -> dict:
+        """The answers from the prompt. Also tries the finished request, so a refusal comes before anything is written."""
+        template = self.template("dilution")
+        for k in ("total_ul", "base_df"):
+            template.pop(k)
+        done = intake.screen(answers, template)
+        if done["ready"]:
+            if done["action"] == "create_mca_dilution":
+                mca.wanted(done["spec"])
+                done["read_plates"] = mca.reads_map(done["spec"])
+            else:
+                parts, _ = self.method_plan(done["spec"])
+                done["read_plates"] = parts[0].reads
+        return done
+
     def recommend_output(self, facts: dict) -> dict:
         return recommend(facts)
 
     def create_worklist(self, spec: dict) -> dict:
-        spec, flagged = expand(spec)
-        plan = make_plan(spec, self.config)
+        spec, flagged = self.expand(spec)
+        plan = self.worklist_plan(spec)
         text = write_gwl(plan)
         output_id, stem = self._name(plan.name)
         path = self.config.worklist_out / f"{stem}.gwl"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("latin-1"))
         got = read_gwl(path.read_bytes().decode("latin-1"), plan)
-        report = run_checks(plan, got, len(got))
+        report = run_checks(plan, got, len(groups(got)))
         if flagged:
             report["checks"].append({"name": "not_pipetted", "status": "warning",
                                      "detail": f"{len(flagged)} wells left out. " + " ".join(flagged)})
@@ -123,11 +141,25 @@ class Helper:
                             f"In the Script Editor, on the worktable {plan.worktable.name}, add a Worklist step, "
                             f"load this file, and set Get DiTi to {plan.tip_type}.")
 
+    def expand(self, spec: dict) -> tuple[dict, list[str]]:
+        """A request with its transfers worked out from a file, when it names one."""
+        if not spec.get("moves_csv"):
+            return expand(spec)
+        path = worktable_path(spec.get("worktable"), self.config)
+        waste = {"source": spec.get("waste"), "source_well": 1, "dest": spec.get("waste"), "dest_well": 1, "volume_ul": 1}
+        moves, left_out = read_moves(spec["moves_csv"], make_plan({**spec, "worktable": path.name, "transfers": [waste]}, self.config))
+        return {**spec, "transfers": moves}, left_out
+
+    def worklist_plan(self, spec: dict):
+        """With `well_max_ul`, what the destination wells hold, volumes over one transfer are split."""
+        plan = make_plan(spec, self.config)
+        return split_plan(plan, float(spec["well_max_ul"]), spec.get("max_transfer_ul")) if spec.get("well_max_ul") else plan
+
     def create_worklist_script(self, spec: dict) -> dict:
         done = self.create_worklist(spec)
         if done["problems"]:
             raise ActionError("Not written: the worklist has problems.")
-        plan = make_plan(expand(spec)[0], self.config)
+        plan = self.worklist_plan(self.expand(spec)[0])
         report = {k: done[k] for k in ("problems", "gaps", "checked_by")} | {"checks": list(done["checks"])}
         return self._save(plan, loader_steps(plan, Path(done["path"])), report)
 
@@ -195,13 +227,14 @@ class Helper:
         steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
         steps += [export_step(steps if len(parts) == 1 else [s for p in parts for s in p.steps], plan)]
         flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
-        fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(8))
+        fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(int(re.match(r"GetDITI2\((\d+)", s)[1]).bit_count()))
         report = run_checks(plan, *read_steps_back(flat, plan), fetched)
         if report["problems"] or stopped:
             raise ActionError("Not written: " + (" ".join(
                 c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
+        report["read_plates"] = {k: v for p in parts for k, v in p.reads.items()}
         folder.mkdir(exist_ok=True)
-        for vbs in (VBS, EVEN_VBS, FACTOR_VBS):
+        for vbs in (VBS, EVEN_VBS, FACTOR_VBS, SPLIT_VBS):
             (folder / vbs.name).write_bytes(vbs.read_bytes())
         if len(parts) > 1:
             for part, file in zip(parts, files):
@@ -231,6 +264,9 @@ class Helper:
         tips, kinds = mca.tips_for(spec), mca.kinds_from(self.config)
         folder, (_, tips_on, tips_off) = self.config.scripts / SCRIPT_SUBFOLDER, tips.files
         steps, want = mca.dilution_steps(spec, kinds, folder), mca.wanted(spec)
+        left = tips.count + 1 - int(spec.get("first_tips", 1))
+        if spec.get("unattended") and len(want["tips"]) > left:
+            raise ActionError(f"This run needs {len(want['tips'])} sets of 96 tips, and {left} are left on the deck. Without a person there, nobody can load more.")
         problems = mca.differences(want, mca.follow(mca.play(steps, folder, tips), kinds, tips))
         if problems:
             raise ActionError("Not written: " + " ".join(problems))
@@ -254,7 +290,7 @@ class Helper:
         print_file = self.config.worklist_out / f"{stem}.txt"
         print_file.parent.mkdir(parents=True, exist_ok=True)
         print_file.write_text("\n".join([*text, ""]), encoding="utf-8")
-        report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_supply": tips.kind, "tip_sets": len(want["tips"]),
+        report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_supply": tips.kind, "tip_sets": len(want["tips"]), "read_plates": mca.reads_map(spec),
                   "files": [str(folder / x) for x in (path.name, tips_on, tips_off)],
                   "checks": [{"name": "transfers", "status": "ok",
                               "detail": f"{len(want['transfers'])} transfers and {len(want['tips'])} sets of 96 {tips.kind} tips, as asked."}]}

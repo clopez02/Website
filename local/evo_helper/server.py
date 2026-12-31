@@ -10,6 +10,7 @@
     POST /actions/create_mca_dilution    {"spec": {"format", "factor", "plates", "roma", "first_tips"}}
     POST /actions/create_method_script  /simulate_method       {"spec": {..., "parts"}}
     POST /actions/recommend_output                                 {"facts": {...}}
+    POST /actions/screen_dilution      {"answers": {"head", "roma", "plates", "samples", "reads", "dilution_factor", "start"}}
 
 Same limits as the VENUS (8765) and MM4 (8766) helpers: bound to 127.0.0.1, and
 requests from any web origin other than the local site are refused.
@@ -128,7 +129,7 @@ class HelperHandler(BaseHTTPRequestHandler):
             key = {"check_spec": "spec", "create_worklist": "spec", "create_worklist_script": "spec",
                    "create_method_script": "spec", "create_tube_worklist": "spec", "create_mca_dilution": "spec", "simulate_method": "spec",
                    "create_script": "spec",
-                   "create_csv_script": "spec", "recommend_output": "facts"}.get(name)
+                   "create_csv_script": "spec", "recommend_output": "facts", "screen_dilution": "answers"}.get(name)
             if not key:
                 raise ActionError(f"No such action. This helper does: {', '.join(ACTIONS)}.", 404)
             value = self._body().get(key)
