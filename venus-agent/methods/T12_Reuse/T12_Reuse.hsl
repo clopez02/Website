@@ -1,12 +1,12 @@
- namespace _Method { #include "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\library\\VenusAgentLib.hsl" } 
 #include "T12_Reuse.res"
-global device ML_STAR ("C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\VenusAgentPractice.lay", "ML_STAR", hslTrue);
+global device ML_STAR ("..\\VenusAgentPractice.lay", "ML_STAR", hslTrue);
 /* {{ 2 "LibraryInsertLine" "" */ // }} ""
 variable nextTip;
 /* {{ 2 "VariableInsertLine" "" */ // }} ""
 // {{ 2 "TemplateIncludeBlock" ""
  namespace _Method { #include "HSLMETEDLib.hs_" } 
  namespace _Method { #include "HSLMECCLib.hs_" } 
+ namespace _Method { #include "..\VenusAgentLib.hsl" } 
 // }} ""
 // {{{ 2 "LocalSubmethodInclude" ""
  namespace _Method {  #include __filename__ ".sub"  } 
@@ -20,19 +20,19 @@ namespace _Method { method main(  ) void {
 // {{ 2 "AutoInitBlock" ""
 ::RegisterAbortHandler( "OnAbort");
 // }} ""
-// {{ 1 1 0 "76c27e18_0319_478c_b6664f90d4da21c6" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+// {{ 1 1 0 "9844cea1_9fb1_4c3d_905a37c09acd2567" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
 nextTip = 1;
 // }} ""
-// {{ 2 1 0 "5b549275_898e_4629_9c4b89e0f876df4f" "ML_STAR:{1C0C0CB0-7C87-11D3-AD83-0004ACB1DCB2}"
+// {{ 2 1 0 "e1218b5b_1a8c_4d52_a581fb67ac6e2f25" "ML_STAR:{1C0C0CB0-7C87-11D3-AD83-0004ACB1DCB2}"
 {
 	variable arrRetValues[];
-	arrRetValues = ML_STAR._1C0C0CB0_7C87_11D3_AD83_0004ACB1DCB2("5b549275_898e_4629_9c4b89e0f876df4f"); // Initialize
+	arrRetValues = ML_STAR._1C0C0CB0_7C87_11D3_AD83_0004ACB1DCB2("e1218b5b_1a8c_4d52_a581fb67ac6e2f25"); // Initialize
 }
 // }} ""
-// {{ 3 1 0 "20958e15_7f66_4ce1_b45acf1d10e95f38" "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}"
+// {{ 3 1 0 "2f7e0c58_4413_4d1f_9abe93b34bd596af" "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}"
 VenusAgentLib::PrepareUVPlate(ML_STAR, ML_STAR.Tips1000_1, ML_STAR.Trough, ML_STAR.PlateRear, ML_STAR.PlateFront2, ML_STAR.Waste, 150.0, 50.0, 4, nextTip);
 // }} ""
-// {{ 4 1 0 "142036e2_3aa7_4f56_a51b3e1f7ceaf990" "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}"
+// {{ 4 1 0 "6e703013_3433_4c6a_8e921eb5255baf86" "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}"
 VenusAgentLib::Transfer(ML_STAR, ML_STAR.Tips1000_1, ML_STAR.PlateRear2, ML_STAR.PlateFront2, ML_STAR.Waste, 25.0, 4, nextTip);
 // }} ""
 // {{ 2 "AutoExitBlock" ""
@@ -40,4 +40,4 @@ VenusAgentLib::Transfer(ML_STAR, ML_STAR.Tips1000_1, ML_STAR.PlateRear2, ML_STAR
 // {{{ 5 "main" "End"
 } }
 // }} ""
-// $$author=cyrus$$valid=1$$time=2026-12-30 17:10$$checksum=e3dbad40$$length=084$$
+// $$author=cyrus$$valid=1$$time=2026-12-30 17:35$$checksum=2400c1fe$$length=084$$

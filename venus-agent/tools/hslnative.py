@@ -24,6 +24,7 @@ import sys
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 
 import hxtext
@@ -195,6 +196,7 @@ class NativeMethod:
     general: list[bytes] = field(default_factory=list)                # .med blocks
     decls: list[str] = field(default_factory=list)
     libs: list[str] = field(default_factory=list)
+    _dir: Path | None = None
     on_abort: list[str] = field(default_factory=list)
     subs: list[tuple[str, str, list[str], list[str]]] = field(default_factory=list)
     _lib: dict[str, bytes] = field(default_factory=_library)
@@ -324,7 +326,9 @@ class NativeMethod:
         """A Submethod Call step: one line in the method for a whole block."""
         text = label or code
         return self._general("SubmethodCall", code,
-                             ["3ParsCommandVersion", "1", "(BlockData", "(1",
+                             ["1ReturnValue", "", "1FunctionName", code.split("(")[0].strip(),
+                              "(FunctionPars", ")",
+                              "3ParsCommandVersion", "1", "(BlockData", "(1",
                               "1-533921780", text, "1-533921781", "Submethod Call",
                               "1-533921782", "Submethod.bmp", "1-533921779", code,
                               ")", ")", "1Timestamp", "2026-12-28 00:00:00", ")"])
@@ -657,17 +661,29 @@ class NativeMethod:
 
     # ------------------------------------------------------------ the files
     def hsl(self) -> str:
-        lay = str(self.layout).replace("\\", "\\\\")
-        out = [f' namespace _Method {{ #include "{lib}" }} ' for lib in self.libs]
-        out += [f'#include "{self.name}.res"',
+        # The Method Editor refuses a token longer than 80 characters, and a
+        # full path to the layout is one token. Hamilton's own methods name
+        # the layout relative to the method's folder, so do the same.
+        lay = str(self.layout)
+        if self._dir is not None:
+            rel = os.path.relpath(self.layout, self._dir)
+            if len(rel) < len(lay):
+                lay = rel
+        lay = lay.replace("\\", "\\\\")
+        # An editor-native method starts with its own .res include: the editor
+        # reads the first lines as a header, and anything before it makes the
+        # open fail "while looking for HxCfgFile keyword". Libraries belong in
+        # the template include block further down, the way Hamilton writes them.
+        out = [f'#include "{self.name}.res"',
                f'global device ML_STAR ("{lay}", "ML_STAR", hslTrue);',
                '/* {{ 2 "LibraryInsertLine" "" */ // }} ""']
         out += self.decls
         out += ['/* {{ 2 "VariableInsertLine" "" */ // }} ""',
                 '// {{ 2 "TemplateIncludeBlock" ""',
                 ' namespace _Method { #include "HSLMETEDLib.hs_" } ',
-                ' namespace _Method { #include "HSLMECCLib.hs_" } ',
-                '// }} ""',
+                ' namespace _Method { #include "HSLMECCLib.hs_" } ']
+        out += [f' namespace _Method {{ #include "{lib}" }} ' for lib in self.libs]
+        out += ['// }} ""',
                 '// {{{ 2 "LocalSubmethodInclude" ""',
                 ' namespace _Method {  #include __filename__ ".sub"  } ',
                 '// }} ""',
@@ -705,6 +721,7 @@ class NativeMethod:
         from venus_bridge.hsl_sign import sign_bytes
 
         out_dir.mkdir(parents=True, exist_ok=True)
+        self._dir = out_dir
         hsl = out_dir / f"{self.name}.hsl"
         hsl.write_bytes(sign_bytes(self.hsl().encode("cp1252"), "//"))
         (out_dir / f"{self.name}.stp").write_bytes(self.stp())

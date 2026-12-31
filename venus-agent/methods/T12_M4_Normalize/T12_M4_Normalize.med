@@ -81,7 +81,7 @@ DataDef,HxPars,3,HxMetEd_Submethods,
 ")"
 ];
 
-DataDef,HxPars,3,6dceea7d_0ef4_4561_bb13f923bf5eef8b,
+DataDef,HxPars,3,4da33411_99bc_4ad0_ada1a63563699f3c,
 [
 "3TrExpression",
 "0",
@@ -118,7 +118,7 @@ DataDef,HxPars,3,6dceea7d_0ef4_4561_bb13f923bf5eef8b,
 ")"
 ];
 
-DataDef,HxPars,3,dd07347f_8189_40b7_ac43bd00aa29f214,
+DataDef,HxPars,3,58e4a784_48d3_47d6_8c02a85e9bf7d13b,
 [
 "3TrExpression",
 "0",
@@ -155,7 +155,7 @@ DataDef,HxPars,3,dd07347f_8189_40b7_ac43bd00aa29f214,
 ")"
 ];
 
-DataDef,HxPars,3,32b5bb7f_5b18_4f42_b16b4ced9203bc4b,
+DataDef,HxPars,3,bf6e615e_4d88_40d8_801ebd440c017c6e,
 [
 "3TrExpression",
 "0",
@@ -192,7 +192,7 @@ DataDef,HxPars,3,32b5bb7f_5b18_4f42_b16b4ced9203bc4b,
 ")"
 ];
 
-DataDef,HxPars,3,2d8a7381_b652_4b16_a80930bf058afff0,
+DataDef,HxPars,3,d7f4c36a_5b79_4977_a08e3cb9399c5e5d,
 [
 "3TrExpression",
 "0",
@@ -229,7 +229,7 @@ DataDef,HxPars,3,2d8a7381_b652_4b16_a80930bf058afff0,
 ")"
 ];
 
-DataDef,HxPars,3,b8220cdc_d0fe_44e4_bca1ea7d286a3a1e,
+DataDef,HxPars,3,1dcf3001_1cfd_44f8_9c8a528142e3b972,
 [
 "3TrExpression",
 "0",
@@ -266,7 +266,7 @@ DataDef,HxPars,3,b8220cdc_d0fe_44e4_bca1ea7d286a3a1e,
 ")"
 ];
 
-DataDef,HxPars,3,3f4e184e_ec75_4cc4_a1efbd69b7cce2df,
+DataDef,HxPars,3,538ff4c3_6742_4eb6_afd7c1a23a375dbd,
 [
 "3TrExpression",
 "0",
@@ -303,7 +303,7 @@ DataDef,HxPars,3,3f4e184e_ec75_4cc4_a1efbd69b7cce2df,
 ")"
 ];
 
-DataDef,HxPars,3,06fa7625_1999_48e6_91ae7cdf455af3a6,
+DataDef,HxPars,3,d4c28ea1_91af_48bb_aba8cf85e52f56dd,
 [
 "3TrExpression",
 "0",
@@ -340,7 +340,7 @@ DataDef,HxPars,3,06fa7625_1999_48e6_91ae7cdf455af3a6,
 ")"
 ];
 
-DataDef,HxPars,3,382d6a15_169f_4c7b_947348077e40cc6a,
+DataDef,HxPars,3,58ed6474_c861_48fc_bb29a40359f290bb,
 [
 "3TrExpression",
 "0",
@@ -377,7 +377,7 @@ DataDef,HxPars,3,382d6a15_169f_4c7b_947348077e40cc6a,
 ")"
 ];
 
-DataDef,HxPars,3,31937044_e1b7_4271_ab38af26978e898d,
+DataDef,HxPars,3,bb669f3d_f1ca_4d3b_a1dffeb895088efa,
 [
 "3TrExpression",
 "0",
@@ -414,7 +414,7 @@ DataDef,HxPars,3,31937044_e1b7_4271_ab38af26978e898d,
 ")"
 ];
 
-DataDef,HxPars,3,26ba06c9_fdd2_42c5_ad33292995a12393,
+DataDef,HxPars,3,6e2f7806_211f_495c_848a1a8d592a5025,
 [
 "3TrExpression",
 "0",
@@ -451,7 +451,7 @@ DataDef,HxPars,3,26ba06c9_fdd2_42c5_ad33292995a12393,
 ")"
 ];
 
-DataDef,HxPars,3,1bfa4bf1_5b84_41b1_815f08410d17e460,
+DataDef,HxPars,3,69271f5d_a176_4a48_803d12e046e4177d,
 [
 "3TrExpression",
 "0",
@@ -488,7 +488,7 @@ DataDef,HxPars,3,1bfa4bf1_5b84_41b1_815f08410d17e460,
 ")"
 ];
 
-DataDef,HxPars,3,3ad877bf_6a5e_424c_8fbd8b3abfed2866,
+DataDef,HxPars,3,97b89c54_d8a2_475b_b81a183a3addd44c,
 [
 "3TrExpression",
 "0",
@@ -525,7 +525,7 @@ DataDef,HxPars,3,3ad877bf_6a5e_424c_8fbd8b3abfed2866,
 ")"
 ];
 
-DataDef,HxPars,3,2b8240ef_c1f1_48b7_a010a32c6fa4a6c6,
+DataDef,HxPars,3,750e6c94_2162_4d96_a84963c9296ed048,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -734,7 +734,7 @@ DataDef,HxPars,3,2b8240ef_c1f1_48b7_a010a32c6fa4a6c6,
 ")"
 ];
 
-DataDef,HxPars,3,05d44404_7b20_4478_b66bdf8b7d31e723,
+DataDef,HxPars,3,141ec304_8ff0_4fb7_a67b7a8c91b3a81a,
 [
 "3ComparisonOperator",
 "11102",
@@ -787,7 +787,7 @@ DataDef,HxPars,3,05d44404_7b20_4478_b66bdf8b7d31e723,
 ")"
 ];
 
-DataDef,HxPars,3,73d0d295_0ecf_4e9e_b9c80c2072bd7414,
+DataDef,HxPars,3,fa85e268_795c_4a87_945b31579d996e72,
 [
 "1Condition",
 "0 == file1.Eof() && strErr == \"\"",
@@ -820,7 +820,7 @@ DataDef,HxPars,3,73d0d295_0ecf_4e9e_b9c80c2072bd7414,
 ")"
 ];
 
-DataDef,HxPars,3,2ed567bf_d0b0_4a5d_b28e6f56547b211e,
+DataDef,HxPars,3,52a05bd4_7d92_45f5_b1b82fb0c154531e,
 [
 "1File",
 "file1",
@@ -853,7 +853,7 @@ DataDef,HxPars,3,2ed567bf_d0b0_4a5d_b28e6f56547b211e,
 ")"
 ];
 
-DataDef,HxPars,3,bb17e67b_6d67_4e29_b1dc2c1271e8fa30,
+DataDef,HxPars,3,cdb67f22_7f0a_44d7_8b2202bcaaf0d1c0,
 [
 "3TrExpression",
 "0",
@@ -890,7 +890,7 @@ DataDef,HxPars,3,bb17e67b_6d67_4e29_b1dc2c1271e8fa30,
 ")"
 ];
 
-DataDef,HxPars,3,fbe1bd00_ee5a_45c1_a4ee1d7fc726305a,
+DataDef,HxPars,3,d8e932b7_de90_47a7_b8dac6b29294bd11,
 [
 "1Condition",
 "strErr == \"\" && dblSample > 0.0 && dblSample < volMin",
@@ -923,7 +923,7 @@ DataDef,HxPars,3,fbe1bd00_ee5a_45c1_a4ee1d7fc726305a,
 ")"
 ];
 
-DataDef,HxPars,3,9f554791_9386_40f2_b95559f28c9f41b3,
+DataDef,HxPars,3,481f99d5_d8fc_4a89_8041c3beceac77ba,
 [
 "3TrExpression",
 "0",
@@ -960,7 +960,7 @@ DataDef,HxPars,3,9f554791_9386_40f2_b95559f28c9f41b3,
 ")"
 ];
 
-DataDef,HxPars,3,7995abe0_88e6_4feb_8b034ae0dde20f7e,
+DataDef,HxPars,3,1f2687c6_649b_45bb_97048df25a34af21,
 [
 "1File",
 "file1",
@@ -993,7 +993,7 @@ DataDef,HxPars,3,7995abe0_88e6_4feb_8b034ae0dde20f7e,
 ")"
 ];
 
-DataDef,HxPars,3,58134d44_455c_4c8e_a93a3b40e47afd22,
+DataDef,HxPars,3,28defc4f_6b12_4326_a908990b4467166d,
 [
 "1Condition",
 "strErr == \"\" && rows == 0",
@@ -1026,7 +1026,7 @@ DataDef,HxPars,3,58134d44_455c_4c8e_a93a3b40e47afd22,
 ")"
 ];
 
-DataDef,HxPars,3,ddfccccf_f866_494a_8da371b34961e743,
+DataDef,HxPars,3,34e0d6e5_5526_497c_aac7bf8d73d6bc00,
 [
 "3TrExpression",
 "0",
@@ -1063,7 +1063,7 @@ DataDef,HxPars,3,ddfccccf_f866_494a_8da371b34961e743,
 ")"
 ];
 
-DataDef,HxPars,3,efbaacb3_5fd4_46e6_b1e45c3dd0648df5,
+DataDef,HxPars,3,bec2e9fb_a17f_49d4_8bc8c6f61aa7e85a,
 [
 "1Condition",
 "strErr != \"\"",
@@ -1096,7 +1096,7 @@ DataDef,HxPars,3,efbaacb3_5fd4_46e6_b1e45c3dd0648df5,
 ")"
 ];
 
-DataDef,HxPars,3,cfbe0c23_eea8_4239_86b2e812a2f4b68d,
+DataDef,HxPars,3,72b6b398_6891_4aef_93662e327ae2a5be,
 [
 "1Timeout",
 "20",
@@ -1107,7 +1107,7 @@ DataDef,HxPars,3,cfbe0c23_eea8_4239_86b2e812a2f4b68d,
 "3ButtonType",
 "11122",
 "1Dialog",
-"dlg5f0a8b4baf1f4f43",
+"dlg2c6a6d20726743af",
 "(Field",
 "(1",
 "1FieldOutput",
@@ -1135,7 +1135,7 @@ DataDef,HxPars,3,cfbe0c23_eea8_4239_86b2e812a2f4b68d,
 "1-533921782",
 "User_Output.bmp",
 "1-533921779",
-"dlg5f0a8b4baf1f4f43.SetOutput(strErr);\r\ndlg5f0a8b4baf1f4f43.ShowOutput(Translate(\"This plate cannot be normalized\"), hslOKOnly | hslInformation | hslDefButton1, 20);",
+"dlg2c6a6d20726743af.SetOutput(strErr);\r\ndlg2c6a6d20726743af.ShowOutput(Translate(\"This plate cannot be normalized\"), hslOKOnly | hslInformation | hslDefButton1, 20);",
 ")",
 ")",
 "3ButtonDefault",
@@ -1144,7 +1144,7 @@ DataDef,HxPars,3,cfbe0c23_eea8_4239_86b2e812a2f4b68d,
 "2026-12-28 00:00:00",
 "(Variables",
 "(-534118385",
-"(dlg5f0a8b4baf1f4f43",
+"(dlg2c6a6d20726743af",
 "(0",
 "10",
 "Dialog",
@@ -1167,7 +1167,7 @@ DataDef,HxPars,3,cfbe0c23_eea8_4239_86b2e812a2f4b68d,
 ")"
 ];
 
-DataDef,HxPars,3,6482da1f_560a_4da2_b80adbca9327342e,
+DataDef,HxPars,3,4a193e9f_16f1_4a53_933c012372d7948d,
 [
 "(BlockData",
 "(1",
@@ -1184,7 +1184,7 @@ DataDef,HxPars,3,6482da1f_560a_4da2_b80adbca9327342e,
 ")"
 ];
 
-DataDef,HxPars,3,df700f0b_3dec_4a77_a73f10367c94c462,
+DataDef,HxPars,3,c18fa5a4_ce90_44f4_99d56406c1888ef2,
 [
 "33",
 "1",
@@ -1195,7 +1195,7 @@ DataDef,HxPars,3,df700f0b_3dec_4a77_a73f10367c94c462,
 ")"
 ];
 
-DataDef,HxPars,3,96a201ab_c112_428c_a83a3e307aa7a372,
+DataDef,HxPars,3,0b9e372b_1cc8_4856_94198a04c774b275,
 [
 "3TrExpression",
 "0",
@@ -1232,7 +1232,7 @@ DataDef,HxPars,3,96a201ab_c112_428c_a83a3e307aa7a372,
 ")"
 ];
 
-DataDef,HxPars,3,7bd047e0_49be_4ef8_88617a0b81683601,
+DataDef,HxPars,3,3589fce7_3f45_4030_98cd99da43664301,
 [
 "3TrExpression",
 "0",
@@ -1269,7 +1269,7 @@ DataDef,HxPars,3,7bd047e0_49be_4ef8_88617a0b81683601,
 ")"
 ];
 
-DataDef,HxPars,3,e38e3229_ad4f_45e4_a6d86d1f0702cd4e,
+DataDef,HxPars,3,c3613196_7836_43d7_b3fe9b858b05295c,
 [
 "3TrExpression",
 "0",
@@ -1306,7 +1306,7 @@ DataDef,HxPars,3,e38e3229_ad4f_45e4_a6d86d1f0702cd4e,
 ")"
 ];
 
-DataDef,HxPars,3,725e80f1_1845_44a7_9af2764d3ffd092d,
+DataDef,HxPars,3,a0164b03_84de_441e_b9de7997d49c74c5,
 [
 "3TrExpression",
 "0",
@@ -1343,7 +1343,7 @@ DataDef,HxPars,3,725e80f1_1845_44a7_9af2764d3ffd092d,
 ")"
 ];
 
-DataDef,HxPars,3,dcca5ba0_841f_4e7b_98c80f9237acbc33,
+DataDef,HxPars,3,92a27387_7284_4940_81e39444f6479cb6,
 [
 "3TrExpression",
 "0",
@@ -1380,7 +1380,7 @@ DataDef,HxPars,3,dcca5ba0_841f_4e7b_98c80f9237acbc33,
 ")"
 ];
 
-DataDef,HxPars,3,05268080_5155_4a28_be4b22a5536110f9,
+DataDef,HxPars,3,c0aebd59_846f_4785_9a31c08a5b9e7e2f,
 [
 "3TrExpression",
 "0",
@@ -1417,7 +1417,7 @@ DataDef,HxPars,3,05268080_5155_4a28_be4b22a5536110f9,
 ")"
 ];
 
-DataDef,HxPars,3,a7c7d112_f3ae_4a78_9045cb523efa6b0a,
+DataDef,HxPars,3,0f83fe8b_9f20_486f_98a8defa1243c24b,
 [
 "3TrExpression",
 "0",
@@ -1454,7 +1454,7 @@ DataDef,HxPars,3,a7c7d112_f3ae_4a78_9045cb523efa6b0a,
 ")"
 ];
 
-DataDef,HxPars,3,4e5a364f_3a49_4808_8222cee1062e21be,
+DataDef,HxPars,3,f43f48b9_1d26_41a5_88f9f8bd26c477a3,
 [
 "3TrExpression",
 "0",
@@ -1491,7 +1491,7 @@ DataDef,HxPars,3,4e5a364f_3a49_4808_8222cee1062e21be,
 ")"
 ];
 
-DataDef,HxPars,3,a234b9de_0d12_43ee_b0627f46a81aa579,
+DataDef,HxPars,3,660dea35_ad0e_4fcf_8b0e8d6d3b3a1629,
 [
 "3TrExpression",
 "0",
@@ -1528,7 +1528,7 @@ DataDef,HxPars,3,a234b9de_0d12_43ee_b0627f46a81aa579,
 ")"
 ];
 
-DataDef,HxPars,3,31677e38_c633_403a_bc8315d93b227cf9,
+DataDef,HxPars,3,235918d6_483e_48d5_bbacac0ef2a08bde,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -1737,7 +1737,7 @@ DataDef,HxPars,3,31677e38_c633_403a_bc8315d93b227cf9,
 ")"
 ];
 
-DataDef,HxPars,3,c4faff23_0102_49a8_9e24db5f4e019f7d,
+DataDef,HxPars,3,59256d43_8c59_4297_8d854c953c99e377,
 [
 "3TrExpression",
 "0",
@@ -1774,7 +1774,7 @@ DataDef,HxPars,3,c4faff23_0102_49a8_9e24db5f4e019f7d,
 ")"
 ];
 
-DataDef,HxPars,3,37538982_9fe5_415b_a95ff7f8f09379bf,
+DataDef,HxPars,3,1523e8a5_2c7e_48a3_b0178f9fecd6fe97,
 [
 "3TrExpression",
 "0",
@@ -1811,7 +1811,7 @@ DataDef,HxPars,3,37538982_9fe5_415b_a95ff7f8f09379bf,
 ")"
 ];
 
-DataDef,HxPars,3,db8b2d23_7138_4fae_aa5f7901614ce3f0,
+DataDef,HxPars,3,e596d8f0_ad10_4e32_869bd7bf59299652,
 [
 "3TrExpression",
 "0",
@@ -1848,7 +1848,7 @@ DataDef,HxPars,3,db8b2d23_7138_4fae_aa5f7901614ce3f0,
 ")"
 ];
 
-DataDef,HxPars,3,b6d2e085_907c_406a_ad68c9c265ac41dd,
+DataDef,HxPars,3,b910ba52_4ee4_4bb3_838be936cdc96543,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -1999,7 +1999,7 @@ DataDef,HxPars,3,b6d2e085_907c_406a_ad68c9c265ac41dd,
 ")"
 ];
 
-DataDef,HxPars,3,1c1df6b5_d3fb_4cc9_8e319dab0d8661c7,
+DataDef,HxPars,3,64235093_8751_4934_bee4f449264fb409,
 [
 "3ComparisonOperator",
 "11102",
@@ -2052,7 +2052,7 @@ DataDef,HxPars,3,1c1df6b5_d3fb_4cc9_8e319dab0d8661c7,
 ")"
 ];
 
-DataDef,HxPars,3,a8f37171_d712_43fe_83afabc12a79cf00,
+DataDef,HxPars,3,b75794b9_db94_40f8_84bbac37f18380ab,
 [
 "1File",
 "file2",
@@ -2085,7 +2085,7 @@ DataDef,HxPars,3,a8f37171_d712_43fe_83afabc12a79cf00,
 ")"
 ];
 
-DataDef,HxPars,3,0e36f325_7a34_45e4_b476bf4716426b18,
+DataDef,HxPars,3,c8a98606_a248_4117_b521c24bf7e38f6e,
 [
 "3TrExpression",
 "0",
@@ -2122,7 +2122,7 @@ DataDef,HxPars,3,0e36f325_7a34_45e4_b476bf4716426b18,
 ")"
 ];
 
-DataDef,HxPars,3,3f535917_e026_465e_9afaf23902e42ddb,
+DataDef,HxPars,3,3eec0de5_54b3_4fe2_a1fe431ecc80ee72,
 [
 "3TrExpression",
 "0",
@@ -2159,7 +2159,7 @@ DataDef,HxPars,3,3f535917_e026_465e_9afaf23902e42ddb,
 ")"
 ];
 
-DataDef,HxPars,3,1697a9d0_0f12_442d_8ccdb7bf37958601,
+DataDef,HxPars,3,4b963041_1660_4aba_8faec977aff2920e,
 [
 "3TrExpression",
 "0",
@@ -2196,7 +2196,7 @@ DataDef,HxPars,3,1697a9d0_0f12_442d_8ccdb7bf37958601,
 ")"
 ];
 
-DataDef,HxPars,3,c946da59_7b04_4c1f_896ff0600285b1ec,
+DataDef,HxPars,3,7a6e16cd_3207_4c5b_95c7290ffacc0bb9,
 [
 "3TrExpression",
 "0",
@@ -2233,7 +2233,7 @@ DataDef,HxPars,3,c946da59_7b04_4c1f_896ff0600285b1ec,
 ")"
 ];
 
-DataDef,HxPars,3,27da84f2_a293_4787_a47bc53f9a9c73be,
+DataDef,HxPars,3,c73413ee_c033_4a32_bd45ae3ca8eaf564,
 [
 "1Condition",
 "dblSample > 0.0",
@@ -2266,7 +2266,7 @@ DataDef,HxPars,3,27da84f2_a293_4787_a47bc53f9a9c73be,
 ")"
 ];
 
-DataDef,HxPars,3,991ec2d2_3727_415f_848dceccc6864b3f,
+DataDef,HxPars,3,54e2e4e1_ef72_41fe_b36bbccdf73c7a0e,
 [
 "3TrExpression",
 "0",
@@ -2303,7 +2303,7 @@ DataDef,HxPars,3,991ec2d2_3727_415f_848dceccc6864b3f,
 ")"
 ];
 
-DataDef,HxPars,3,58646372_a027_48fa_965383a657d4afe8,
+DataDef,HxPars,3,02d30f61_210f_428d_94a251ce406ca3b4,
 [
 "1SequenceObject",
 "ML_STAR.PlateFront",
@@ -2338,7 +2338,7 @@ DataDef,HxPars,3,58646372_a027_48fa_965383a657d4afe8,
 ")"
 ];
 
-DataDef,HxPars,3,8eac8fdf_467e_42f9_92231481c15ca88c,
+DataDef,HxPars,3,4902c28a_0fb4_4fd5_90ddb23b731581a1,
 [
 "1SequenceObject",
 "ML_STAR.PlateRear2",
@@ -2373,7 +2373,7 @@ DataDef,HxPars,3,8eac8fdf_467e_42f9_92231481c15ca88c,
 ")"
 ];
 
-DataDef,HxPars,3,0942f29c_0f07_4e11_b097d82fe1423070,
+DataDef,HxPars,3,44aeb1fe_d9a8_4d38_9f50951fbf2e592b,
 [
 "1SequenceObject",
 "ML_STAR.Trough",
@@ -2408,8 +2408,14 @@ DataDef,HxPars,3,0942f29c_0f07_4e11_b097d82fe1423070,
 ")"
 ];
 
-DataDef,HxPars,3,d1849a7d_56e3_446b_81325b99e5f016b7,
+DataDef,HxPars,3,5e05d7e9_1fda_4f8f_ad1261826e190a7e,
 [
+"1ReturnValue",
+"",
+"1FunctionName",
+"VenusAgentLib::PrepareUVPlate",
+"(FunctionPars",
+")",
 "3ParsCommandVersion",
 "1",
 "(BlockData",
@@ -2429,7 +2435,7 @@ DataDef,HxPars,3,d1849a7d_56e3_446b_81325b99e5f016b7,
 ")"
 ];
 
-DataDef,HxPars,3,a237125c_0db6_47b9_b77fd6492ae025b0,
+DataDef,HxPars,3,4dbdbd11_3204_4c83_bde2e8caf2e55890,
 [
 "1File",
 "fileOut",
@@ -2462,7 +2468,7 @@ DataDef,HxPars,3,a237125c_0db6_47b9_b77fd6492ae025b0,
 ")"
 ];
 
-DataDef,HxPars,3,105d04e0_83c7_4d6a_908265813a461f6d,
+DataDef,HxPars,3,4235e58c_8433_4d54_8b796739e58afafb,
 [
 "1File",
 "file2",
@@ -2495,7 +2501,7 @@ DataDef,HxPars,3,105d04e0_83c7_4d6a_908265813a461f6d,
 ")"
 ];
 
-DataDef,HxPars,3,c2852868_5d95_46d2_826ae7fa9eb959b2,
+DataDef,HxPars,3,b24bcc1f_692e_4d96_87fcb00dcb84b6cc,
 [
 "1File",
 "fileOut",
@@ -2527,4 +2533,4 @@ DataDef,HxPars,3,c2852868_5d95_46d2_826ae7fa9eb959b2,
 ")",
 ")"
 ];
-* $$author=cyrus$$valid=1$$time=2026-12-30 17:10$$checksum=7b1d97a2$$length=081$$
+* $$author=cyrus$$valid=1$$time=2026-12-30 17:35$$checksum=950fcd86$$length=081$$

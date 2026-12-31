@@ -1,0 +1,38 @@
+#include "T15_CallProbe.res"
+global device ML_STAR ("..\\VenusAgentPractice.lay", "ML_STAR", hslTrue);
+/* {{ 2 "LibraryInsertLine" "" */ // }} ""
+variable x;
+variable y;
+variable z;
+/* {{ 2 "VariableInsertLine" "" */ // }} ""
+// {{ 2 "TemplateIncludeBlock" ""
+ namespace _Method { #include "HSLMETEDLib.hs_" } 
+ namespace _Method { #include "HSLMECCLib.hs_" } 
+// }} ""
+// {{{ 2 "LocalSubmethodInclude" ""
+ namespace _Method {  #include __filename__ ".sub"  } 
+// }} ""
+/* {{ 2 "ProcessInsertLine" "" */ // }} ""
+// {{{ 5 "main" "Begin"
+namespace _Method { method main(  ) void {
+// }} ""
+// {{ 5 "main" "InitLocals"
+// }} ""
+// {{ 2 "AutoInitBlock" ""
+::RegisterAbortHandler( "OnAbort");
+// }} ""
+// {{ 1 1 0 "a74c4f8e_467a_443b_b862dfcb23667aa3" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+x = 1;
+// }} ""
+// {{ 2 1 0 "b36c7097_549d_4838_b8509a35125919ed" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+y = 2;
+// }} ""
+// {{ 3 1 0 "cbc44b59_c9b2_4a14_8212ee9b577df759" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
+z = 0;
+// }} ""
+// {{ 2 "AutoExitBlock" ""
+// }} ""
+// {{{ 5 "main" "End"
+} }
+// }} ""
+// $$author=cyrus$$valid=1$$time=2026-12-30 17:30$$checksum=802b44d0$$length=084$$

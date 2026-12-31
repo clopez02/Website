@@ -241,6 +241,13 @@ here when a task proves it wrong.
   changes when the source changes, with one more eject after the loop for the
   last one. Safe because the dispense is jet and never touches the target's
   contents. *Ran, task 14.*
+- **Running a method is not the same as opening it.** The Method Editor
+  refuses things the runtime accepts: it opens the `.med` and not the `.hsl`,
+  no token may be over 80 characters (so name the layout and our own library
+  relative to the method's folder), and the file must start with its own
+  `.res` include, with library includes down in the template block. A method
+  that calls a submethod still does not open. *Ran, 2026-12-31; see
+  `lessons/opening-in-the-editor.md`.*
 - **A library of our own is allowed, and both shapes have their place.** A
   library function for a long linear method that repeats a block; an
   independent method with its own parameter file for a scheduler to call.

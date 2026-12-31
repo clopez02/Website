@@ -1,13 +1,13 @@
 {
   "method": "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T11_Native\\T11_Native.hsl",
   "label": "T11_Native_f50000",
-  "ran_at": "2026-12-30T15:56:49",
+  "ran_at": "2026-12-30T17:35:22",
   "venus_version": "6.4.0.1914",
   "inputs": {
     "automated": 1,
     "dilutionFactor": 50000.0
   },
-  "run_guid": "5b68a4cf3cd241e2b9ef0e5e9f91e8a7",
+  "run_guid": "941b4628aa814c7db36428b6ada4a593",
   "state": "Finished",
   "ok": true,
   "trace": [
@@ -16,609 +16,609 @@
       "source": "",
       "step": "",
       "status": "",
-      "details": "2026-12-30 15:56:44.452 Venus software version: 6.4.0.1914"
+      "details": "2026-12-30 17:35:18.275 Venus software version: 6.4.0.1914"
     },
     {
-      "t": "2026-12-30T15:56:44.470000",
+      "t": "2026-12-30T17:35:18.299000",
       "source": "SYSTEM",
       "step": "Analyze method",
       "status": "start",
       "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T11_Native\\T11_Native.hsl"
     },
     {
-      "t": "2026-12-30T15:56:45.066000",
+      "t": "2026-12-30T17:35:18.778000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Communication",
       "status": "progress",
       "details": "Connection to instrument is created."
     },
     {
-      "t": "2026-12-30T15:56:46.009000",
+      "t": "2026-12-30T17:35:19.593000",
       "source": "SYSTEM",
       "step": "Analyze method",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:46.578000",
+      "t": "2026-12-30T17:35:19.939000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:46.579000",
+      "t": "2026-12-30T17:35:19.939000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "User name: cyrus"
     },
     {
-      "t": "2026-12-30T15:56:46.579000",
+      "t": "2026-12-30T17:35:19.939000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "Phoenix software version: 6.4.0.51040"
     },
     {
-      "t": "2026-12-30T15:56:46.581000",
+      "t": "2026-12-30T17:35:19.941000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "Database version: Standard"
     },
     {
-      "t": "2026-12-30T15:56:46.582000",
+      "t": "2026-12-30T17:35:19.943000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "Sample tracking: On"
     },
     {
-      "t": "2026-12-30T15:56:46.582000",
+      "t": "2026-12-30T17:35:19.943000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "Vector Database: On"
     },
     {
-      "t": "2026-12-30T15:56:46.582000",
+      "t": "2026-12-30T17:35:19.943000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "progress",
       "details": "Vector Database connection: Database 'HamiltonVectorDB' on Microsoft SQL Server 'LOCALHOST\\HAMILTON' with user 'Hamilton'"
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Microlab\u00ae STAR / VANTAGE software version: 6.4.0.51040"
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Serial number of Instrument: \"1234\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of main module: \"X.0.00.00.0000 2013-10-01\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of arm controller: \"X.0.00.00.0000 2013-10-01 (XRP R0)\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of light controller: \"X.0.00.00.0000 20yy-mm-dd\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.374000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of periphery box: \"X.0.00.00.0000 20yy-mm-dd\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.375000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of 1000\u00b5l channels: \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.375000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of auto load: \"X.0.00.00.0000 2013-09-26 (XRP IX)\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.375000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of iSWAP: \"X.0.00.00.0000 2010-03-12 (XRP PX)\""
     },
     {
-      "t": "2026-12-30T15:56:46.953000",
+      "t": "2026-12-30T17:35:20.375000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "progress",
       "details": "Firmware version of CO-RE 384 Head: \"X.0.00.00.0000 2011-05-17\""
     },
     {
-      "t": "2026-12-30T15:56:47.296000",
+      "t": "2026-12-30T17:35:20.740000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Start method command",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.383000",
+      "t": "2026-12-30T17:35:20.748000",
       "source": "SYSTEM",
       "step": "Start method",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.383000",
+      "t": "2026-12-30T17:35:20.748000",
       "source": "SYSTEM",
       "step": "Execute method",
       "status": "start",
       "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T11_Native\\T11_Native.hsl"
     },
     {
-      "t": "2026-12-30T15:56:47.397000",
+      "t": "2026-12-30T17:35:20.764000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Initialize (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.614000",
+      "t": "2026-12-30T17:35:20.977000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Initialize (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001,  > channel 2: VStarWaste_16Pos_0001,  > channel 3: VStarWaste_16Pos_0001,  > channel 4: VStarWaste_16Pos_0001,  > channel 5: VStarWaste_16Pos_0001,  > channel 6: VStarWaste_16Pos_0001,  > channel 7: VStarWaste_16Pos_0001,  > channel 8: VStarWaste_16Pos_0001,"
     },
     {
-      "t": "2026-12-30T15:56:47.631000",
+      "t": "2026-12-30T17:35:20.989000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.652000",
+      "t": "2026-12-30T17:35:21.015000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 1 > channel 2: Tips1000_1, 2 > channel 3: Tips1000_1, 3 > channel 4: Tips1000_1, 4 > channel 5: Tips1000_1, 5 > channel 6: Tips1000_1, 6 > channel 7: Tips1000_1, 7 > channel 8: Tips1000_1, 8"
     },
     {
-      "t": "2026-12-30T15:56:47.716000",
+      "t": "2026-12-30T17:35:21.080000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.788000",
+      "t": "2026-12-30T17:35:21.151000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: Trough, 1, 195.0 uL > channel 2: Trough, 2, 195.0 uL > channel 3: Trough, 3, 195.0 uL > channel 4: Trough, 4, 195.0 uL > channel 5: Trough, 5, 195.0 uL > channel 6: Trough, 6, 195.0 uL > channel 7: Trough, 7, 195.0 uL > channel 8: Trough, 8, 195.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:47.803000",
+      "t": "2026-12-30T17:35:21.167000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.878000",
+      "t": "2026-12-30T17:35:21.237000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateFront, A1, 195.0 uL > channel 2: PlateFront, B1, 195.0 uL > channel 3: PlateFront, C1, 195.0 uL > channel 4: PlateFront, D1, 195.0 uL > channel 5: PlateFront, E1, 195.0 uL > channel 6: PlateFront, F1, 195.0 uL > channel 7: PlateFront, G1, 195.0 uL > channel 8: PlateFront, H1, 195.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:47.894000",
+      "t": "2026-12-30T17:35:21.248000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.915000",
+      "t": "2026-12-30T17:35:21.262000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:47.977000",
+      "t": "2026-12-30T17:35:21.330000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:47.993000",
+      "t": "2026-12-30T17:35:21.349000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 9 > channel 2: Tips1000_1, 10 > channel 3: Tips1000_1, 11 > channel 4: Tips1000_1, 12 > channel 5: Tips1000_1, 13 > channel 6: Tips1000_1, 14 > channel 7: Tips1000_1, 15 > channel 8: Tips1000_1, 16"
     },
     {
-      "t": "2026-12-30T15:56:48.008000",
+      "t": "2026-12-30T17:35:21.364000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.096000",
+      "t": "2026-12-30T17:35:21.441000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateRear, A1, 5.0 uL > channel 2: PlateRear, B1, 5.0 uL > channel 3: PlateRear, C1, 5.0 uL > channel 4: PlateRear, D1, 5.0 uL > channel 5: PlateRear, E1, 5.0 uL > channel 6: PlateRear, F1, 5.0 uL > channel 7: PlateRear, G1, 5.0 uL > channel 8: PlateRear, H1, 5.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.108000",
+      "t": "2026-12-30T17:35:21.454000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.144000",
+      "t": "2026-12-30T17:35:21.485000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateFront, A1, 5.0 uL > channel 2: PlateFront, B1, 5.0 uL > channel 3: PlateFront, C1, 5.0 uL > channel 4: PlateFront, D1, 5.0 uL > channel 5: PlateFront, E1, 5.0 uL > channel 6: PlateFront, F1, 5.0 uL > channel 7: PlateFront, G1, 5.0 uL > channel 8: PlateFront, H1, 5.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.152000",
+      "t": "2026-12-30T17:35:21.493000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.169000",
+      "t": "2026-12-30T17:35:21.510000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:48.224000",
+      "t": "2026-12-30T17:35:21.568000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.243000",
+      "t": "2026-12-30T17:35:21.586000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 17 > channel 2: Tips1000_1, 18 > channel 3: Tips1000_1, 19 > channel 4: Tips1000_1, 20 > channel 5: Tips1000_1, 21 > channel 6: Tips1000_1, 22 > channel 7: Tips1000_1, 23 > channel 8: Tips1000_1, 24"
     },
     {
-      "t": "2026-12-30T15:56:48.258000",
+      "t": "2026-12-30T17:35:21.602000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.302000",
+      "t": "2026-12-30T17:35:21.644000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: Trough, 1, 195.0 uL > channel 2: Trough, 2, 195.0 uL > channel 3: Trough, 3, 195.0 uL > channel 4: Trough, 4, 195.0 uL > channel 5: Trough, 5, 195.0 uL > channel 6: Trough, 6, 195.0 uL > channel 7: Trough, 7, 195.0 uL > channel 8: Trough, 8, 195.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.315000",
+      "t": "2026-12-30T17:35:21.656000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.387000",
+      "t": "2026-12-30T17:35:21.730000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateRear2, A1, 195.0 uL > channel 2: PlateRear2, B1, 195.0 uL > channel 3: PlateRear2, C1, 195.0 uL > channel 4: PlateRear2, D1, 195.0 uL > channel 5: PlateRear2, E1, 195.0 uL > channel 6: PlateRear2, F1, 195.0 uL > channel 7: PlateRear2, G1, 195.0 uL > channel 8: PlateRear2, H1, 195.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.395000",
+      "t": "2026-12-30T17:35:21.739000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.418000",
+      "t": "2026-12-30T17:35:21.752000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:48.473000",
+      "t": "2026-12-30T17:35:21.810000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.493000",
+      "t": "2026-12-30T17:35:21.828000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 25 > channel 2: Tips1000_1, 26 > channel 3: Tips1000_1, 27 > channel 4: Tips1000_1, 28 > channel 5: Tips1000_1, 29 > channel 6: Tips1000_1, 30 > channel 7: Tips1000_1, 31 > channel 8: Tips1000_1, 32"
     },
     {
-      "t": "2026-12-30T15:56:48.510000",
+      "t": "2026-12-30T17:35:21.844000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.553000",
+      "t": "2026-12-30T17:35:21.884000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateFront, A1, 5.0 uL > channel 2: PlateFront, B1, 5.0 uL > channel 3: PlateFront, C1, 5.0 uL > channel 4: PlateFront, D1, 5.0 uL > channel 5: PlateFront, E1, 5.0 uL > channel 6: PlateFront, F1, 5.0 uL > channel 7: PlateFront, G1, 5.0 uL > channel 8: PlateFront, H1, 5.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.566000",
+      "t": "2026-12-30T17:35:21.896000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.602000",
+      "t": "2026-12-30T17:35:21.934000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateRear2, A1, 5.0 uL > channel 2: PlateRear2, B1, 5.0 uL > channel 3: PlateRear2, C1, 5.0 uL > channel 4: PlateRear2, D1, 5.0 uL > channel 5: PlateRear2, E1, 5.0 uL > channel 6: PlateRear2, F1, 5.0 uL > channel 7: PlateRear2, G1, 5.0 uL > channel 8: PlateRear2, H1, 5.0 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.611000",
+      "t": "2026-12-30T17:35:21.942000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.627000",
+      "t": "2026-12-30T17:35:21.957000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:48.686000",
+      "t": "2026-12-30T17:35:22.017000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.704000",
+      "t": "2026-12-30T17:35:22.037000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 33 > channel 2: Tips1000_1, 34 > channel 3: Tips1000_1, 35 > channel 4: Tips1000_1, 36 > channel 5: Tips1000_1, 37 > channel 6: Tips1000_1, 38 > channel 7: Tips1000_1, 39 > channel 8: Tips1000_1, 40"
     },
     {
-      "t": "2026-12-30T15:56:48.721000",
+      "t": "2026-12-30T17:35:22.052000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.763000",
+      "t": "2026-12-30T17:35:22.095000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: Trough, 1, 193.6 uL > channel 2: Trough, 2, 193.6 uL > channel 3: Trough, 3, 193.6 uL > channel 4: Trough, 4, 193.6 uL > channel 5: Trough, 5, 193.6 uL > channel 6: Trough, 6, 193.6 uL > channel 7: Trough, 7, 193.6 uL > channel 8: Trough, 8, 193.6 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.776000",
+      "t": "2026-12-30T17:35:22.107000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.848000",
+      "t": "2026-12-30T17:35:22.178000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateFront2, A1, 193.6 uL > channel 2: PlateFront2, B1, 193.6 uL > channel 3: PlateFront2, C1, 193.6 uL > channel 4: PlateFront2, D1, 193.6 uL > channel 5: PlateFront2, E1, 193.6 uL > channel 6: PlateFront2, F1, 193.6 uL > channel 7: PlateFront2, G1, 193.6 uL > channel 8: PlateFront2, H1, 193.6 uL"
     },
     {
-      "t": "2026-12-30T15:56:48.856000",
+      "t": "2026-12-30T17:35:22.186000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.873000",
+      "t": "2026-12-30T17:35:22.201000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:48.929000",
+      "t": "2026-12-30T17:35:22.255000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:48.947000",
+      "t": "2026-12-30T17:35:22.275000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Pick Up (Single Step)",
       "status": "complete",
       "details": "> channel 1: Tips1000_1, 41 > channel 2: Tips1000_1, 42 > channel 3: Tips1000_1, 43 > channel 4: Tips1000_1, 44 > channel 5: Tips1000_1, 45 > channel 6: Tips1000_1, 46 > channel 7: Tips1000_1, 47 > channel 8: Tips1000_1, 48"
     },
     {
-      "t": "2026-12-30T15:56:48.962000",
+      "t": "2026-12-30T17:35:22.291000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.005000",
+      "t": "2026-12-30T17:35:22.330000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Aspirate (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateRear2, A1, 6.4 uL > channel 2: PlateRear2, B1, 6.4 uL > channel 3: PlateRear2, C1, 6.4 uL > channel 4: PlateRear2, D1, 6.4 uL > channel 5: PlateRear2, E1, 6.4 uL > channel 6: PlateRear2, F1, 6.4 uL > channel 7: PlateRear2, G1, 6.4 uL > channel 8: PlateRear2, H1, 6.4 uL"
     },
     {
-      "t": "2026-12-30T15:56:49.017000",
+      "t": "2026-12-30T17:35:22.343000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.052000",
+      "t": "2026-12-30T17:35:22.380000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Dispense (Single Step)",
       "status": "complete",
       "details": "> channel 1: PlateFront2, A1, 6.4 uL > channel 2: PlateFront2, B1, 6.4 uL > channel 3: PlateFront2, C1, 6.4 uL > channel 4: PlateFront2, D1, 6.4 uL > channel 5: PlateFront2, E1, 6.4 uL > channel 6: PlateFront2, F1, 6.4 uL > channel 7: PlateFront2, G1, 6.4 uL > channel 8: PlateFront2, H1, 6.4 uL"
     },
     {
-      "t": "2026-12-30T15:56:49.060000",
+      "t": "2026-12-30T17:35:22.387000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.076000",
+      "t": "2026-12-30T17:35:22.404000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "1000ul Channel Tip Eject (Single Step)",
       "status": "complete",
       "details": "> channel 1: VStarWaste_16Pos_0001, 1 > channel 2: VStarWaste_16Pos_0001, 2 > channel 3: VStarWaste_16Pos_0001, 3 > channel 4: VStarWaste_16Pos_0001, 4 > channel 5: VStarWaste_16Pos_0001, 5 > channel 6: VStarWaste_16Pos_0001, 6 > channel 7: VStarWaste_16Pos_0001, 7 > channel 8: VStarWaste_16Pos_0001, 8"
     },
     {
-      "t": "2026-12-30T15:56:49.126000",
+      "t": "2026-12-30T17:35:22.454000",
       "source": "SYSTEM",
       "step": "Execute method",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.127000",
+      "t": "2026-12-30T17:35:22.454000",
       "source": "SYSTEM",
       "step": "End method",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.167000",
+      "t": "2026-12-30T17:35:22.494000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "End method command",
       "status": "start",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.212000",
+      "t": "2026-12-30T17:35:22.539000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Move up 1000ul channels"
     },
     {
-      "t": "2026-12-30T15:56:49.217000",
+      "t": "2026-12-30T17:35:22.544000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Move up CO-RE 384 Head"
     },
     {
-      "t": "2026-12-30T15:56:49.220000",
+      "t": "2026-12-30T17:35:22.546000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Move down auto load Y drive"
     },
     {
-      "t": "2026-12-30T15:56:49.223000",
+      "t": "2026-12-30T17:35:22.549000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Spreading channels"
     },
     {
-      "t": "2026-12-30T15:56:49.227000",
+      "t": "2026-12-30T17:35:22.553000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Switch off loading lights"
     },
     {
-      "t": "2026-12-30T15:56:49.231000",
+      "t": "2026-12-30T17:35:22.557000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "Clean up instrument",
       "status": "progress",
       "details": "Switch status light to idle."
     },
     {
-      "t": "2026-12-30T15:56:49.307000",
+      "t": "2026-12-30T17:35:22.631000",
       "source": "Microlab\u00ae STAR / VANTAGE",
       "step": "End method command",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.368000",
+      "t": "2026-12-30T17:35:22.696000",
       "source": "SYSTEM",
       "step": "End method",
       "status": "complete",
       "details": ""
     },
     {
-      "t": "2026-12-30T15:56:49.453000",
+      "t": "2026-12-30T17:35:22.801000",
       "source": "SYSTEM",
       "step": "File checksum",
       "status": "written",
-      "details": "$$author=cyrus$$valid=0$$time=2026-12-30 15:56$$checksum=752b4e27$$length=137$$"
+      "details": "$$author=cyrus$$valid=0$$time=2026-12-30 17:35$$checksum=9842ba2c$$length=137$$"
     }
   ]
 }

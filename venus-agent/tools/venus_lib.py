@@ -19,7 +19,10 @@ from pathlib import Path
 
 import hslgen
 
-LIB_DIR = hslgen.METHOD_DIR / "library"
+# The Method Editor refuses a token over 80 characters, and the include is
+# one token, so the library sits as high up as it can and the path is
+# written with single backslashes.
+LIB_DIR = hslgen.METHOD_DIR
 LIB = LIB_DIR / "VenusAgentLib.hsl"
 
 WATER_JET = hslgen.WATER_JET
@@ -133,7 +136,8 @@ def write() -> Path:
 
 def include(method) -> None:
     """Put this library into a method, the way the editor writes an include."""
-    path = str(LIB).replace("\\", "\\\\")
+    # relative to the method's own folder, for the same 80-character reason
+    path = "..\\" + LIB.name
     if path not in method.libs:
         method.libs.append(path)
 

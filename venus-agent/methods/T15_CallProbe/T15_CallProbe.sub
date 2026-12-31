@@ -1,0 +1,23 @@
+// {{{ 2 "SubmethodForwardDeclaration" ""
+function AddTwo( variable& a, variable& b, variable& out ) void ;
+function OnAbort(  ) void ;
+// }} ""
+// {{{ 5 "OnAbort" "Begin"
+function OnAbort(  ) void {
+// }} ""
+// {{ 5 "OnAbort" "InitLocals"
+// }} ""
+// {{{ 5 "OnAbort" "End"
+}
+// }} ""
+// {{{ 5 "AddTwo" "Begin"
+function AddTwo( variable& a, variable& b, variable& out ) void {
+// }} ""
+// {{ 5 "AddTwo" "InitLocals"
+// }} ""
+out = a + b;
+// {{{ 5 "AddTwo" "End"
+}
+// }} ""
+/* {{ 2 "SubmethodInsertLine" "" */ // }} ""
+// $$author=cyrus$$valid=1$$time=2026-12-30 17:30$$checksum=803db99e$$length=084$$
