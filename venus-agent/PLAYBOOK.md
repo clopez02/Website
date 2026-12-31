@@ -248,6 +248,14 @@ here when a task proves it wrong.
   `.res` include, with library includes down in the template block. A method
   that calls a submethod still does not open. *Ran, 2026-12-31; see
   `lessons/opening-in-the-editor.md`.*
+- **Start the device, do the next piece of work, wait for what is left.**
+  `timer t; t.SetTimer(s, hslTrue);` returns at once and `t.WaitTimer(0,0)`
+  blocks, so a read, an incubation or a shake can run while the arm fills
+  the next plate. *Task 15.*
+- **When the trace cannot show what a method did, have the method write it
+  down.** General steps leave no trace line at all, so a file the method
+  fills as it goes - a timeline, a count, a decision - is the evidence.
+  *Task 15.*
 - **A submethod has to be registered in the `.med`, not only written into
   the `.sub`.** The `HxMetEd_Submethods` block lists each one with its
   parameters and their directions; without it the editor shows no tab and

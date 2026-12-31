@@ -298,3 +298,30 @@ Both decisions belong to the method, not to whoever writes the worklist.
   the tip count in the trace matches what the rule predicts,
 - a row that changes either well takes a fresh tip, and the carry-over rule
   is written down where an operator can read it.
+
+### 15. A run of plates, with the arm never waiting on the reader
+
+Asked for by Cyrus on 2026-12-31, for every platform, not only VENUS.
+
+Make the UV plates from the dilution set-ups, carry each one to the reader,
+prepare the next while that one reads, bring it back, and repeat. There is
+no plate reader on this machine, so the read is a timer of one to five
+minutes and the absorbances are made up, between 0.1 and 2.5. Normalization
+is not part of this task; task 12 already has it.
+
+The task is about overlap. A method that reads and then prepares leaves the
+arm standing for minutes a plate, and a scheduler cannot fix a method that
+is written to wait.
+
+**Passes when**, for three plates:
+
+- each plate is filled, carried to the reader, read and carried back to its
+  own site, in that order,
+- the next plate is filled *during* the previous plate's read, for every
+  read but the last,
+- the only waiting left is whatever is still on the clock when the
+  pipetting is done,
+- each plate gets a readings file whose values all fall between 0.1 and 2.5,
+  and whose made-up origin is written down,
+- the evidence for the overlap comes from the run itself, not from reading
+  the method.

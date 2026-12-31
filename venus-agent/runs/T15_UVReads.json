@@ -1,0 +1,1244 @@
+{
+  "method": "C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T15_UVReads\\T15_UVReads.hsl",
+  "label": "T15_UVReads",
+  "ran_at": "2026-12-31T15:11:39",
+  "venus_version": "6.4.0.1914",
+  "inputs": {},
+  "run_guid": "8d0dbff24ed942ceb93dd8289fbb7510",
+  "state": "Finished",
+  "ok": true,
+  "trace": [
+    {
+      "t": null,
+      "source": "",
+      "step": "",
+      "status": "",
+      "details": "2026-12-31 15:10:27.620 Venus software version: 6.4.0.1914"
+    },
+    {
+      "t": "2026-12-31T15:10:27.639000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "start",
+      "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T15_UVReads\\T15_UVReads.hsl"
+    },
+    {
+      "t": "2026-12-31T15:10:28.322000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Communication",
+      "status": "progress",
+      "details": "Connection to instrument is created."
+    },
+    {
+      "t": "2026-12-31T15:10:29.156000",
+      "source": "SYSTEM",
+      "step": "Analyze method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:29.476000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:29.476000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "User name: cyrus"
+    },
+    {
+      "t": "2026-12-31T15:10:29.476000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Phoenix software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-31T15:10:29.478000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Database version: Standard"
+    },
+    {
+      "t": "2026-12-31T15:10:29.480000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Sample tracking: On"
+    },
+    {
+      "t": "2026-12-31T15:10:29.480000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database: On"
+    },
+    {
+      "t": "2026-12-31T15:10:29.480000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "progress",
+      "details": "Vector Database connection: Database 'HamiltonVectorDB' on Microsoft SQL Server 'LOCALHOST\\HAMILTON' with user 'Hamilton'"
+    },
+    {
+      "t": "2026-12-31T15:10:29.839000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:29.839000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Microlab\u00ae STAR / VANTAGE software version: 6.4.0.51040"
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Serial number of Instrument: \"1234\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of main module: \"X.0.00.00.0000 2013-10-01\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of arm controller: \"X.0.00.00.0000 2013-10-01 (XRP R0)\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of light controller: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of periphery box: \"X.0.00.00.0000 20yy-mm-dd\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of 1000\u00b5l channels: \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\", \"X.0.00.00.0000 2013-09-30 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of auto load: \"X.0.00.00.0000 2013-09-26 (XRP IX)\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of iSWAP: \"X.0.00.00.0000 2010-03-12 (XRP PX)\""
+    },
+    {
+      "t": "2026-12-31T15:10:29.840000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "progress",
+      "details": "Firmware version of CO-RE 384 Head: \"X.0.00.00.0000 2011-05-17\""
+    },
+    {
+      "t": "2026-12-31T15:10:30.211000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Start method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:30.221000",
+      "source": "SYSTEM",
+      "step": "Start method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:30.221000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "start",
+      "details": "Method file C:\\Program Files (x86)\\Hamilton\\Methods\\VenusAgent\\T15_UVReads\\T15_UVReads.hsl"
+    },
+    {
+      "t": "2026-12-31T15:10:30.364000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Initialize (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:30.603000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Initialize (Single Step)",
+      "status": "complete",
+      "details": "> channel 1: Waste,  > channel 2: Waste,  > channel 3: Waste,  > channel 4: Waste,  > channel 5: Waste,  > channel 6: Waste,  > channel 7: Waste,  > channel 8: Waste,"
+    },
+    {
+      "t": "2026-12-31T15:10:30.610000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:30.988000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_1, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-31T15:10:30.996000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:31.632000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:31.639000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:31.646000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:32.290000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_01, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:32.296000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:32.766000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:32.772000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:32.781000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:33.145000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_01, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:33.151000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:33.596000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:33.602000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:33.611000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:33.968000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_01, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:33.973000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:34.352000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:34.357000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:34.366000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:34.680000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_01, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:34.686000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:35.175000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP01, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:35.180000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:35.188000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:35.532000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_01, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:35.534000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:35.701000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-31T15:10:35.718000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:35.723000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:35.963000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_01:"
+    },
+    {
+      "t": "2026-12-31T15:10:35.963000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:36.199000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:10:36.200000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:36.221000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:36.221000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:36.226000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:37.097000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_2, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-31T15:10:37.103000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:37.464000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:37.470000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:37.478000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:37.961000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_02, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:37.967000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:38.532000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:38.537000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:38.545000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:38.892000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_02, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:38.899000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:39.244000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:39.249000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:39.257000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:39.634000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_02, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:39.640000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:39.993000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:39.997000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:40.006000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:40.301000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_02, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:40.307000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:40.783000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP02, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:40.790000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:40.797000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:41.102000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_02, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:41.105000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:41.259000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-31T15:10:56.475000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.477000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.605000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:10:56.605000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.847000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_01:"
+    },
+    {
+      "t": "2026-12-31T15:10:56.847000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.868000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.868000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.879000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:56.882000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:57.075000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_02:"
+    },
+    {
+      "t": "2026-12-31T15:10:57.075000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:57.322000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:10:57.323000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:57.338000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:57.338000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:57.343000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:58.311000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Pick Up (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Tips384_3, > channel 1: 1"
+    },
+    {
+      "t": "2026-12-31T15:10:58.318000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:58.674000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:58.678000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:58.686000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:59.133000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_03, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:59.138000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:59.504000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:59.510000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:10:59.518000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:10:59.841000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_03, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:10:59.846000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:00.219000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:00.225000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:00.233000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:11:00.556000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_03, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:00.562000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:00.918000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: Phosphate_Trough, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:00.923000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:00.930000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:11:01.242000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_03, 48.75 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:01.248000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:01.836000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Aspirate (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: MP03, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:01.842000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:01.850000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "progress",
+      "details": "Invalid parameter combination for mixing:    Please note that mixing is only possible using liquid classes of type 'Surface Empty Tip'."
+    },
+    {
+      "t": "2026-12-31T15:11:02.158000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Dispense (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: UV_OD_03, 5.00 uL > channel 1: A1"
+    },
+    {
+      "t": "2026-12-31T15:11:02.160000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:02.320000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-31T15:11:17.613000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:17.616000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:17.748000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:11:17.748000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.034000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_02:"
+    },
+    {
+      "t": "2026-12-31T15:11:18.034000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.056000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.057000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.068000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.071000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.318000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_03:"
+    },
+    {
+      "t": "2026-12-31T15:11:18.318000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.632000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:11:18.632000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.654000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:18.655000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:38.931000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:38.933000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.046000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Get Plate (Single Step)",
+      "status": "complete",
+      "details": "> OD_Active:"
+    },
+    {
+      "t": "2026-12-31T15:11:39.046000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.317000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Place Plate (Single Step)",
+      "status": "complete",
+      "details": "> UV_OD_03:"
+    },
+    {
+      "t": "2026-12-31T15:11:39.317000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.341000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Park (Single Step)",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.341000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "iSWAP Transport",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.344000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.483000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "CO-RE 384 Head Tip Eject (Single Step)",
+      "status": "complete",
+      "details": "> CO-RE 384 Head: core384slidewaste_0001,"
+    },
+    {
+      "t": "2026-12-31T15:11:39.487000",
+      "source": "SYSTEM",
+      "step": "Execute method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.487000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.534000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "start",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.582000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up 1000ul channels"
+    },
+    {
+      "t": "2026-12-31T15:11:39.586000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move up CO-RE 384 Head"
+    },
+    {
+      "t": "2026-12-31T15:11:39.589000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Move down auto load Y drive"
+    },
+    {
+      "t": "2026-12-31T15:11:39.592000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Spreading channels"
+    },
+    {
+      "t": "2026-12-31T15:11:39.597000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch off loading lights"
+    },
+    {
+      "t": "2026-12-31T15:11:39.600000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "Clean up instrument",
+      "status": "progress",
+      "details": "Switch status light to idle."
+    },
+    {
+      "t": "2026-12-31T15:11:39.676000",
+      "source": "Microlab\u00ae STAR / VANTAGE",
+      "step": "End method command",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.737000",
+      "source": "SYSTEM",
+      "step": "End method",
+      "status": "complete",
+      "details": ""
+    },
+    {
+      "t": "2026-12-31T15:11:39.831000",
+      "source": "SYSTEM",
+      "step": "File checksum",
+      "status": "written",
+      "details": "$$author=cyrus$$valid=0$$time=2026-12-31 15:11$$checksum=084a5ad1$$length=137$$"
+    }
+  ]
+}

@@ -23,5 +23,6 @@ failed:
 | [12-modules.md](12-modules.md) | the five-module workflow in both shapes, our own HSL library, and the tip counting that goes with it |
 | [13-workcell-file.md](13-workcell-file.md) | a whole workcell run out of a parameter file, with no dialog, and why a file needs more checking than a menu |
 | [14-big-volumes-and-tips.md](14-big-volumes-and-tips.md) | splitting a row too big for the tip, and the rule for when one tip carries on to the next row |
+| [15-reading-while-the-arm-works.md](15-reading-while-the-arm-works.md) | overlapping a device's wait with the next plate's pipetting, the timer type, and having the method write down its own evidence |
 | [opening-in-the-editor.md](opening-in-the-editor.md) | what the Method Editor refuses that the runtime accepts, and what a generated method looks like once it opens |
 | [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |

@@ -1,0 +1,46 @@
+// {{{ 2 "SubmethodForwardDeclaration" ""
+function StartRead( variable& seconds ) void ;
+function WaitRead(  ) void ;
+function ReadWell( variable& plate, variable& well, variable& od ) void ;
+function OnAbort(  ) void ;
+// }} ""
+// {{{ 5 "OnAbort" "Begin"
+function OnAbort(  ) void {
+// }} ""
+// {{ 5 "OnAbort" "InitLocals"
+// }} ""
+	ML_STAR._F80572BC_ED64_4dc5_8D51_2BB7EA308DCD("106ecb3b_0d41_47e6_8c9668f20b44a130"); // tips off
+// {{{ 5 "OnAbort" "End"
+}
+// }} ""
+// {{{ 5 "StartRead" "Begin"
+function StartRead( variable& seconds ) void {
+// }} ""
+// {{ 5 "StartRead" "InitLocals"
+// }} ""
+tmrRead.SetTimer(seconds, hslTrue);
+// {{{ 5 "StartRead" "End"
+}
+// }} ""
+// {{{ 5 "WaitRead" "Begin"
+function WaitRead(  ) void {
+// }} ""
+// {{ 5 "WaitRead" "InitLocals"
+// }} ""
+tmrRead.WaitTimer(0, 0);
+// {{{ 5 "WaitRead" "End"
+}
+// }} ""
+// {{{ 5 "ReadWell" "Begin"
+function ReadWell( variable& plate, variable& well, variable& od ) void {
+// }} ""
+// {{ 5 "ReadWell" "InitLocals"
+variable steps;
+// }} ""
+steps = 25;
+od = 0.1 + ((plate * 7 + well * 13) - (plate * 7 + well * 13) / steps * steps) * 0.1;
+// {{{ 5 "ReadWell" "End"
+}
+// }} ""
+/* {{ 2 "SubmethodInsertLine" "" */ // }} ""
+// $$author=cyrus$$valid=1$$time=2026-12-31 15:23$$checksum=3fda333a$$length=084$$
