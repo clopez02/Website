@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 import hslnative
+import reader_lib
 import t09_native as t09
 import venusrun
 
@@ -33,6 +34,7 @@ SAMPLES = 384                 # the head fills the whole plate in one go
 TOTAL_UV_UL = 200.0
 FACTOR = 40.0
 READ_SECONDS = 120            # inside Cyrus's one to five minutes
+WAVELENGTH = 260              # what a DNA plate is read at
 FAST_SECONDS = 20             # a short read, for a quick check
 OD_MIN, OD_MAX, OD_STEP = 0.1, 2.5, 0.1
 
@@ -42,13 +44,8 @@ READER = "OD_Active"          # the site the plate is read at
 
 
 def od_for(plate: int, well: int) -> float:
-    """A made-up absorbance, the same every run so a check can rely on it.
-
-    Not a measurement and not pretending to be one: it only has to land in
-    the range a plate reader would give back.
-    """
-    steps = int(round((OD_MAX - OD_MIN) / OD_STEP)) + 1
-    return round(OD_MIN + ((plate * 7 + well * 13) % steps) * OD_STEP, 2)
+    """What the reader library should have written for this well."""
+    return reader_lib.od_for(plate, well)
 
 
 def readings_file(plate: int) -> Path:
@@ -64,23 +61,12 @@ TIMELINE = FILES / "timeline.csv"
 def build(read_seconds: int = READ_SECONDS) -> hslnative.NativeMethod:
     m = hslnative.NativeMethod("T15_UVReads", t09.WORKCELL)
     m.libs.append("HSLStrLib.hsl")
+    reader_lib.include(m)
     m.decls.append("timer tmrRead;")
-
-    # the read itself: start the clock, and later wait out whatever is left
-    m.submethod("StartRead", "variable& seconds",
-                ["tmrRead.SetTimer(seconds, hslTrue);"])
-    m.submethod("WaitRead", "", ["tmrRead.WaitTimer(0, 0);"])
-    # one absorbance, by the same formula as the Python above
-    m.submethod("ReadWell", "variable& plate, variable& well, variable& od",
-                ["steps = 25;",
-                 # both sides are integers, and HSL integer division truncates, so
-                 # this is the remainder; there is no modulo operator
-                 "od = 0.1 + ((plate * 7 + well * 13) - "
-                 "(plate * 7 + well * 13) / steps * steps) * 0.1;"],
-                locals_=["steps"])
 
     # SETTINGS.
     m.variable("plates", f"{PLATES}")
+    m.variable("wavelength", f"{WAVELENGTH}")
     m.variable("samples", f"{SAMPLES}")
     m.variable("readSeconds", f"{read_seconds}")
     m.variable("volTotalUV", f"{TOTAL_UV_UL}")
@@ -149,25 +135,18 @@ def build(read_seconds: int = READ_SECONDS) -> hslnative.NativeMethod:
                          "ML_STAR.PlateComingBack": f"ML_STAR.{READER}"},
                         values={"3ParkISwapAfterUse": "1"})
 
-    def record(plate: int) -> None:
-        """The reader's file for this plate, written a well at a time."""
+    def finish(plate: int) -> None:
+        """Wait out the rest of the read and take the plate's file off it.
+
+        Everything a reader decides is inside the library now: how the plate
+        is read, how long it holds it, and what the file looks like. The
+        method only says which plate, which wavelength and where to put it.
+        """
         path = '"' + str(readings_file(plate)).replace("\\", "\\\\") + '"'
-        m.variable("strOut", path)
-        m.variable("strWell", '""')
-        m.variable("dblOd", "0.0")
-        m.file_open(f"fileOut{plate}", "strOut",
-                    [("well", "strWell", "string"), ("od", "dblOd", "float"),
-                     ("dilutionFactor", "dilutionFactor", "float")], mode="write")
-        m.variable("strLetters", '"ABCDEFGHIJKLMNOP"')
-        with m.loop(f"well{plate}", "samples"):
-            m.variable("intRow",
-                       f"well{plate} - (well{plate} - 1) / 16 * 16")
-            m.variable("intCol", f"(well{plate} - 1) / 16 + 1")
-            m.variable("strWell", "StrMid(strLetters, intRow - 1, 1) + IStr(intCol)")
-            m.call(f"ReadWell(plate{plate}, well{plate}, dblOd);",
-                   "the reader's value for this well")
-            m.file_write(f"fileOut{plate}")
-        m.file_close(f"fileOut{plate}")
+        m.variable(f"strOut{plate}", path)
+        m.call(f"PlateReaderLib::FinishRead(tmrRead, plate{plate}, wavelength, "
+               f"samples, strOut{plate});",
+               f"plate {plate} comes off the reader")
 
     # ---- the pipeline. Prepare one, send it to be read, prepare the next
     # while it reads, then take the reading and bring the plate home.
@@ -177,24 +156,24 @@ def build(read_seconds: int = READ_SECONDS) -> hslnative.NativeMethod:
     fill(1)
     mark("fill 1 end")
     carry(1, to_reader=True)
-    m.call("StartRead(readSeconds);", "the reader starts on plate 1")
+    m.call("PlateReaderLib::StartRead(tmrRead, readSeconds);",
+           "the reader starts on plate 1")
     mark("read 1 start")
 
     for plate in range(2, PLATES + 1):
         mark(f"fill {plate} start")
         fill(plate)                       # this is the overlap
         mark(f"fill {plate} end")
-        m.call("WaitRead();", f"whatever is left of plate {plate - 1}'s read")
+        finish(plate - 1)
         mark(f"read {plate - 1} end")
-        record(plate - 1)
         carry(plate - 1, to_reader=False)
         carry(plate, to_reader=True)
-        m.call("StartRead(readSeconds);", f"the reader starts on plate {plate}")
+        m.call("PlateReaderLib::StartRead(tmrRead, readSeconds);",
+               f"the reader starts on plate {plate}")
         mark(f"read {plate} start")
 
-    m.call("WaitRead();", f"whatever is left of plate {PLATES}'s read")
+    finish(PLATES)
     mark(f"read {PLATES} end")
-    record(PLATES)
     carry(PLATES, to_reader=False)
     m.file_close("fileLog")
 
@@ -236,9 +215,13 @@ def check(rec: dict, seconds: int) -> int:
             bad.append(f"plate {plate} has {len(rows)} readings, expected {SAMPLES}")
             continue
         off = [r for n, r in enumerate(rows, start=1)
-               if abs(float(r["od"]) - od_for(plate, n)) > 0.001]
+               if abs(float(r["od"]) - od_for(plate, n)) > 0.001
+               or r["well"].strip('"') != reader_lib.well_name(n)]
         if off:
-            bad.append(f"plate {plate}: {len(off)} readings are not what the formula says")
+            bad.append(f"plate {plate}: {len(off)} rows do not match the library")
+        invented = [r for r in rows if r.get("source", "").strip('"') != "simulated"]
+        if invented:
+            bad.append(f"plate {plate}: {len(invented)} rows do not say they are simulated")
         outside = [r for r in rows
                    if not OD_MIN - 1e-9 <= float(r["od"]) <= OD_MAX + 1e-9]
         if outside:

@@ -248,6 +248,10 @@ here when a task proves it wrong.
   `.res` include, with library includes down in the template block. A method
   that calls a submethod still does not open. *Ran, 2026-12-31; see
   `lessons/opening-in-the-editor.md`.*
+- **A device we do not have still gets one seam, and the made-up data
+  says so.** `PlateReaderLib::StartRead` and `FinishRead` hold everything a
+  reader would decide; every row it writes carries `source,simulated` and
+  the checker fails without it. *Task 15's reader.*
 - **Start the device, do the next piece of work, wait for what is left.**
   `timer t; t.SetTimer(s, hslTrue);` returns at once and `t.WaitTimer(0,0)`
   blocks, so a read, an incubation or a shake can run while the arm fills

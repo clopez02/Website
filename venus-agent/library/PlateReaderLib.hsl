@@ -1,0 +1,109 @@
+// The agent's plate reader. Written by tools/reader_lib.py;
+// edit that, not this. There is no reader on this machine: the
+// read is a timer and the values are invented, which is why every
+// file it writes says so in its source column.
+
+#ifndef __PlateReaderLib_hsl__
+#define __PlateReaderLib_hsl__ 1
+
+// ---------------------------------------------- what the editor reads
+#ifndef HSL_RUNTIME
+namespace PlateReaderLib
+{
+    function ReadSeconds(variable plateId) variable
+    {return(0);}
+
+    function StartRead(timer& tmr, variable seconds) void
+    {}
+
+    function FinishRead(timer&    tmr,
+                         variable  plateId,
+                         variable  wavelength,
+                         variable  wells,
+                         variable& outFile) void
+    {}
+
+}
+#endif // HSL_RUNTIME
+
+// ---------------------------------------------- what the run uses
+#ifdef HSL_RUNTIME
+#ifndef __HSLMlStarStepLib_hsl__
+    #include "HSLMlStarStepLib.hs_"
+#endif
+
+namespace PlateReaderLib
+{
+    static variable strSource("simulated");
+
+    function ReadSeconds(variable plateId) variable
+    {
+        return(120);
+    }
+
+    function StartRead(timer& tmr, variable seconds) void
+    {
+        tmr.SetTimer(seconds, hslTrue);
+    }
+
+    function FinishRead(timer&    tmr,
+                         variable  plateId,
+                         variable  wavelength,
+                         variable  wells,
+                         variable& outFile) void
+    {
+        file  fil;
+        variable colWell;
+        variable colOd;
+        variable colWavelength;
+        variable colSource;
+        variable strWell;
+        variable dblOd;
+        variable intWell;
+        variable intRow;
+        variable intCol;
+        variable strLetters;
+
+        // ---- what is left of the read. A real reader would be polled
+        // or waited on here; the timer stands in for it.
+        tmr.WaitTimer(0, 0);
+
+        colWell = "well";
+        colOd = "od";
+        colWavelength = "wavelength";
+        colSource = "source";
+        fil.AddField(colWell, strWell, hslString, 255);
+        fil.AddField(colOd, dblOd, hslFloat, 255);
+        fil.AddField(colWavelength, wavelength, hslInteger, 255);
+        fil.AddField(colSource, strSource, hslString, 255);
+        fil.SetDelimiter(",");
+        if( 0 == fil.Open(outFile, hslWrite) )
+        {
+            MECC::RaiseRuntimeErrorEx(-1523711743, MECC::IDS::stepNameFileOpen,
+                MECC::IDS::errorStepFileOpenFailed, outFile, "HxMetEdCompCmd");
+        }
+
+        strLetters = "ABCDEFGHIJKLMNOP";
+        for (intWell = 1; intWell <= wells; intWell++)
+        {
+            intRow = intWell - (intWell - 1) / 16 * 16;
+            intCol = (intWell - 1) / 16 + 1;
+            strWell = StrMid(strLetters, intRow - 1, 1) + IStr(intCol);
+            // invented, not measured: a value in the range a reader gives,
+            // the same every run so a check can rely on it
+            dblOd = 0.1 + ((plateId * 7 + intWell * 13)
+                    - (plateId * 7 + intWell * 13) / 25 * 25) * 0.1;
+            if( 0 == fil.WriteRecord() )
+            {
+                MECC::RaiseRuntimeErrorEx(-1490157312, MECC::IDS::stepNameFileWrite,
+                    MECC::IDS::errorStepFailed, "", "HxMetEdCompCmd");
+            }
+        }
+        fil.Close();
+    }
+
+}
+#endif // HSL_RUNTIME
+
+#endif // __PlateReaderLib_hsl__
+// $$author=cyrus$$valid=1$$time=2026-12-31 15:28$$checksum=b65bf5d1$$length=084$$
