@@ -234,6 +234,12 @@ here when a task proves it wrong.
   are taken by reference, so they must be variables. Cancel comes back as
   something that is not a number: test `GetType(answer)`, never `answer == ""`.
   *Ran.*
+- **A method can write a file too.** File: Open mode `12037` is write and
+  the step writes the header itself; File: Write is
+  `{B31F3537-5D80-11d4-A5EB-0050DA737D89}`. Floats come out at full
+  precision, so round anything a human reads. *Ran, task 12.*
+- **Two files can be open at once**, as long as no variable is bound to a
+  column in both. *Ran, task 12.*
 - **A submethod goes in the `.sub`**: a forward declaration, then a
   `Begin` / `InitLocals` / `End` block. Results come back through
   `variable&`, and anything declared in `InitLocals` stays out of the

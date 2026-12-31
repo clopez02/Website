@@ -103,6 +103,7 @@ GENERAL = {
     "Break":       "{B31F3533-5D80-11d4-A5EB-0050DA737D89}",
     "FileOpen":    "{B31F3534-5D80-11d4-A5EB-0050DA737D89}",
     "FileRead":    "{B31F3536-5D80-11d4-A5EB-0050DA737D89}",
+    "FileWrite":   "{B31F3537-5D80-11d4-A5EB-0050DA737D89}",
     "FileClose":   "{B31F3538-5D80-11d4-A5EB-0050DA737D89}",
     "Abort":       "{930D6C31-8EFB-11d4-A3BA-002035848439}",
     "UserOutput":  "{21E07B31-8D2E-11d4-A3B8-002035848439}",
@@ -110,6 +111,11 @@ GENERAL = {
 }
 
 # a worklist column's type, as the File: Open step writes it
+# File: Open modes, as the step writes them
+FILE_MODE = {"read": ("12036", "hslRead", "Open file to read"),
+             "write": ("12037", "hslWrite", "Open file to write"),
+             "append": ("12038", "hslAppend", "Open file to append")}
+
 FIELD_TYPE = {"string": ("12041", "hslString"),
               "float":  ("12040", "hslFloat"),
               "integer": ("12042", "hslInteger")}
@@ -459,7 +465,7 @@ class NativeMethod:
 
     def file_open(self, handle: str, path: str,
                   columns: list[tuple[str, str, str]], delimiter: str = ",",
-                  header: bool = True) -> str:
+                  header: bool = True, mode: str = "read") -> str:
         """Open a delimited text file for reading, one variable per column.
 
         `columns` is (column name in the file, method variable, type). With
@@ -483,7 +489,7 @@ class NativeMethod:
                  + (", 255);" if kind == "string" else ");")
                  for name, var, kind in columns]
         lines.append(f'{handle}.SetDelimiter("{delimiter}");')
-        lines.append(f"if( 0 == {handle}.Open({path}, hslRead) )")
+        lines.append(f"if( 0 == {handle}.Open({path}, {FILE_MODE[mode][1]}) )")
         lines.append("{")
         lines.append("    MECC::RaiseRuntimeErrorEx(-1523711743, MECC::IDS::stepNameFileOpen,"
                      f' MECC::IDS::errorStepFileOpenFailed, {path}, "HxMetEdCompCmd");')
@@ -502,11 +508,11 @@ class NativeMethod:
             bound += [f"({var}", "(0", "10", "Field", "31", str(n), "12", "FieldVariable", ")", ")",
                       f"(col{name}", "(0", "10", "Field", "31", str(n), "12", "FieldName", ")", ")"]
         bound += [f"({path}", "(0", "10", "FileName", ")", ")"]
-        desc = (f"File handle '{handle}' (File name: '{path}'),  Mode: 'Open file to read'.\n"
+        desc = (f"File handle '{handle}' (File name: '{path}'),  Mode: '{FILE_MODE[mode][2]}'.\n"
                 + "Columns:\n"
                 + "".join(f"{var} = {name} ({kind.capitalize()})\n" for name, var, kind in columns)
                 + f"Delimiter: '{delimiter}' (User defined).")
-        pars = (["3ExtendedPropertyIMEX", "0", "1CommandString", "", "3Mode", "12036",
+        pars = (["3ExtendedPropertyIMEX", "0", "1CommandString", "", "3Mode", FILE_MODE[mode][0],
                  "3ExtendedPropertyHDR", "0" if header else "1",
                  "1ConnectionString", "", "3Delimiter", "12045"]
                 + fields
@@ -530,6 +536,20 @@ class NativeMethod:
                              ["1File", handle, "3ParsCommandVersion", "1",
                               "(BlockData", "(1", "1-533921780", f"Read from file '{handle}'",
                               "1-533921781", "File: Read", "1-533921782", "File_read.bmp",
+                              "1-533921779", code, ")", ")",
+                              "1Timestamp", "2026-12-28 00:00:00",
+                              "(Variables", "(-534118389", f"({handle}", "(0", "10", "File",
+                              ")", ")", ")", ")", ")"])
+
+    def file_write(self, handle: str) -> str:
+        """Write the variables File: Open named as the file's next row."""
+        code = (f"if( 0 == {handle}.WriteRecord() )\r\n{{\r\n"
+                "    MECC::RaiseRuntimeErrorEx(-1490157312, MECC::IDS::stepNameFileWrite,"
+                ' MECC::IDS::errorStepFailed, "", "HxMetEdCompCmd");\r\n}')
+        return self._general("FileWrite", code,
+                             ["1File", handle, "3ParsCommandVersion", "1",
+                              "(BlockData", "(1", "1-533921780", f"Write to file '{handle}'",
+                              "1-533921781", "File: Write", "1-533921782", "File_write.bmp",
                               "1-533921779", code, ")", ")",
                               "1Timestamp", "2026-12-28 00:00:00",
                               "(Variables", "(-534118389", f"({handle}", "(0", "10", "File",

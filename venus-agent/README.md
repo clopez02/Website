@@ -40,7 +40,7 @@ the VENUS licence terms before publishing them.
   beside them; `hxbin.py` reads and patches a method's binary `.stp` and `.med`, and
   `hxtext.py` reads and writes their text form; `hslnative.py` builds a method the
   Method Editor can open, out of step blocks copied from Hamilton's own library;
-  `dilution.py` holds the dilution formulas and the
+  `dilution.py` holds the dilution formulas and `normalize.py` the normalization ones, with the
   settings a scientist changes; `venusrun.py` runs a method in simulation and keeps the
   trace; `check_trace.py` reconciles the two; `check_dilution.py` checks the dilution math
   against a real run; `t00_` to `t06_` build each task's method as HSL, and
@@ -53,6 +53,8 @@ the VENUS licence terms before publishing them.
 - `methods/T01_Native/` - the probes from task 1, written by hand to work out what an
   editor-native method is made of.
 - `worklists/` - the CSVs task 7 is run against: one good, four that must be refused.
+- `modules/` - the files task 12's modules hand each other: `readings.csv` in,
+  `normalization.csv` out.
 - `methods/T02_Native/` to `methods/T11_Native/` - tasks 2 to 11 as methods the Method
   Editor opens, every one of them run in simulation.
 - `methods/` - a copy of everything the generator wrote into
