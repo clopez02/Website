@@ -20,7 +20,7 @@ failed:
 | [09-head384-iswap.md](09-head384-iswap.md) | the CO-RE 384 head and the iSWAP as native steps: where their blocks come from, the Variables group that decides the target, splitting a volume into strokes |
 | [10-errors.md](10-errors.md) | what an empty rack, a wrong target and an operator abort do to a headless run, and why the tips come off in the abort handler |
 | [11-submethods.md](11-submethods.md) | a function of the method's own: where it lives, how results come back, and what it keeps out of the variable list |
-| [12-modules.md](12-modules.md) | the five-module workflow, and the first one built: readings in, normalization volumes out, through files |
+| [12-modules.md](12-modules.md) | the five-module workflow in both shapes, our own HSL library, and the tip counting that goes with it |
 | [13-workcell-file.md](13-workcell-file.md) | a whole workcell run out of a parameter file, with no dialog, and why a file needs more checking than a menu |
 | [14-big-volumes-and-tips.md](14-big-volumes-and-tips.md) | splitting a row too big for the tip, and the rule for when one tip carries on to the next row |
 | [general-steps.md](general-steps.md) | every general step and the class that names it, read out of the registry |

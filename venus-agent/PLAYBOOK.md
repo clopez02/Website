@@ -241,6 +241,17 @@ here when a task proves it wrong.
   changes when the source changes, with one more eject after the loop for the
   last one. Safe because the dispense is jet and never touches the target's
   contents. *Ran, task 14.*
+- **A library of our own is allowed, and both shapes have their place.** A
+  library function for a long linear method that repeats a block; an
+  independent method with its own parameter file for a scheduler to call.
+  Cyrus, 2026-12-31. Write it the way Hamilton writes one: signatures with
+  empty bodies under `#ifndef HSL_RUNTIME`, the code under `#ifdef`. Include
+  it by absolute path, and keep the whole file CRLF or VENUS says the
+  checksum failed. *Ran, task 12.*
+- **The channel pattern has one character per channel on the arm**, padded
+  with zeros, and **automatic tip counting advances the rack by its width**,
+  so a one-channel transfer costs eight tips unless the method sets the tip
+  position itself. *Ran, task 12.*
 - **A method can write a file too.** File: Open mode `12037` is write and
   the step writes the header itself; File: Write is
   `{B31F3537-5D80-11d4-A5EB-0050DA737D89}`. Floats come out at full

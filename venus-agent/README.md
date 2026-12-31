@@ -54,8 +54,9 @@ the VENUS licence terms before publishing them.
   editor-native method is made of.
 - `worklists/` - the CSVs task 7 is run against: one good, four that must be refused,
   plus task 14's `big-volumes.csv`.
-- `modules/` - the files task 12's modules hand each other: `readings.csv` in,
-  `normalization.csv` out.
+- `modules/` - the files task 12's five modules hand each other, from
+  `uv-plate.csv` through to `daughter.csv`.
+- `library/` - the agent's own HSL library, written by `tools/venus_lib.py`.
 - `workcell/` - task 13's parameter file: one row, and the whole run follows it.
 - `methods/T02_Native/` to `methods/T14_Native/` - tasks 2 to 14 as methods the Method
   Editor opens, every one of them run in simulation.

@@ -1,0 +1,117 @@
+// The VENUS agent's own library. Written by tools/venus_lib.py;
+// edit that, not this.
+
+#ifndef __VenusAgentLib_hsl__
+#define __VenusAgentLib_hsl__ 1
+
+// ---------------------------------------------- what the editor reads
+#ifndef HSL_RUNTIME
+namespace VenusAgentLib
+{
+    function Channels(variable samples) variable
+    {return(0);}
+
+    function Transfer(device&   dev,
+                      sequence& tips,
+                      sequence& source,
+                      sequence& target,
+                      sequence& waste,
+                      variable  volume,
+                      variable  samples,
+                      variable& nextTip) void
+    {}
+
+    function PrepareUVPlate(device&   dev,
+                            sequence& tips,
+                            sequence& buffer,
+                            sequence& source,
+                            sequence& uv,
+                            sequence& waste,
+                            variable  volBuffer,
+                            variable  volSample,
+                            variable  samples,
+                            variable& nextTip) void
+    {}
+
+}
+#endif // HSL_RUNTIME
+
+// ---------------------------------------------- what the run uses
+#ifdef HSL_RUNTIME
+#ifndef __HSLMlStarStepLib_hsl__
+    #include "HSLMlStarStepLib.hs_"
+#endif
+
+namespace VenusAgentLib
+{
+    function Channels(variable samples) variable
+    {
+        variable pattern;
+        variable i;
+        // the pattern has one character per channel on the arm, not one per
+        // sample: a short pattern is refused with "cannot be executed on a
+        // device with 8 channels"
+        pattern = "";
+        for (i = 1; i <= 8; i++)
+        {
+            if (i <= samples)
+                pattern = pattern + "1";
+            else
+                pattern = pattern + "0";
+        }
+        return(pattern);
+    }
+
+    function Transfer(device&   dev,
+                      sequence& tips,
+                      sequence& source,
+                      sequence& target,
+                      sequence& waste,
+                      variable  volume,
+                      variable  samples,
+                      variable& nextTip) void
+    {
+        variable pattern;
+        pattern = Channels(samples);
+        // the tip rack keeps its own count and walks on by itself; setting
+        // its count to the sample number leaves it empty after one pick-up
+        source.SetCount(samples);
+        source.SetCurrentPosition(1);
+        target.SetCount(samples);
+        target.SetCurrentPosition(1);
+        // manual counting: automatic advances the rack by the width of the
+        // pattern, eight at a time, so a one-channel transfer would burn a
+        // whole row of tips per pick-up
+        tips.SetCurrentPosition(nextTip);
+        MlStar::StepTipPickup(dev, tips, 0, pattern, 2, 1, 60);
+        MlStar::StepAspirate(dev, source, 0, volume, 0, 0, 0, 0, 2.0, 0, pattern,
+                             2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+        MlStar::StepDispense(dev, target, 0, volume, 1, 0, 0, 2.0, pattern,
+                             2, 0, 0, 0, 0.0, "HighVolume_Water_DispenseJet_Empty", 1, 60);
+        MlStar::StepTipEject(dev, 1, waste, 0, pattern, 2, 1, 60);
+        nextTip = nextTip + samples;
+    }
+
+    function PrepareUVPlate(device&   dev,
+                            sequence& tips,
+                            sequence& buffer,
+                            sequence& source,
+                            sequence& uv,
+                            sequence& waste,
+                            variable  volBuffer,
+                            variable  volSample,
+                            variable  samples,
+                            variable& nextTip) void
+    {
+        // buffer first, so the sample goes into liquid and not onto dry plastic
+        if (volBuffer > 0.0)
+            Transfer(dev, tips, buffer, uv, waste, volBuffer, samples, nextTip);
+        if (volSample > 0.0)
+            Transfer(dev, tips, source, uv, waste, volSample, samples, nextTip);
+    }
+
+}
+#endif // HSL_RUNTIME
+
+#endif // __VenusAgentLib_hsl__
+// $$author=cyrus$$valid=1$$time=2026-12-30 17:10$$checksum=da29da40$$length=084$$
