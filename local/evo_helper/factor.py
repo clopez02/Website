@@ -5,6 +5,10 @@ only does what those steps cannot: count whole columns, and leave out rows witho
 
 Samples up to 50 uL go with a small tip, larger ones with the plan's own tip. Buffer goes
 with the plan's own tip, in two equal loads when one tip does not hold it.
+
+A sample can go to more than one read plate. The tip takes the sample for each of them before
+it touches any liquid but the source, and mixes them all after that, so more reads take no
+more tips.
 """
 from __future__ import annotations
 
@@ -12,7 +16,8 @@ from math import floor
 from pathlib import Path
 
 from .csvscript import limits
-from .dilution import BASE_DF, MIN_UL, TOTAL_UL, math_steps, settings, stop_if, volumes
+from .dilution import (BASE_DF, MAX_READS, MIN_UL, TOTAL_UL, each_read, math_steps, read_plates, reads_question, reads_steps, settings,
+                       stop_if, volumes)
 from .method import Part, Question, guarded, move, set_var, tips_off, tips_on
 from .plan import Plan, Transfer
 from .worktable import EvoError
@@ -41,15 +46,16 @@ def _drop_first(steps: list[str], drop: str) -> list[str]:
     return [y for x in steps for y in ([drop, x] if x.startswith("EndScript") else [x])]
 
 
-def _leg(plan: Plan, buffer: str, source: str, dest: str, vbs: Path, name: str, why: str, step: str) -> list[str]:
-    """`step` is Int for the middle plate, R for the read plate."""
+def _leg(plan: Plan, buffer: str, source: str, dest: str, vbs: Path, name: str, why: str, step: str, each=None) -> list[str]:
+    """`step` is Int for the middle plate, R for the read plates, and `each` then repeats steps for every one of them."""
+    each = each or (lambda block: block(dest))
     cells = {k: [f"{k}{r}" for r in range(1, 9)] for k in "sdm"}
     turn = [set_var("column", "column+1"), *guarded(vbs, why)]
 
     def samples(tool: Plan, loop: str) -> list[str]:
         return [set_var("column", 0), f'BeginLoop("nCols","{loop}");', *turn, tips_on(tool),
-                move(tool, "Aspirate", source, cells["s"], loop=loop), move(tool, "Dispense", dest, cells["s"], loop=loop),
-                move(tool, "Mix", dest, cells["m"], loop=loop, extra=f"{MIXES},"), tips_off(plan), "EndLoop();"]
+                *each(lambda to: [move(tool, "Aspirate", source, cells["s"], loop=loop), move(tool, "Dispense", to, cells["s"], loop=loop)]),
+                *each(lambda to: [move(tool, "Mix", to, cells["m"], loop=loop, extra=f"{MIXES},")]), tips_off(plan), "EndLoop();"]
     small = samples(plan.second, f"{name}s")
     if step == "R":
         small = ['IfThen("volSampleR",2,"smallTipMax");', 'Comment("Too much for a small tip");', *samples(plan, f"{name}g"), "Else();", *small, "EndIf();"]
@@ -57,8 +63,8 @@ def _leg(plan: Plan, buffer: str, source: str, dest: str, vbs: Path, name: str, 
             f'IfThen("volBuffer{step}",2,"volMax");', set_var("loads", 2), "Else();", "EndIf();", set_var("volBufferNow", f"volBuffer{step}/loads"),
             f'Comment("Buffer, with one set of tips: {buffer} to {dest}");', set_var("column", 0), tips_on(plan),
             f'BeginLoop("nCols","{name}d");', *_drop_first(turn, tips_off(plan)),
-            f'BeginLoop("loads","{name}l");', move(plan, "Aspirate", buffer, cells["d"], loop=f"{name}d"),
-            move(plan, "Dispense", dest, cells["d"], loop=f"{name}d"), "EndLoop();", "EndLoop();", tips_off(plan),
+            f'BeginLoop("loads","{name}l");', *each(lambda to: [move(plan, "Aspirate", buffer, cells["d"], loop=f"{name}d"),
+                                                          move(plan, "Dispense", to, cells["d"], loop=f"{name}d")]), "EndLoop();", "EndLoop();", tips_off(plan),
             f'Comment("Samples, with new tips for each column, then mix: {source} to {dest}");', *small]
 
 
@@ -83,11 +89,18 @@ def dilute_samples(plan: Plan, p: dict, folder: Path) -> Part:
         for x in used:
             if not big_low <= v[f"volBuffer{x}"] <= 2 * big_high:
                 raise EvoError(f"A factor of {end:g} needs {v[f'volBuffer{x}']:g} uL of buffer. The buffer tip does {big_low:g} uL to 2 x {big_high:g} uL.")
-    v = volumes(f, total, base, low)
+    pool = list(p.get("read_plates") or [x["dest"] for x in plates])
+    high, reads = min(MAX_READS, len(pool)), int(p.get("reads", 1))
+    if not 1 <= reads <= high:
+        raise EvoError(f"This deck has {len(pool)} read plates, so each sample plate can fill 1 to {high}.")
+    v = volumes(f, total, base, low, reads)
     steps, big, mix = v["nSteps"], v["volSampleR"] > small_high, _cents(min(total / 2, small_high))
     samples = [int(x.get("samples", 96)) for x in plates]
     if any(not 0 <= n <= 96 for n in samples) or not any(samples):
         raise EvoError("Samples per plate must be 0 to 96, and at least one plate needs samples.")
+    last = max(n for n, count in enumerate(samples, 1) if count)
+    if last * reads > len(pool):
+        raise EvoError(f"Sample plate {last} with {reads} read plates each needs {last * reads} read plates, and the worktable has {len(pool)}.")
     need = tips_needed(steps, big, samples)
     for tool, n in zip((small, plan), need):
         if n > tool.tips_there():
@@ -104,31 +117,39 @@ def dilute_samples(plan: Plan, p: dict, folder: Path) -> Part:
            'Comment("Worked out as it goes: one column at a time");',
            *(set_var(x, 0) for x in ("nSamples", "volSampleNow", "volBufferNow", "csvOk")), set_var("loads", 1), *_reset(),
            'Comment("Check the sample counts and the tips before a tip is picked up");', set_var("column", -1), *guarded(vbs, why)]
-    transfers, mixes = [], []
+    out += reads_steps(high)
+    for n in range(1, len(plates) + 1):
+        if n * high > len(pool):
+            out += [f'IfThen("samplesP{n}",2,"0");', *stop_if(f"nReads*{n}", ">", "readPlates", f"not enough read plates for sample plate {n}"),
+                    "Else();", "EndIf();"]
+    transfers, mixes, fills = [], [], {}
     for n, (x, count) in enumerate(zip(plates, samples), 1):
-        a, b, c = x["source"], x["middle"], x["dest"]
+        a, b, c = x["source"], x["middle"], "its read plates"
+        each = lambda block, n=n: each_read(n, pool, high, block)
         out += [f'IfThen("samplesP{n}",2,"0");', f'Comment("Plate {n}: {a} to {c}");', set_var("nSamples", f"samplesP{n}"),
                 *_reset(), *guarded(vbs, why), 'IfThen("nSteps",0,"2");',
                 f'Comment("Two steps, by way of {b}");',
-                *_leg(plan, buffer, a, b, vbs, f"p{n}a", why, "Int"), *_leg(plan, buffer, b, c, vbs, f"p{n}b", why, "R"), "Else();",
-                'Comment("One step");', *_leg(plan, buffer, a, c, vbs, f"p{n}c", why, "R"), "EndIf();",
+                *_leg(plan, buffer, a, b, vbs, f"p{n}a", why, "Int"), *_leg(plan, buffer, b, c, vbs, f"p{n}b", why, "R", each), "Else();",
+                'Comment("One step");', *_leg(plan, buffer, a, c, vbs, f"p{n}c", why, "R", each), "EndIf();",
                 "Else();", f'Comment("Plate {n} skipped: 0 samples");', "EndIf();"]
-        for source, dest, step in ([(a, c, "R")] if steps == 1 else [(a, b, "Int"), (b, c, "R")]) if count else []:
+        got = read_plates(n, reads, pool) if count else []
+        if got:
+            fills[a] = got
+        for source, dest, step in ([(a, c, "R") for c in got] if steps == 1 else [(a, b, "Int"), *((b, c, "R") for c in got)]) if count else []:
             wells, give, fill = range(1, count + 1), _cents(v[f"volSample{step}"]), v[f"volBuffer{step}"]
             loads = 2 if fill > big_high else 1
             transfers += [Transfer(buffer, 0, dest, w, _cents(fill / loads)) for _ in range(loads) for w in wells]
             transfers += [Transfer(source, w, dest, w, give, "" if step == "R" and big else small.liquid_class) for w in wells]
             mixes += [(dest, w, mix, MIXES) for w in wells]
-    first = settings(Question("dilutionFactor", f, "Dilution factor", f_low, f_high),
-                     [Question(f"samplesP{n}", s, f"Samples on P{n} (0 = skip)", 0, 96) for n, s in enumerate(samples, 1)],
-                     96, total, base, low, big_high)
-    questions = [Question("dilutionFactor", f, "Dilution factor", f_low, f_high)]
+    questions = [Question("dilutionFactor", f, "Dilution factor", f_low, f_high), reads_question(reads, high)]
     questions += [Question(f"samplesP{n}", s, f"Samples on P{n} (0 = skip)", 0, 96) for n, s in enumerate(samples, 1)]
+    first = settings(questions[0], questions[1:], 96, total, base, low, big_high)
     fixed = first[1 + len(questions):] + [
         'Comment("The tips on this deck");', set_var("bufferMin", f"{big_low:g}"), set_var("smallTipMax", f"{small_high:g}"),
-        set_var("smallTips", small.tips_there()), set_var("bigTips", plan.tips_there()), set_var("plateCount", len(plates))]
+        set_var("smallTips", small.tips_there()), set_var("bigTips", plan.tips_there()), set_var("plateCount", len(plates)),
+        set_var("readPlates", len(pool))]
     return Part("Dilute samples by a factor", questions, ['Comment("SETTINGS. Change these, and every volume below follows");', *fixed, *out],
-                transfers, sum(need), mixes)
+                transfers, sum(need), mixes, fills)
 
 
 def stand_in(values: dict) -> None:

@@ -1,0 +1,10 @@
+source,source_well,dest,dest_well,volume_ul
+TS1,1,DWP Stamp 1,A1,50
+TS1,2,DWP Stamp 1,B1,25
+TS2,1,DWP Stamp 2,H12,100
+TS1,5,OD Read Plate 1,B3,40
+TS3,1,DWP Stamp 1,D6,12.5
+Mother Plate 1,A2,DWP Stamp 1,C1,0
+Mother Plate 1,B2,DWP Stamp 2,9,60
+Mother Plate 1,B2,OD Read Plate 1,A1,30
+BS1,,DWP Stamp 1,A1,150

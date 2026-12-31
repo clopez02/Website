@@ -14,8 +14,16 @@ facts out of the sentence is *Untested*.
 | 6 | Cherry-pick about 60 hits out of three plates. The picks are different every time. | Worklist | Nothing |
 | 7 | The website should start the normalization, but the lab must be able to open and edit it in EVOware. | Native script, started through the API | Nothing |
 | 8 | Stamp the intermediate plate into two or three read plates, depending on the day. | Native script | Will a scientist or operator open and change it in EVOware? |
-| 9 | Move samples from tubes to a plate. | Worklist from a file. One to one when there is no file | The file, or how many tubes and what volume |
+| 9 | Move samples from tubes to a plate. | Worklist from a file with labels, wells and volumes | The file |
 | 10 | The robot server gets a fresh pick list from the database and has to run it with nobody there. | Worklist, started through the API | Nothing |
+
+## What Cyrus said (31 December 2026)
+
+- **Native scripts:** the scientist sets the number of plates, read plates (two or three are averaged) and the dilution factor at
+  start-up, and with 8 channels the number of wells.
+- **API:** the same values come from the user's prompt, which is screened for them and for the instrument (8 channels or 96, RoMa
+  for the wafers).
+- **9:** the file is required, and says how many, what volume, and the source and destination labels and wells.
 
 ## What Cyrus said (29 December 2026)
 

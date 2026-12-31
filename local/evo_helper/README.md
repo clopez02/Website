@@ -29,6 +29,7 @@ The script keeps the CSV's full path, in its `csvPath` step.
 | --- | --- |
 | `health`, `read_worktable` | What is installed, and the labware on a script's worktable |
 | `check_spec` | What is still missing, as questions with suggestions from this PC |
+| `screen_dilution` | What a dilution request still has to say (head, RoMa, plates, wells, read plates, factor), or the finished request and the action that writes it |
 | `recommend_output` | Worklist, native script or API, with reasons |
 | `create_worklist` | Writes a `.gwl` into `.local-helper/evo-worklists/` |
 | `create_script` | Writes an `.esc` into `database\scripts\EvoAgent\` through EVOware's own API, on a copy of a worktable that has no steps |

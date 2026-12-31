@@ -37,6 +37,7 @@ class Part:
     transfers: list[Transfer] = field(default_factory=list)
     tips: int = 0
     mixes: list = field(default_factory=list)          # (plate, well, uL, times)
+    reads: dict = field(default_factory=dict)          # sample plate -> its read plates, to average
 
 
 def set_var(name: str, value: object) -> str:
@@ -163,7 +164,9 @@ def build(spec: dict, plan: Plan, folder: Path) -> list[Part]:
         if any(not isinstance(x, dict) or not all(x.get(k) for k in ("source", "middle", "dest")) for x in sets):
             raise EvoError(f"Part {n}: each plate needs a source, a middle and a dest.")
         trio = [x[k] for x in sets for k in ("source", "middle", "dest")]
-        if len(set(trio)) != len(trio):
+        pool = p.get("read_plates") or [] if kind == "dilute_samples" else []
+        trio += [x for x in pool if x not in [y["dest"] for y in sets]]
+        if len(set(trio)) != len(trio) or len(set(pool)) != len(pool):
             raise EvoError(f"Part {n}: a plate is used twice.")
         for label in [p.get("source"), p.get("dest"), p.get("plate"), p.get("diluent"), *p.get("dests", []), *trio]:
             if label and label not in plan.placed:

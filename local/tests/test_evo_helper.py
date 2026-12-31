@@ -22,7 +22,7 @@ from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evo_helper import actions, bridge, mca                                    # noqa: E402
+from evo_helper import actions, bridge, intake, mca                                    # noqa: E402
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
@@ -365,6 +365,10 @@ class Reports(Offline):
         path = self.config.database / "Dest.CSV"
         path.write_text(self.HEAD + '3,"",0,"Plate",1,"",50.00,0,"Source",1,1,1,66,"16:45:53"\n')
         self.assertEqual(compare_exports(plan, [read_export(path)]), [])
+        for stamp_bytes in (b"^mN\x8d", b'p"P,'):                     # both can happen: EVOware's stamp is any four bytes
+            path.write_bytes(path.read_bytes().replace(b'"x"', b'"' + stamp_bytes + b'"'))
+            self.assertEqual(compare_exports(plan, [read_export(path)]), [])
+            path.write_bytes(path.read_bytes().replace(b'"' + stamp_bytes + b'"', b'"x"'))
         self.assertEqual(len(compare_exports(plan, [])), 1)
         self.assertRegex(export_step(write_steps(plan), plan), r"^Export\(0,32,1,0,2,\d+,\d+,\d+,\d+,1\);$")
         path.write_text("nothing")
@@ -403,6 +407,103 @@ class FactorVolumes(unittest.TestCase):
             self.assertEqual(run_volume_script(FACTOR_VBS, values), {}, change)      # the script raised
             stand_in(values)
             self.assertEqual(values["csvOk"], 0, change)
+
+
+@unittest.skipUnless(Config().database.is_dir(), "needs EVOware's files")
+class ReadPlates(unittest.TestCase):
+    """8 channels, one to three read plates for each sample plate."""
+
+    def ready(self, reads=1, samples=(20, 0, 0), factor=100, **answers):
+        helper = Helper()
+        asked = helper.template("dilution")
+        part = asked["parts"][0]
+        part.update(reads=reads, factor={**part["factor"], "default": factor})
+        for plate, n in zip(part["plates"], samples):
+            plate["samples"] = n
+        parts, plan = helper.method_plan(asked)
+        folder = helper.config.scripts / actions.SCRIPT_SUBFOLDER
+        flat, stopped = replay(one_script(parts), plan, stand_ins(folder, parts, plan), {}, answers)
+        return parts[0], stopped, read_steps_back(flat, plan)
+
+    key = staticmethod(lambda moves: sorted((t.source, t.source_pos, t.dest, t.dest_pos, round(t.volume_ul, 2)) for t in moves))
+
+    def test_every_read_plate_gets_the_same(self):
+        for reads, factor in ((1, 100), (2, 100), (3, 50), (2, 120), (3, 1600)):
+            part, stopped, (got, tips) = self.ready(reads, (12, 0, 0), factor)
+            self.assertEqual((stopped, tips), (False, part.tips))
+            self.assertEqual(self.key(got), self.key(part.transfers))
+            plates = part.reads["DWP Stamp 1"]
+            self.assertEqual(plates, [f"OD Read Plate {n}" for n in range(1, reads + 1)])
+            wells = [sorted((t.source, t.source_pos, t.dest_pos, t.volume_ul) for t in got if t.dest == x) for x in plates]
+            self.assertTrue(all(w == wells[0] for w in wells))
+            self.assertEqual(tips, self.ready(1, (12, 0, 0), factor)[0].tips)            # more reads, no more tips
+
+    def test_answers_the_deck_cannot_do_stop_before_a_tip(self):
+        for answers in ({"nReads": 2, "samplesP2": 8}, {"nReads": 1.5}, {"nReads": 3, "dilutionFactor": 120}):
+            self.assertEqual(self.ready(**answers)[1:], (True, ([], 0)), answers)
+        self.assertFalse(self.ready(nReads=3)[1])
+        for bad in ({"reads": 4}, {"reads": 2, "samples": (8, 8, 0)}, {"reads": 3, "factor": 120}):
+            with self.assertRaises(EvoError, msg=bad):
+                self.ready(**bad)
+
+
+class Screening(unittest.TestCase):
+    TEMPLATE = {"name": "Dilute", "worktable": "deck.esc", "parts": [{"do": "dilute_samples", "plates": [{"dest": "A"}, {"dest": "B"}]}]}
+    EIGHT = {"head": 8, "plates": 2, "samples": 20, "reads": 1, "dilution_factor": 200}
+
+    def fields(self, **answers):
+        return [q["field"] for q in intake.screen(answers, self.TEMPLATE)["missing"]]
+
+    def test_asks_what_a_scientist_would_be_asked(self):
+        self.assertEqual(self.fields(), ["head", "plates", "reads", "dilution_factor"])
+        self.assertEqual(self.fields(head="8 channels"), ["plates", "samples", "reads", "dilution_factor"])
+        self.assertEqual(self.fields(head=96), ["roma", "plates", "reads", "dilution_factor"])
+
+    def test_answers_go_into_the_request(self):
+        done = intake.screen({**self.EIGHT, "samples": [20, 8], "start": "api"}, self.TEMPLATE)
+        part = done["spec"]["parts"][0]
+        self.assertEqual((done["action"], done["spec"]["unattended"], part["reads"], part["factor"]["default"]), ("create_method_script", True, 1, 200))
+        self.assertEqual([p["samples"] for p in part["plates"]], [20, 8])
+        self.assertEqual([p["samples"] for p in intake.screen({**self.EIGHT, "plates": 1}, self.TEMPLATE)["spec"]["parts"][0]["plates"]], [20, 0])
+        done = intake.screen({"head": "MCA96", "roma": False, "plates": 2, "reads": 2, "dilution_factor": 5, "format": 384}, self.TEMPLATE)
+        self.assertEqual((done["action"], done["spec"]["roma"], done["spec"]["total_ul"], done["spec"]["factor"]["low"]), ("create_mca_dilution", False, 100, 5))
+        self.assertNotIn("unattended", done["spec"])
+        for said, means in (("Yes", True), ("no", False)):
+            self.assertIs(intake.screen({"head": 96, "roma": said, "plates": 1, "reads": 1, "dilution_factor": 20}, self.TEMPLATE)["spec"]["roma"], means)
+
+    def test_bad_answers(self):
+        for bad in ({"head": 4}, {"plates": 3}, {"plates": 1.5}, {"reads": 4}, {"samples": [8]}, {"samples": 97}, {"reads": True},
+                    {"dilution_factor": "lots"}, {"format": 384}, {"start": "later"}, {"plates": float("nan")}):
+            with self.assertRaises(EvoError, msg=bad):
+                intake.screen({**self.EIGHT, **bad}, self.TEMPLATE)
+
+
+class MovesFile(Offline):
+    HEAD = "source,source_well,dest,dest_well,volume_ul\n"
+
+    def made(self, text):
+        path = self.config.database / "moves.csv"
+        path.write_text(text)
+        request = spec([], moves_csv=str(path))
+        del request["transfers"]
+        return self.helper.create_worklist(request)
+
+    def test_labels_wells_and_volumes_come_from_the_file(self):
+        done = self.made(self.HEAD + "Source,A1,Dest,B1,50\nBuffer,,Dest,9,20.5\nSource,B1,Dest,C1,0\n")
+        self.assertEqual([x.split(";")[:7] for x in done["lines"] if x[0] in "AD"],
+                         [["A", "Source", "", "Plate", "1", "", "50"], ["D", "Dest", "", "Plate", "2", "", "50"],
+                          ["A", "Buffer", "", "Trough", "2", "", "20.5"], ["D", "Dest", "", "Plate", "9", "", "20.5"]])
+        self.assertIn("Dest C1", done["checks"][-1]["detail"])
+        self.assertEqual(self.made("dest,dest_well,volume_ul,source,source_well\nDest,A1,5,Source,H12\n")["problems"], 0)
+
+    def test_bad_files_name_the_line(self):
+        for row, words in (("Nope,A1,Dest,A1,5", "line 2.*Nope"), ("Source,A13,Dest,A1,5", "A13"), ("Source,,Dest,A1,5", "source_well"),
+                           ("Source,A1,Dest,A1,", "volume_ul"), ("Source,A1,Dest,A1,-1", "not a volume"), ("Source,A1,Dest,A1,nan", "not a volume"),
+                           ("Source,A1,Dest,A1,5\nSource,1,Dest,A1,5", "line 3.*line 2"), ("Source,A1,Dest,A1,0", "no moves"), ("Source,A1,Dest", "3 values")):
+            with self.assertRaisesRegex(EvoError, words, msg=row):
+                self.made(self.HEAD + row + "\n")
+        with self.assertRaisesRegex(EvoError, "must start with"):
+            self.made("tube,well\n1,A1\n")
 
 
 class SplitVolumes(Offline):
@@ -609,6 +710,23 @@ class Mca96(unittest.TestCase):
                 wells[t.dest, t.dest_pos] = wells.get((t.dest, t.dest_pos), 0) + t.volume_ul
             self.assertEqual({round(v, 2) for v in wells.values()}, {total})
 
+    def test_read_plates(self):
+        for form, factor, plates, reads, first in ((96, 100, 2, 2, 1), (96, 200, 1, 3, 1), (384, 20, 4, 3, 1), (384, 100, 3, 2, 12)):
+            for roma in (True, False):
+                spec = dict(format=form, factor=factor, plates=plates, reads=reads, first_tips=min(first, 16 if roma else 10), roma=roma)
+                want, got = self.moved(**spec)                              # 12 and 10: the tips run out and are loaded again
+                self.assertEqual(mca.differences(want, got), [], spec)
+                self.assertEqual({len(x) for x in mca.reads_map(spec).values()}, {reads})
+        self.assertEqual(mca.reads_map({"format": 96, "plates": 2, "reads": 2, "roma": True})["Sample Plate 2"], ["Read Plate 96 3", "Read Plate 96 4"])
+
+    def test_menu_answers_the_deck_cannot_do(self):
+        spec = {"format": 96, "roma": True}
+        steps, tips = mca.dilution_steps(spec, MCA_KINDS, self.folder), mca.tips_for(spec)
+        subs = {str(self.folder / f): x for f, x in zip(tips.files[1:], (mca.tips_on_steps(tips), mca.tips_off_steps(tips)))}
+        for answers in ({"nPlates": 2, "nReads": 3}, {"nReads": 1.5}, {"nPlates": 2.5}, {"nReads": 3, "dilutionFactor": 101}):
+            self.assertEqual(replay(steps, None, {}, subs, answers), ([], True), answers)
+        self.assertFalse(replay(steps, None, {}, subs, {"nPlates": 2, "nReads": 2})[1])
+
     def test_print_names_plates_and_wells(self):
         words = "\n".join(mca.contents(mca.dilution_steps({"format": 384, "plates": 4, "roma": True}, MCA_KINDS, self.folder), MCA_KINDS))
         for expected in ("Aspirate volBufferR uL from Buffer\n", "to Read Plate 384, head's A1 on B2", "Mix volMix uL in Read Plate 384, head's A1 on A2, 3 times"):
@@ -627,7 +745,7 @@ class Mca96(unittest.TestCase):
             self.moved(lambda s: [x.replace("volSampleR,22", "volBufferR,22") for x in s], format=96, factor=10)
         with self.assertRaises(EvoError):         # tips never dropped
             self.moved(lambda s: [x for x in s if "tips-off" not in x], format=96, factor=10)
-        for bad in ({"factor": 5000}, {"plates": 5}, {"format": 1536}, {"first_tips": 17}, {"factor": {"default": 5}}):
+        for bad in ({"factor": 5000}, {"plates": 5}, {"plates": 2, "reads": 3}, {"reads": 4}, {"factor": 101, "reads": 3}, {"format": 1536}, {"first_tips": 17}, {"factor": {"default": 5}}):
             with self.assertRaises(EvoError):
                 mca.dilution_steps({"format": 96, "roma": True, **bad}, MCA_KINDS, self.folder)
 

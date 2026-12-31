@@ -26,7 +26,7 @@ def load(path: Path) -> dict:
         return spec
     if "format" in spec or ("racks" in spec and "tubes_csv" not in spec):
         return spec
-    for key in ("csv", "concentrations", "tubes_csv"):    # relative to the request's own folder
+    for key in ("csv", "concentrations", "tubes_csv", "moves_csv"):    # relative to the request's own folder
         if key in spec:
             spec[key] = str((path.parent / spec[key]).resolve())
             return spec
