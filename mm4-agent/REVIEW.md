@@ -409,7 +409,16 @@ maximum across slots, because the passes of one step run back to back
 on one plate and nothing waits on them. The VIs became two-dimensional
 and carry two delimiters, `+` between slots and `~` between passes.
 
-**Not yet run.** See "the user level" below.
+**PASS, 30 Dec 2026**, build `9f071c68`: `result=Success`, 9 of 9
+methods completed, 0 failed steps, 15 transfers in order, the aspirate
+volumes exactly `1000,1000,500,700,1000,1000,500,700,1000,1000,1000,
+800,1000,1000,500`, and 4 tip loads against those 15 transfers. Plate 1
+did three passes at step 1 where plate 2 did one, and two against plate
+2's three at step 3, which is the out-of-phase case the fixtures exist
+for. Change one volume in the library and the check reports the exact
+pass it differs at.
+
+Check 5 -- open it in MM4, save there, run again -- has not been done.
 
 ### A question for you: the small last pass
 
@@ -433,20 +442,19 @@ under the nominal 1250 rather than a measured working volume. Every
 split is derived from it, so the real figure changes the method, the
 script and the checks together.
 
-### The user level
+### The user level, resolved
 
 MM4 restarted into user level `User`. Every method this generator
 writes inherits `UserPermission = False` from the NGS worktable
 template it copies, and MM4 refuses those at the User level with
 `MethodPermissionLevelNotUser` -- `StartMethod` returns it and nothing
-is written to the log at all. The remote API cannot log in, and no
-password is typed from here.
+is written to the log at all, which is a failure with no trace to
+read afterwards.
 
-Either log in as Manager or Administrator when you are back, or say the
-word and the generator will set `UserPermission = True` on the methods
-it writes. That is the driver and its vacuum submethods and nothing
-else: no workspace setting, no user level, no password, your own
-methods untouched.
+Resolved: with your approval the generator now sets `UserPermission =
+True` on the methods it writes -- the driver and its vacuum submethods
+and nothing else. No workspace setting, no user level, no password,
+your own methods untouched.
 
 ### Three checks that were not checking
 

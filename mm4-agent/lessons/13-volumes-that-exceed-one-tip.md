@@ -126,10 +126,57 @@ run: with the right deck it passes; with `deck-partial.txt` it reports
 changed from 700 to 650 it reports `first difference at 0: got 700.0,
 wanted 650.0`.
 
-## Status
+## PASS, 30 Dec 2026, build `9f071c68`
 
-**Built, checked statically, not yet run.** MM4 restarted into user
-level `User`, and a method whose `UserPermission` is `False` -- which
-every method generated here inherits from the worktable template it
-copies -- is refused with `MethodPermissionLevelNotUser`. The remote
-API cannot log in and no password is typed here. See REVIEW.md.
+`result=Success`, **9 of 9 methods completed**, 0 failed steps, and
+every expectation above met exactly:
+
+* **30 visits = 15 transfers**, in the order `expected_transfers`
+  gives;
+* the aspirate volumes, in order:
+  `1000, 1000, 500, 700, 1000, 1000, 500, 700, 1000, 1000, 1000, 800,
+  1000, 1000, 500` -- the predicted sequence, character for character,
+  including the 800 that is `1800 - 1000` and the three 1000s of
+  `BIG2`'s step 3;
+* **4 tip loads and 4 ejects** against 15 transfers, so the passes
+  reused their tips and the head ended empty;
+* plates 3 and 4 never touched.
+
+The script's own plan line, before anything moved:
+
+    AGENT_Protocol plan: plate 1 BIG1 = 1:01 2500uL in 3 passes
+    (1000+1000+500) x2 Standard_Vac, 2:02 700uL x1 Standard_Vac, ...
+
+And the out-of-phase step, which is the one that matters:
+
+    AGENT_Protocol k=3 ... Cur_Passes = 2+3+&+&
+
+Plate 1 did two passes and plate 2 did three, in the same round of the
+slot loop, having been 3 and 1 at step 1. The counter is reset on
+re-entry, which is what the two protocols were built to show.
+
+The VI lengths are logged too -- 4171 characters at step 3, the longest
+-- so a variable silently truncated would be visible rather than
+showing up as a VI that parses and pipettes the wrong wells.
+
+**The check is not vacuous.** Against this same log with `BIG1`'s first
+volume changed from 2500 to 2400, it reports
+`first difference at 2: got 500.0, wanted 400.0`.
+
+### Check 5 is outstanding
+
+The method has not been opened in MM4, saved there and run again. MM4
+did *load* it, which proves it parses, but the save half is untested
+for the new steps -- all of which (`Begin Loop`, `Loop Until`,
+`ListParser`, `Comment`, `Aspirate`, `Dispense`) have round-tripped in
+earlier tasks, so the risk is small. It is deferred, not skipped.
+
+### How it was allowed to run
+
+MM4 was at user level `User`, and a method whose `UserPermission` is
+`False` -- which every method generated here inherits from the
+worktable template it copies -- is refused with
+`MethodPermissionLevelNotUser`, with nothing written to the log at all.
+Cyrus approved setting `UserPermission = True` on the methods this
+generator writes: the driver and its vacuum submethods, and nothing
+else.

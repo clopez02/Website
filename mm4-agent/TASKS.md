@@ -108,7 +108,7 @@ same problem, the agent stops and reports.
 | 9 | **Let us decide.** Written requests where the agent picks native, worklist or both, with the right answer agreed with Cyrus first | All | **Done, 2026-12-29**. Two of six picks were wrong and Cyrus corrected them; the result is a C#-built VI from a plate picker. [`lessons/10`](lessons/10-picking-the-output.md) |
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 | 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
-| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Built and statically checked 2026-12-30; the run is waiting on MM4's user level.** [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
+| 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the split volumes exact, 4 tip loads against 15 transfers. Check 5 outstanding. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
 
 ## Why task 0 is not a formality
 
@@ -206,31 +206,27 @@ Three things the exercise turned up that the brief did not name:
 
 ## Task 12 -- where it stands
 
-The pass loop, the two-delimiter lists, the split, the fixtures and the
-checker are all written and the suite passes. What has not happened is
-the thing that makes it count: **the method has not been run.**
-
-MM4 restarted this evening into user level `User`. Every method this
-generator writes inherits `UserPermission = False` from the worktable
-template it copies, so `StartMethod` comes back
-`MethodPermissionLevelNotUser` and nothing runs. Two ways out, and the
-choice is Cyrus's:
-
-1. He logs in as Manager or Administrator in MM4. Nothing in the repo
-   changes.
-2. The generator sets `UserPermission = True` on the methods it writes
-   -- the driver and its vacuum submethods, and nothing else. No
-   workspace setting, no user level, no password, and his own methods
-   untouched.
-
-Once it runs:
+**Passed on 2026-12-30**, build `9f071c68`.
+[`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) has the run
+and what it proves. To rebuild and re-check:
 
 ```
 python examples/task11_driver.py --deck=deck-big.txt
-powershell -File tools/mm4_remote_run.ps1 -Key <key> -Method "AGENT Task11 Driver.met" -WaitSeconds 150
+powershell -File tools/mm4_remote_run.ps1 -Key <key> -Method "AGENT Task11 Driver.met" -WaitSeconds 180
 python examples/task12_check.py --deck=deck-big.txt
 ```
 
-The checker is already known to bite: it passes against the recorded
-task 11 run and fails, naming the first difference, against a wrong
-deck or a single changed volume.
+**Still open:**
+
+- **Check 5** -- open the method in MM4, save it there, run it again.
+  MM4 loaded it, so it parses; the save half is untested for the new
+  steps.
+- **The small last pass.** 1001 uL at a 1000 uL tip is a full tip and
+  then 1 uL. Full-tips-first is Cyrus's EVO shape and is what this
+  does; an even split never produces one. His call, asked and not yet
+  answered.
+- **`TIP_CAPACITY = 1000`** is a placeholder under the nominal 1250 of
+  the DDX-96-1250F, which is itself a placeholder definition.
+- **The fixtures** `BROKEN`, `MASK8`, `BIG1` and `BIG2` are still in
+  the shipped library and should come out before it goes near an
+  instrument.

@@ -81,6 +81,7 @@ def build_submethod(vacuum: str, slot: int, template: Method,
     station = C.vacuum_station(slot)
     m = Method()
     m.properties = dict(template.properties)
+    m.properties["UserPermission"] = True
     m.only_properties = template.only_properties
     m.worktable_maps = template.worktable_maps
     m.steps = [
@@ -118,6 +119,16 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     names = names or tuple(b.name if b else P.SKIP for b in batch)
     m = Method()
     m.properties = dict(template.properties)
+    # Runnable at the User level, which the template it inherits from is
+    # not. MM4 refuses a method whose UserPermission is False with
+    # "MethodPermissionLevelNotUser" unless somebody has logged in as
+    # Manager or Administrator, and the remote API cannot log in -- so
+    # an unattended run depends on whoever used MM4 last.
+    #
+    # It is a property of THIS generated training method and nothing
+    # wider: no workspace setting, no user level, no password. Cyrus's
+    # own methods keep whatever they have.
+    m.properties["UserPermission"] = True
     m.only_properties = template.only_properties
     m.worktable_maps = template.worktable_maps
 
