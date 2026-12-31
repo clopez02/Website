@@ -1,0 +1,37 @@
+{
+  "a": {
+    "strokes": [
+      40.0,
+      40.0,
+      40.0
+    ],
+    "source": "MP01",
+    "places": [
+      "OD_Active",
+      "Handoff_Read"
+    ]
+  },
+  "b": {
+    "strokes": [
+      50.0
+    ],
+    "source": "MP02",
+    "places": [
+      "CC_Active",
+      "Handoff_Read"
+    ]
+  },
+  "c": {
+    "strokes": [
+      50.0,
+      50.0,
+      50.0,
+      50.0
+    ],
+    "source": "MP01",
+    "places": [
+      "CC_Active",
+      "Handoff_Read"
+    ]
+  }
+}

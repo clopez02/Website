@@ -87,7 +87,8 @@ in HSL in the meantime.
 | 10 Error handling | **part done**: all three failures forced and run, and an aborted run now ejects its tips; the planned recovery is waiting on a decision | `lessons/10-errors.md` |
 | 11 Submethods with parameters | **passed**: task 8's maths in one call, identical transfers on all 7 factors, 14 steps shorter | `lessons/11-submethods.md`, `tools/t11_check.py` |
 | 12 A library of modules | **started**: module 3, readings to normalization volumes, runs and matches the Python on all 8 wells | `lessons/12-modules.md` |
-| 13 onwards | not started | - |
+| 13 Workcell method from a file | **passed**: three parameter sets, three traces matching what was written before the runs, no dialog, and a bad file refused | `lessons/13-workcell-file.md` |
+| 14 | not started | - |
 
 Task 1 asked which of four native-file edits survive, because that decided how tasks 2 to
 13 would be built. The answer is the first route: **the agent writes complete native
@@ -129,7 +130,7 @@ so there was nothing to probe it with; it belongs with task 9.
 | 10 | Error handling: missing tips, unreachable plate, operator abort | part done: the three failures run; recovery open |
 | 11 | Submethods that take parameters | passed, editor-native |
 | 12 | A library of callable modules, chained end to end | started: 1 of 5 modules |
-| 13 | Workcell method, parameters from a file or the workcell database | not started |
+| 13 | Workcell method, parameters from a file or the workcell database | passed from a file; the database not touched |
 | 14 | Volumes bigger than one transfer, and keeping the tip when the wells repeat | not started |
 
 ### 0. Practice worktable

@@ -55,6 +55,7 @@ the VENUS licence terms before publishing them.
 - `worklists/` - the CSVs task 7 is run against: one good, four that must be refused.
 - `modules/` - the files task 12's modules hand each other: `readings.csv` in,
   `normalization.csv` out.
+- `workcell/` - task 13's parameter file: one row, and the whole run follows it.
 - `methods/T02_Native/` to `methods/T11_Native/` - tasks 2 to 11 as methods the Method
   Editor opens, every one of them run in simulation.
 - `methods/` - a copy of everything the generator wrote into
