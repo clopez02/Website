@@ -147,6 +147,17 @@ def read_tip_loads(database: Path, name: str) -> list[tuple[float, float, float,
     return loads
 
 
+def read_syringe(database: Path) -> float:
+    """What the smallest LiHa syringe holds, less the 10 uL of air a script takes up with new tips.
+
+    EVOware stopped a 1000 uL transfer with this PC's 1000 uL syringes: "27.12 uL too much in
+    diluter". It allows a little more than this, but by how much is not documented."""
+    path = database / "evoware.inf"
+    text = path.read_text(encoding="cp1252") if path.is_file() else ""
+    found = re.search(r"\[LihaMachine\][^\[]*?DilutorVolume=([\d.;]+)", text)
+    return min(float(x) for x in found[1].split(";") if x) - 10 if found else float("inf")
+
+
 def well_index(well: object, kind: LabwareType) -> int:
     """'B3' or 18 -> position counted from 1, down each column, as EVOware does."""
     text = str(well).strip().upper()

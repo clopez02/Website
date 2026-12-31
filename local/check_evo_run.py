@@ -9,8 +9,8 @@ from pathlib import Path
 
 from evo_helper.actions import Helper
 from evo_helper.concentrations import expand
-from evo_helper.plan import make_plan
 from evo_helper.runlog import compare, read_run
+from evo_helper.plan import groups
 from run_evo import load
 
 helper = Helper()
@@ -39,7 +39,8 @@ elif "csv" in spec:
     plan, *_, samples = helper.csv_plan({**spec, **({"samples": int(sys.argv[3])} if len(sys.argv) > 3 else {})})
     tips = -(-samples // plan.channels) * plan.channels
 else:
-    plan, tips = make_plan(expand(spec)[0], config), None
+    plan = helper.worklist_plan(expand(spec)[0])
+    tips = len(groups(plan.transfers))
 run = read_run(log, plan)
 problems = compare(plan, run, tips, mixes) + ([] if run["finished"] else ["the log has no end of script"])
 print(f"{run['script']}: {len(run['transfers'])} transfers, {len(run['tips'])} tips, "

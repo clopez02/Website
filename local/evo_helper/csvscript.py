@@ -51,11 +51,11 @@ def read_csv(path: Path, samples: int | None, plate: LabwareType) -> tuple[int, 
 
 
 def limits(plan: Plan) -> tuple[float, float]:
-    """Smallest and largest volume the liquid class and the tip both allow."""
+    """Smallest and largest volume the liquid class, the tip and the syringe all allow."""
     ranges = [(lo, hi) for kind, lo, hi in plan.liquid_ranges if kind == "DiTi"]
     if not ranges:
         raise EvoError(f"{plan.liquid_class} has no settings for disposable tips.")
-    capacity = plan.types[plan.tip_type].tip_capacity_ul
+    capacity = plan.holds_ul
     top = min(capacity, max(hi for _, hi in ranges) - 0.01)
     for lo, hi, offset, factor, air in sorted(plan.tip_loads, reverse=True):
         fits = min((capacity - air - offset) / factor, hi - 0.01)

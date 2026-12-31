@@ -4,7 +4,7 @@ Format: EVOware 2.8 help, 15.27.2. Positions count from 1, down each column.
 """
 from __future__ import annotations
 
-from .plan import Plan, Transfer
+from .plan import Plan, Transfer, groups
 from .worktable import EvoError
 
 
@@ -14,9 +14,9 @@ def num(value: float) -> str:
 
 def write_gwl(plan: Plan) -> str:
     lines = []
-    for n, t in enumerate(plan.transfers):
+    for n, group in enumerate(groups(plan.transfers)):       # one tip for a group: the W comes after its last pass
         tip = n % plan.channels
-        for kind, label, pos in (("A", t.source, t.source_pos or tip + 1), ("D", t.dest, t.dest_pos)):
+        for t, kind, label, pos in ((t, *x) for t in group for x in (("A", t.source, t.source_pos or tip + 1), ("D", t.dest, t.dest_pos))):
             rack = plan.placed[label].type
             for text in (label, rack, plan.liquid_class):
                 if len(text) > 32 or ";" in text:

@@ -21,10 +21,11 @@ from .method import EVEN_VBS, build, one_script, parent, replay, stand_ins
 from .dilution import BASE_DF, TOTAL_UL
 from .factor import FACTOR_VBS, SAMPLE_TIP
 from .csvscript import VBS, limits, play, read_csv, run_vbs, write_csv_steps
-from .plan import add_tool, make_plan, questions, worktable_path
+from .plan import add_tool, groups, make_plan, questions, worktable_path
 from .recommend import recommend
 from .report import compare_exports, export_step, in_words, printout, read_export
 from .runlog import START, compare, read_run
+from .split import SPLIT_VBS, split_plan
 from .script import loader_steps, read_steps_back, write_steps
 from .tubes import transfers as tube_transfers
 from .worklist import read_gwl, write_gwl
@@ -37,7 +38,7 @@ ACTIONS = {
     "recommend_output": "whether a worklist, a native script or the API fits, and why",
     "create_worklist": "write and check an EVOware worklist (.gwl)",
     "create_worklist_script": "write a worklist, and a small native script that loads and runs it",
-    "create_method_script": "write a native script from parts (normalize from a CSV, serial dilution, "
+    "create_method_script": "write a native script from parts (normalize from a CSV, volumes over one transfer from a CSV, serial dilution, "
                             "dilute samples by a factor, stamp), with every question in one menu at the start",
     "create_tube_worklist": "write a worklist that moves tubes to a plate, from a file or one to one",
     "create_mca_dilution": "write a script that dilutes whole plates with the MCA96, into 96 or 384 well plates, "
@@ -108,14 +109,14 @@ class Helper:
 
     def create_worklist(self, spec: dict) -> dict:
         spec, flagged = expand(spec)
-        plan = make_plan(spec, self.config)
+        plan = self.worklist_plan(spec)
         text = write_gwl(plan)
         output_id, stem = self._name(plan.name)
         path = self.config.worklist_out / f"{stem}.gwl"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("latin-1"))
         got = read_gwl(path.read_bytes().decode("latin-1"), plan)
-        report = run_checks(plan, got, len(got))
+        report = run_checks(plan, got, len(groups(got)))
         if flagged:
             report["checks"].append({"name": "not_pipetted", "status": "warning",
                                      "detail": f"{len(flagged)} wells left out. " + " ".join(flagged)})
@@ -123,11 +124,16 @@ class Helper:
                             f"In the Script Editor, on the worktable {plan.worktable.name}, add a Worklist step, "
                             f"load this file, and set Get DiTi to {plan.tip_type}.")
 
+    def worklist_plan(self, spec: dict):
+        """With `well_max_ul`, what the destination wells hold, volumes over one transfer are split."""
+        plan = make_plan(spec, self.config)
+        return split_plan(plan, float(spec["well_max_ul"]), spec.get("max_transfer_ul")) if spec.get("well_max_ul") else plan
+
     def create_worklist_script(self, spec: dict) -> dict:
         done = self.create_worklist(spec)
         if done["problems"]:
             raise ActionError("Not written: the worklist has problems.")
-        plan = make_plan(expand(spec)[0], self.config)
+        plan = self.worklist_plan(expand(spec)[0])
         report = {k: done[k] for k in ("problems", "gaps", "checked_by")} | {"checks": list(done["checks"])}
         return self._save(plan, loader_steps(plan, Path(done["path"])), report)
 
@@ -195,13 +201,13 @@ class Helper:
         steps = one_script(parts) if len(parts) == 1 else parent(parts, files)
         steps += [export_step(steps if len(parts) == 1 else [s for p in parts for s in p.steps], plan)]
         flat, stopped = replay(steps, plan, stand_ins(folder, parts, plan), dict(zip(map(str, files), [p.steps for p in parts])))
-        fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(8))
+        fetched = Counter(s.split('"')[1] for s in flat if s.startswith("GetDITI2(") for _ in range(int(re.match(r"GetDITI2\((\d+)", s)[1]).bit_count()))
         report = run_checks(plan, *read_steps_back(flat, plan), fetched)
         if report["problems"] or stopped:
             raise ActionError("Not written: " + (" ".join(
                 c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
         folder.mkdir(exist_ok=True)
-        for vbs in (VBS, EVEN_VBS, FACTOR_VBS):
+        for vbs in (VBS, EVEN_VBS, FACTOR_VBS, SPLIT_VBS):
             (folder / vbs.name).write_bytes(vbs.read_bytes())
         if len(parts) > 1:
             for part, file in zip(parts, files):

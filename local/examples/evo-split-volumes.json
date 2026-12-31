@@ -1,0 +1,19 @@
+{
+  "name": "Volumes over one transfer",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Water free dispense",
+  "tips": {
+    "type": "DiTi 1000ul Filter LiHa",
+    "channels": 8
+  },
+  "waste": "Waste",
+  "parts": [
+    {
+      "do": "split",
+      "csv": "evo-split-volumes-96.csv",
+      "source": "BS4",
+      "dest": "Intermediate Plate",
+      "well_max_ul": 2000
+    }
+  ]
+}

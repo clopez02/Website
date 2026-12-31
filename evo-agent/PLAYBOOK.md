@@ -134,19 +134,29 @@ Cyrus counts VBScript as native when it reads lines from a file or loads data
 
 ## Sample count, dropouts and split volumes
 
-From Cyrus (2026-12-29), from their own EVO methods. *Untested here*, so test each one against the log or EVOware's
-exported reports before relying on it.
+The first two points are from Cyrus (2026-12-29), from their own EVO methods. The rest was tested on 2026-12-30 with small
+probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
 
 - **EVOware's sample count goes down the columns (portrait).** That is fine, because reformatting and cherry picking go
   in worklists.
 - **A dropout stays in the count, with a volume of 0.** With A2 missing from a full plate, a count of 95 skips H12, not
-  A2. Keep n = 96 and write 0 uL for A2.
-- **A split volume can use the count up early.** When a volume is over one transfer, the inner loop runs
-  `ceiling(volume / volMaxTransfer)` times. With n = 96 and two passes, the script may stop after 48 samples.
-- **Cyrus's fix:** set the count inside the plate loop only. It is 8, except in the last column when that is partial:
-  then it is n % 8 (n = 12 gives 4). Set it again after the split volume loop. When n % 8 is 0, the last column is a full 8.
-- EVOware's expressions have no ceiling, so the number of passes needs a VBScript.
-- **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume.
+  A2. Keep n = 96 and write 0 uL for A2. *Ran:* a channel with 0 uL still counts as a sample. Our script refuses a count
+  that would leave out a well with a volume.
+- **The sample count is the variable `SAMPLE_CNT`.** While it is above 0, steps use only that many tips, Get DiTis and Drop
+  DiTis included. So 12 samples take 8 + 4 tips, where 0 uL channels would take 16. -1 switches it off. *Read, help
+  14.1.4.18, and ran.*
+- **Every End Loop takes off the tips in use, the inner loop's too, and ends the loop when nothing is left.** *Ran:*
+  - With 32 samples and two passes for each column, the script stopped after 16. So 96 would stop after 48, as Cyrus said.
+  - Set to 8 once for each column, the inner loop ended after its first pass. **The second pass never happened, and there
+    was no error.** Setting it again after the inner loop, or at the start of each pass, does not help.
+- **What works:** set the count to the tips in this column right before Get DiTis, before the pipetting steps of each pass,
+  and before Drop DiTis. Set it to -1 right before each End Loop. The loops then end on their own numbers. *Ran.*
+- EVOware's expressions have no ceiling, so a VBScript gives the number of passes and the last column's tips.
+- **Split in equal parts**, not full loads and a rest: 1500 uL is 2 x 750. A rest can be too small to pipette.
+- **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume. *Ran, native
+  and worklist.* In a worklist, leave out the `W;` until the well is full: EVOware then keeps the tips, and still groups up
+  to 8 channels in each pass.
+- A split hides a volume that is simply wrong, so the request has to say what the well holds (`well_max_ul`). Ask for it.
 
 ## Liquid classes and tips
 
@@ -161,8 +171,12 @@ exported reports before relying on it.
   more than the tip holds. For `Water free dispense` in a 210 uL tip the most is
   192.55 uL. The helper's first check missed this, and a 193.8 uL transfer
   stopped a run half way. *Ran.*
+- **The syringe has a limit too.** *Ran.* This PC has 1000 uL syringes (`DilutorVolume` in `evoware.inf`), and 1000 uL in a
+  1000 uL tip stopped with "27.12 uL too much in diluter": the extra liquid and the air have to fit as well. The helper now
+  allows 944.59 uL for `Water free dispense`, a little less than EVOware would. EVOware finds this before a run for fixed
+  volumes in a worklist, but only during the run for volumes from a file.
 - Cancelling a run leaves the tips on the arm, and the next script then shows red:
-  "DiTi already mounted". Clear it with Direct commands, Drop DiTis. *Ran.*
+  "DiTi already mounted". Clear it with Direct commands, Drop DiTis, or run a script with only a Drop DiTis step. *Ran.*
 
 ## Simulating
 

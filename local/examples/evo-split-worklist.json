@@ -1,0 +1,90 @@
+{
+  "name": "Split volumes worklist",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Water free dispense",
+  "tips": {
+    "type": "DiTi 1000ul Filter LiHa",
+    "channels": 8
+  },
+  "waste": "Waste",
+  "well_max_ul": 2000,
+  "transfers": [
+    {
+      "source": "Mother Plate 1",
+      "source_well": "A1",
+      "dest": "Mother Plate 2",
+      "dest_well": "A1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "B1",
+      "dest": "Mother Plate 2",
+      "dest_well": "B1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "C1",
+      "dest": "Mother Plate 2",
+      "dest_well": "C1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "D1",
+      "dest": "Mother Plate 2",
+      "dest_well": "D1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "E1",
+      "dest": "Mother Plate 2",
+      "dest_well": "E1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "F1",
+      "dest": "Mother Plate 2",
+      "dest_well": "F1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "G1",
+      "dest": "Mother Plate 2",
+      "dest_well": "G1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "H1",
+      "dest": "Mother Plate 2",
+      "dest_well": "H1",
+      "volume_ul": 1500
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "B2",
+      "dest": "Mother Plate 2",
+      "dest_well": "B2",
+      "volume_ul": 2000
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "C2",
+      "dest": "Mother Plate 2",
+      "dest_well": "C2",
+      "volume_ul": 1000
+    },
+    {
+      "source": "Mother Plate 1",
+      "source_well": "D2",
+      "dest": "Mother Plate 2",
+      "dest_well": "D2",
+      "volume_ul": 1000.01
+    }
+  ]
+}

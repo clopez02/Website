@@ -30,11 +30,12 @@ from evo_helper.concentrations import volumes as from_concentrations    # noqa: 
 from evo_helper.dilution import math_steps, settings, volumes   # noqa: E402
 from evo_helper.runlog import _finished, compare, read_run    # noqa: E402
 from evo_helper.config import Config                                          # noqa: E402
-from evo_helper.plan import Transfer, make_plan                                         # noqa: E402
+from evo_helper.plan import Transfer, groups, make_plan                                         # noqa: E402
 from evo_helper.method import EVEN_VBS, Question, build, one_script, parent, replay, set_var, stand_ins    # noqa: E402
 from evo_helper.recommend import FACTS, recommend                             # noqa: E402
 from evo_helper.script import loader_steps, read_selection, read_steps_back, selection, write_steps    # noqa: E402
 from evo_helper.server import HelperHandler                                   # noqa: E402
+from evo_helper.split import SPLIT_VBS, parts_of, stand_in as split_stand_in    # noqa: E402
 from evo_helper.worklist import read_gwl, write_gwl                           # noqa: E402
 from evo_helper.worktable import (EvoError, LabwareType, checksum, checksum_ok, read_labware, read_tip_loads,  # noqa: E402
                                   read_steps, read_worktable, well_index)
@@ -373,16 +374,17 @@ class Reports(Offline):
 
 def run_volume_script(script, script_values):
     import subprocess
-    lines = [f'  d("{k}") = {v}' for k, v in script_values.items()]
+    text = {k: v for k, v in script_values.items() if isinstance(v, str)}
+    lines = [f'  d("{k}") = {v}' if k not in text else f'  d("{k}") = "{v}"' for k, v in script_values.items()]
     shim = "\n".join(["Option Explicit", "Class Host", "Public d", "Sub Class_Initialize", '  Set d = CreateObject("Scripting.Dictionary")',
                       *lines, "End Sub", "Function GetDoubleVariable(n)", "  GetDoubleVariable = CDbl(d(n))", "End Function",
-                      "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Sub Show", "  Dim k", "  For Each k In d.Keys",
+                      "Sub SetDoubleVariable(n, v)", "  d(n) = v", "End Sub", "Function GetStringVariable(n)", "  GetStringVariable = CStr(d(n))", "End Function", "Sub Show", "  Dim k", "  For Each k In d.Keys",
                       '    WScript.Echo k & "=" & d(k)', "  Next", "End Sub", "End Class", "Dim Evoware", "Set Evoware = New Host"])
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "t.vbs"
         path.write_text(script.read_text().replace("Option Explicit", shim, 1) + "\nEvoware.Show\n")
         done = subprocess.run([str(CSCRIPT), "//nologo", str(path)], capture_output=True, text=True, timeout=20)
-    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.split())}
+    return {k: float(v) for k, v in (x.split("=") for x in done.stdout.splitlines()) if k not in text}
 
 
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
@@ -403,14 +405,118 @@ class FactorVolumes(unittest.TestCase):
             self.assertEqual(values["csvOk"], 0, change)
 
 
+class SplitVolumes(Offline):
+    """Volumes over one transfer. The tip of the made-up deck does 3 to 200 uL."""
+
+    def ready(self, volumes, samples=None, source="Buffer", **over):
+        path = Path(self.config.database) / "big.csv"
+        path.write_text("well,volume_ul\n" + "".join(f"{'ABCDEFGH'[n % 8]}{n // 8 + 1},{v}\n" for n, v in enumerate(volumes)))
+        plan, folder = make_plan(spec(stamp(1)), self.config), Path("C:/EvoAgent")
+        made = build({"parts": [{"do": "split", "csv": str(path), "source": source, "dest": "Dest", "well_max_ul": 900,
+                                 "samples": samples, "max_transfer_ul": 180, **over}]}, plan, folder)
+        return plan, made, one_script(made), stand_ins(folder, made, plan), path
+
+    def test_parts_are_equal_and_add_up(self):
+        self.assertEqual(parts_of(1500, 1000), [750, 750])
+        self.assertEqual(parts_of(1000, 1000), [1000])
+        self.assertEqual(parts_of(1000.01, 1000), [500.01, 500])
+        self.assertEqual(parts_of(0, 1000), [])
+        for v in range(300, 200001, 777):
+            cut = parts_of(v / 100, 180)
+            self.assertAlmostEqual(sum(cut), v / 100)
+            self.assertLessEqual(max(cut), 180)
+
+    def test_every_well_gets_its_volume_and_tips_are_reused(self):
+        dropout = [450] * 8 + [0, 30, 181, 180, 700, 3, 50, 50] + [50] * 8 + [0] * 8 + [100] * 55 + [0] * 8 + [400]
+        for volumes, tips in ((([450] * 12), 12), (dropout, 88), ([50] * 95 + [700], 96), ([20], 1)):
+            for source in ("Buffer", "Source"):
+                plan, made, steps, vbs, _ = self.ready(volumes, source=source)
+                flat, stopped = replay(steps, plan, vbs, {})
+                got, used = read_steps_back(flat, plan)
+                self.assertEqual((stopped, used, made[0].tips), (False, tips, tips))
+                total = {}
+                for t in got:
+                    total[t.dest_pos] = total.get(t.dest_pos, 0) + t.volume_ul
+                    self.assertIn(t.source_pos, (0, t.dest_pos))
+                self.assertEqual({k: round(v, 2) for k, v in total.items()}, {n: v for n, v in enumerate(volumes, 1) if v})
+                self.assertEqual([vars(t) | {"liquid_class": ""} for t in got], [vars(t) for t in made[0].transfers])
+
+    def test_a_count_that_drops_a_well_is_refused(self):
+        full = [50, 0] + [50] * 94                    # B1 is missing. A count of 95 would leave out H12, not B1
+        with self.assertRaisesRegex(EvoError, "H12.*dropouts"):
+            self.ready(full, samples=95)
+        plan, _, steps, vbs, _ = self.ready(full)
+        self.assertEqual(replay(steps, plan, vbs, {}, {"nSamples": 95}), ([], True))
+
+    def test_a_file_that_goes_bad_in_a_run_leaves_no_tips_on(self):
+        plan, _, steps, vbs, path = self.ready([450] * 12)
+        name, real = next((k, v) for k, v in vbs.items() if k.endswith(SPLIT_VBS.name))
+
+        def spoiled(values):
+            if values["passNo"] == 2 and values["column"] == 2:
+                path.write_text("nonsense")
+            real(values)
+        flat, stopped = replay(steps, plan, {**vbs, name: spoiled}, {})
+        self.assertTrue(stopped)
+        self.assertEqual(read_steps_back(flat, plan)[1], 12)          # raises when tips are still on
+
+    def test_limits(self):
+        for over in ({"well_max_ul": 400}, {"max_transfer_ul": 500}, {"max_transfer_ul": 4}):
+            with self.assertRaises(EvoError):
+                self.ready([450], **over)
+        with self.assertRaises(EvoError):
+            self.ready([2])
+
+    def test_sample_cnt_works_as_in_the_probe_runs(self):
+        """Each case is a script that ran in EVOware on 2026-12-30: tips and columns as its log has them."""
+        plan = make_plan(spec(stamp(1)), self.config)
+        from evo_helper.method import move, tips_off, tips_on
+        cnt = lambda v: set_var("SAMPLE_CNT", v)
+        both = [move(plan, "Aspirate", "Buffer", ["50"] * 8), move(plan, "Dispense", "Dest", ["50"] * 8, loop="c")]
+        on, off = tips_on(plan), tips_off(plan)
+        turn = lambda *x, n: [f'BeginLoop("{n}","c");', *x, "EndLoop();"]
+        twice = lambda *x: ['BeginLoop("2","p");', *x, "EndLoop();"]
+        for name, steps, want in (
+                ("one loop, 12 of 32", [cnt(12), *turn(on, *both, off, n=4)], [(1, 8), (2, 4)]),
+                ("two passes use the count up twice as fast", [cnt(32), *turn(on, *twice(*both), off, n=4)], [(1, 8), (1, 8), (2, 8), (2, 8)]),
+                ("set once per column, the second pass is lost", [*turn(cnt(8), on, *twice(*both), off, n=2)], [(1, 8)]),
+                ("off at every End Loop", [*turn(cnt(4), on, *twice(cnt(4), *both, cnt(-1)), cnt(4), off, cnt(-1), n=2)],
+                 [(1, 4), (1, 4), (2, 4), (2, 4)])):
+            flat, _ = replay(steps, plan, {}, {})
+            got = [x for x in flat if x.startswith("Dispense")]
+            seen = [(read_selection(x.split('"')[-2], plan.kind("Dest"))[0] // 8 + 1, int(re.match(r"\w+\((\d+)", x)[1]).bit_count()) for x in got]
+            self.assertEqual(seen, want, name)
+
+    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+    def test_vbscript_agrees_with_the_stand_in(self):
+        path = self.ready([450, 0, 181.37, 180, 700.01, 3, 50, 50, 900, 20, 0, 5])[-1]
+        base = dict(csvPath=str(path), nSamples=12, column=0, passNo=0, minUl=3, volMaxTransfer=180, volMaxWell=900, nCols=1,
+                    nTips=8, nPasses=1, csvOk=0, **{f"v{r}": 0 for r in range(1, 9)})
+        for column, number in ((0, 0), (1, 0), (1, 1), (1, 3), (1, 4), (2, 0), (2, 1), (2, 5), (2, 6)):
+            values = {**base, "column": column, "passNo": number}
+            got = run_volume_script(SPLIT_VBS, values)
+            split_stand_in(values, PLATE)
+            self.assertEqual(got, {k: float(v) for k, v in values.items() if k != "csvPath"}, (column, number))
+        for change in ({"nSamples": 11}, {"nSamples": 13}, {"nSamples": 2.5}, {"volMaxWell": 800}, {"minUl": 4}):
+            self.assertEqual(run_volume_script(SPLIT_VBS, {**base, **change}), {}, change)      # the script raised
+
+    def test_worklist_keeps_the_tip_until_the_well_is_full(self):
+        rows = [{**stamp(1)[0], "volume_ul": 450}, {**stamp(1)[1], "volume_ul": 50}]
+        done = self.helper.create_worklist(spec(rows, well_max_ul=900, max_transfer_ul=180))
+        self.assertEqual("".join(x[0] for x in done["lines"]), "ADADADWADW")
+        self.assertEqual(done["problems"], 0)
+        with self.assertRaisesRegex(EvoError, "would get 450"):
+            self.helper.create_worklist(spec(rows, well_max_ul=400))
+
+
 class LeaveItInitialized(unittest.TestCase):
     """Cyrus's rule: a script never ends, or stops itself, with tips on."""
 
     @unittest.skipUnless(Config().database.is_dir(), "needs EVOware's files")
     def test_no_tips_stay_on(self):
         helper = Helper()
-        for name in ("evo-dilution-factor", "evo-serial-dilution", "evo-stamp-asked"):
-            spec = json.loads((Path(__file__).parents[1] / "examples" / f"{name}.json").read_text(encoding="utf-8"))
+        for name in ("evo-dilution-factor", "evo-serial-dilution", "evo-stamp-asked", "evo-split-volumes"):
+            spec = load(Path(__file__).parents[1] / "examples" / f"{name}.json")
             mounted = False
             for step in one_script(helper.method_plan(spec)[0]):
                 if step.startswith("GetDITI"):
