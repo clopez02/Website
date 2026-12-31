@@ -81,7 +81,7 @@ DataDef,HxPars,3,HxMetEd_Submethods,
 ")"
 ];
 
-DataDef,HxPars,3,aaf02f21_7e64_4303_879209f51b251dcf,
+DataDef,HxPars,3,700e781b_ba37_4b5f_8e468202188aab4c,
 [
 "3TrExpression",
 "0",
@@ -118,7 +118,7 @@ DataDef,HxPars,3,aaf02f21_7e64_4303_879209f51b251dcf,
 ")"
 ];
 
-DataDef,HxPars,3,eb1b5006_f353_4ad5_80739a5309bfba69,
+DataDef,HxPars,3,cc21828b_0434_4dca_9d694a9e96c5621a,
 [
 "3TrExpression",
 "0",
@@ -155,7 +155,7 @@ DataDef,HxPars,3,eb1b5006_f353_4ad5_80739a5309bfba69,
 ")"
 ];
 
-DataDef,HxPars,3,f6c7a4b4_1b7d_4683_815e307c434d6314,
+DataDef,HxPars,3,fd25ac16_5559_417f_a29a8ce9f7866cc4,
 [
 "3TrExpression",
 "0",
@@ -192,7 +192,7 @@ DataDef,HxPars,3,f6c7a4b4_1b7d_4683_815e307c434d6314,
 ")"
 ];
 
-DataDef,HxPars,3,de865c5b_575f_4d7a_b9684bd8184e9a97,
+DataDef,HxPars,3,9fc79a68_9a5e_4cda_91384066442f7e57,
 [
 "1Timeout",
 "5",
@@ -203,7 +203,7 @@ DataDef,HxPars,3,de865c5b_575f_4d7a_b9684bd8184e9a97,
 "3ButtonType",
 "11122",
 "1Dialog",
-"dlg67b2dbbedffe4a16",
+"dlg23cb4478bef14f53",
 "(Field",
 "(1",
 "1FieldOutput",
@@ -231,7 +231,7 @@ DataDef,HxPars,3,de865c5b_575f_4d7a_b9684bd8184e9a97,
 "1-533921782",
 "User_Output.bmp",
 "1-533921779",
-"dlg67b2dbbedffe4a16.SetOutput(\"Read the UV plate, then put it back.\");\r\ndlg67b2dbbedffe4a16.ShowOutput(Translate(\"Off deck: the plate reader\"), hslOKOnly | hslInformation | hslDefButton1, 5);",
+"dlg23cb4478bef14f53.SetOutput(\"Read the UV plate, then put it back.\");\r\ndlg23cb4478bef14f53.ShowOutput(Translate(\"Off deck: the plate reader\"), hslOKOnly | hslInformation | hslDefButton1, 5);",
 ")",
 ")",
 "3ButtonDefault",
@@ -240,7 +240,7 @@ DataDef,HxPars,3,de865c5b_575f_4d7a_b9684bd8184e9a97,
 "2026-12-28 00:00:00",
 "(Variables",
 "(-534118385",
-"(dlg67b2dbbedffe4a16",
+"(dlg23cb4478bef14f53",
 "(0",
 "10",
 "Dialog",
@@ -263,7 +263,7 @@ DataDef,HxPars,3,de865c5b_575f_4d7a_b9684bd8184e9a97,
 ")"
 ];
 
-DataDef,HxPars,3,0c880651_daa2_4a65_a1e97cb06c323def,
+DataDef,HxPars,3,c186cec5_07c4_4ec5_a8cd9a7e2cac92c9,
 [
 "3TrExpression",
 "0",
@@ -300,7 +300,7 @@ DataDef,HxPars,3,0c880651_daa2_4a65_a1e97cb06c323def,
 ")"
 ];
 
-DataDef,HxPars,3,c62c2acb_8f2a_4f90_ad191f26f37ca314,
+DataDef,HxPars,3,19b454b8_ef2b_4a4b_8e4dec3e394c0640,
 [
 "3TrExpression",
 "0",
@@ -337,7 +337,7 @@ DataDef,HxPars,3,c62c2acb_8f2a_4f90_ad191f26f37ca314,
 ")"
 ];
 
-DataDef,HxPars,3,18b2301c_a155_4f7a_afb836948a9655b4,
+DataDef,HxPars,3,b72ca929_153f_4470_b6e17b83d1e1584c,
 [
 "3TrExpression",
 "0",
@@ -374,7 +374,7 @@ DataDef,HxPars,3,18b2301c_a155_4f7a_afb836948a9655b4,
 ")"
 ];
 
-DataDef,HxPars,3,b2a34c81_6c1f_40c1_8038292ea5807dba,
+DataDef,HxPars,3,dcc26af7_2003_453b_9978bf34a78d44bc,
 [
 "3TrExpression",
 "0",
@@ -411,7 +411,7 @@ DataDef,HxPars,3,b2a34c81_6c1f_40c1_8038292ea5807dba,
 ")"
 ];
 
-DataDef,HxPars,3,1938cb2c_7359_4be6_ad86f658670a1e31,
+DataDef,HxPars,3,ea13fe32_4eff_4061_9ea15c9555b6ac31,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -590,7 +590,7 @@ DataDef,HxPars,3,1938cb2c_7359_4be6_ad86f658670a1e31,
 ")"
 ];
 
-DataDef,HxPars,3,34906e20_220b_4a34_9702a0f077fe0600,
+DataDef,HxPars,3,8d4f77eb_d1bc_4b39_a3dd732b3bea72cd,
 [
 "3TrExpression",
 "0",
@@ -627,7 +627,7 @@ DataDef,HxPars,3,34906e20_220b_4a34_9702a0f077fe0600,
 ")"
 ];
 
-DataDef,HxPars,3,3b657b84_8309_49fc_b89d4da6ab6473b4,
+DataDef,HxPars,3,7326772d_dc5e_4680_a181df3fdd73e847,
 [
 "3TrExpression",
 "0",
@@ -664,7 +664,7 @@ DataDef,HxPars,3,3b657b84_8309_49fc_b89d4da6ab6473b4,
 ")"
 ];
 
-DataDef,HxPars,3,a121f7ae_241d_469a_a590f2fef9fd1b70,
+DataDef,HxPars,3,19f13ac6_be2c_4305_9354d9b027801774,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -787,7 +787,7 @@ DataDef,HxPars,3,a121f7ae_241d_469a_a590f2fef9fd1b70,
 ")"
 ];
 
-DataDef,HxPars,3,687393f4_167b_4ef7_a15d306bab059bc2,
+DataDef,HxPars,3,d9e81655_8fcc_423f_b970813f76701c3c,
 [
 "3TrExpression",
 "0",
@@ -824,7 +824,7 @@ DataDef,HxPars,3,687393f4_167b_4ef7_a15d306bab059bc2,
 ")"
 ];
 
-DataDef,HxPars,3,52a4e2a8_2695_490b_8e0e2eaa320caeab,
+DataDef,HxPars,3,689f35a5_9340_4f53_95f91ca4164027e7,
 [
 "3TrExpression",
 "0",
@@ -861,7 +861,7 @@ DataDef,HxPars,3,52a4e2a8_2695_490b_8e0e2eaa320caeab,
 ")"
 ];
 
-DataDef,HxPars,3,c1e357f9_73c2_4ba2_8399d50f18974cff,
+DataDef,HxPars,3,d1675d93_30d0_4d0c_9cc2d88617187fae,
 [
 "3TrExpression",
 "0",
@@ -898,7 +898,7 @@ DataDef,HxPars,3,c1e357f9_73c2_4ba2_8399d50f18974cff,
 ")"
 ];
 
-DataDef,HxPars,3,30c34538_add8_4ad1_93af4fc955baa77d,
+DataDef,HxPars,3,bbf9f1cb_8144_4ac0_ae974fa593cd46e5,
 [
 "3TrExpression",
 "0",
@@ -935,7 +935,7 @@ DataDef,HxPars,3,30c34538_add8_4ad1_93af4fc955baa77d,
 ")"
 ];
 
-DataDef,HxPars,3,222a15f0_a890_49b0_b1faaf4f7606a11a,
+DataDef,HxPars,3,a31126f9_3738_43ba_8ebac32c6cbea9c0,
 [
 "3ExtendedPropertyIMEX",
 "0",
@@ -1086,7 +1086,7 @@ DataDef,HxPars,3,222a15f0_a890_49b0_b1faaf4f7606a11a,
 ")"
 ];
 
-DataDef,HxPars,3,1a97f8af_dad5_4f88_94b997485784fc73,
+DataDef,HxPars,3,0829073b_0836_4ba1_b1e73d344d50b3a1,
 [
 "3TrExpression",
 "0",
@@ -1123,7 +1123,7 @@ DataDef,HxPars,3,1a97f8af_dad5_4f88_94b997485784fc73,
 ")"
 ];
 
-DataDef,HxPars,3,44ecb436_3c4a_4b5b_b1107d6830d24884,
+DataDef,HxPars,3,5b411fa8_eaa3_438d_b660aff1ddc80c50,
 [
 "3TrExpression",
 "0",
@@ -1160,7 +1160,7 @@ DataDef,HxPars,3,44ecb436_3c4a_4b5b_b1107d6830d24884,
 ")"
 ];
 
-DataDef,HxPars,3,15b8e587_f153_4d2a_b42705dc8b849f66,
+DataDef,HxPars,3,f2cd0fa3_10f0_475f_8bc44b4ae4892bad,
 [
 "3ComparisonOperator",
 "11102",
@@ -1213,7 +1213,7 @@ DataDef,HxPars,3,15b8e587_f153_4d2a_b42705dc8b849f66,
 ")"
 ];
 
-DataDef,HxPars,3,f89c8d25_bf16_4058_bfa259bddc4a0e25,
+DataDef,HxPars,3,d63bb1c3_c216_420b_941aef459c09b090,
 [
 "1Condition",
 "0 == filePlate.Eof() && 0 == fileReader.Eof() && strErr == \"\"",
@@ -1246,7 +1246,7 @@ DataDef,HxPars,3,f89c8d25_bf16_4058_bfa259bddc4a0e25,
 ")"
 ];
 
-DataDef,HxPars,3,f5061145_0014_4c53_aef713f8d5b90d59,
+DataDef,HxPars,3,edd9dd43_a371_402d_bc73ed4f2cada3c1,
 [
 "1File",
 "filePlate",
@@ -1279,7 +1279,7 @@ DataDef,HxPars,3,f5061145_0014_4c53_aef713f8d5b90d59,
 ")"
 ];
 
-DataDef,HxPars,3,0e9103e9_12d7_47ce_8a95a5993e74e44b,
+DataDef,HxPars,3,e6b1b407_1333_44f3_8628f4d831a7406f,
 [
 "1File",
 "fileReader",
@@ -1312,7 +1312,7 @@ DataDef,HxPars,3,0e9103e9_12d7_47ce_8a95a5993e74e44b,
 ")"
 ];
 
-DataDef,HxPars,3,9eedc75d_c19d_42eb_9f805ef54293caf8,
+DataDef,HxPars,3,6281db06_169c_4808_ab9849df723038bb,
 [
 "3TrExpression",
 "0",
@@ -1349,7 +1349,7 @@ DataDef,HxPars,3,9eedc75d_c19d_42eb_9f805ef54293caf8,
 ")"
 ];
 
-DataDef,HxPars,3,ad903682_7893_4041_a1c3ed22e5d208a6,
+DataDef,HxPars,3,92bc3084_de55_4327_95277eca641a2dde,
 [
 "1Condition",
 "strPlateWell != strReadWell",
@@ -1382,7 +1382,7 @@ DataDef,HxPars,3,ad903682_7893_4041_a1c3ed22e5d208a6,
 ")"
 ];
 
-DataDef,HxPars,3,f1e628fc_e75d_4091_9de25f158774bccb,
+DataDef,HxPars,3,9d36cae0_52e0_430c_afdb5a1bceb6738e,
 [
 "3TrExpression",
 "0",
@@ -1419,7 +1419,7 @@ DataDef,HxPars,3,f1e628fc_e75d_4091_9de25f158774bccb,
 ")"
 ];
 
-DataDef,HxPars,3,7c1b5795_20a1_4113_8e9424880db2e42c,
+DataDef,HxPars,3,207ec6a4_dae9_4543_964af4990063f88e,
 [
 "1Condition",
 "strErr == \"\"",
@@ -1452,7 +1452,7 @@ DataDef,HxPars,3,7c1b5795_20a1_4113_8e9424880db2e42c,
 ")"
 ];
 
-DataDef,HxPars,3,6b0cec6f_d0c9_4e55_8fd055360c6e05da,
+DataDef,HxPars,3,7d635a6f_5f0d_4987_a400bebc96573a6c,
 [
 "3TrExpression",
 "0",
@@ -1489,7 +1489,7 @@ DataDef,HxPars,3,6b0cec6f_d0c9_4e55_8fd055360c6e05da,
 ")"
 ];
 
-DataDef,HxPars,3,86f011f0_1f5c_4081_b03219d0b1302fd4,
+DataDef,HxPars,3,c76c32c3_fd78_4543_bb3303acc9c9a719,
 [
 "1File",
 "fileOut",
@@ -1522,7 +1522,7 @@ DataDef,HxPars,3,86f011f0_1f5c_4081_b03219d0b1302fd4,
 ")"
 ];
 
-DataDef,HxPars,3,c90c612e_319d_4593_a7b36af5bf517a43,
+DataDef,HxPars,3,cc254afb_07fa_4dad_9677d746cdc45cfa,
 [
 "1File",
 "filePlate",
@@ -1555,7 +1555,7 @@ DataDef,HxPars,3,c90c612e_319d_4593_a7b36af5bf517a43,
 ")"
 ];
 
-DataDef,HxPars,3,01747144_c1a9_43cc_9d543d844470d2eb,
+DataDef,HxPars,3,9ee9e816_9fb2_41cb_a61b1ccce2a0af93,
 [
 "1File",
 "fileReader",
@@ -1588,7 +1588,7 @@ DataDef,HxPars,3,01747144_c1a9_43cc_9d543d844470d2eb,
 ")"
 ];
 
-DataDef,HxPars,3,a060b64a_7bb6_43e6_b2a464070a3607ef,
+DataDef,HxPars,3,bb52a136_690f_401f_aee42af0feaf3099,
 [
 "1File",
 "fileOut",
@@ -1621,7 +1621,7 @@ DataDef,HxPars,3,a060b64a_7bb6_43e6_b2a464070a3607ef,
 ")"
 ];
 
-DataDef,HxPars,3,82b11e9e_8f1f_492c_89b2087e78eae1a0,
+DataDef,HxPars,3,d82e8d29_12f6_47f3_8579368bb67e09b8,
 [
 "1Condition",
 "strErr != \"\"",
@@ -1654,7 +1654,7 @@ DataDef,HxPars,3,82b11e9e_8f1f_492c_89b2087e78eae1a0,
 ")"
 ];
 
-DataDef,HxPars,3,fbd9631d_5f43_430e_8dcc00c01b7ba1f8,
+DataDef,HxPars,3,43ece025_0bf3_4832_8edaef27ab8c166c,
 [
 "1Timeout",
 "20",
@@ -1665,7 +1665,7 @@ DataDef,HxPars,3,fbd9631d_5f43_430e_8dcc00c01b7ba1f8,
 "3ButtonType",
 "11122",
 "1Dialog",
-"dlg2b4d89223f014e3b",
+"dlg72947234bfa345f7",
 "(Field",
 "(1",
 "1FieldOutput",
@@ -1693,7 +1693,7 @@ DataDef,HxPars,3,fbd9631d_5f43_430e_8dcc00c01b7ba1f8,
 "1-533921782",
 "User_Output.bmp",
 "1-533921779",
-"dlg2b4d89223f014e3b.SetOutput(strErr);\r\ndlg2b4d89223f014e3b.ShowOutput(Translate(\"The reader's file does not match the plate\"), hslOKOnly | hslInformation | hslDefButton1, 20);",
+"dlg72947234bfa345f7.SetOutput(strErr);\r\ndlg72947234bfa345f7.ShowOutput(Translate(\"The reader's file does not match the plate\"), hslOKOnly | hslInformation | hslDefButton1, 20);",
 ")",
 ")",
 "3ButtonDefault",
@@ -1702,7 +1702,7 @@ DataDef,HxPars,3,fbd9631d_5f43_430e_8dcc00c01b7ba1f8,
 "2026-12-28 00:00:00",
 "(Variables",
 "(-534118385",
-"(dlg2b4d89223f014e3b",
+"(dlg72947234bfa345f7",
 "(0",
 "10",
 "Dialog",
@@ -1725,7 +1725,7 @@ DataDef,HxPars,3,fbd9631d_5f43_430e_8dcc00c01b7ba1f8,
 ")"
 ];
 
-DataDef,HxPars,3,682b2790_f1fc_4717_85404094f9bfd404,
+DataDef,HxPars,3,f4a7a2b6_7299_4b41_b94f6fe7877a6718,
 [
 "(BlockData",
 "(1",
@@ -1741,4 +1741,4 @@ DataDef,HxPars,3,682b2790_f1fc_4717_85404094f9bfd404,
 ")",
 ")"
 ];
-* $$author=cyrus$$valid=1$$time=2026-12-30 17:35$$checksum=3b4dcb9b$$length=081$$
+* $$author=cyrus$$valid=1$$time=2026-12-30 17:54$$checksum=592a931d$$length=081$$

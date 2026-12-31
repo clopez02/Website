@@ -322,17 +322,62 @@ class NativeMethod:
         """
         self.subs.append((name, signature, list(locals_ or []), list(body)))
 
-    def call(self, code: str, label: str | None = None) -> str:
-        """A Submethod Call step: one line in the method for a whole block."""
-        text = label or code
-        return self._general("SubmethodCall", code,
-                             ["1ReturnValue", "", "1FunctionName", code.split("(")[0].strip(),
-                              "(FunctionPars", ")",
-                              "3ParsCommandVersion", "1", "(BlockData", "(1",
-                              "1-533921780", text, "1-533921781", "Submethod Call",
-                              "1-533921782", "Submethod.bmp", "1-533921779", code,
-                              ")", ")", "1Timestamp", "2026-12-28 00:00:00", ")"])
+    @staticmethod
+    def _params(signature: str) -> list[tuple[str, int]]:
+        """The parameter names of an HSL signature, with the editor's direction.
 
+        The Method Editor writes 1 for an input, 2 for in and out, 3 for an
+        output. A `variable&` can be written to, so it is in and out.
+        """
+        out = []
+        for part in signature.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            out.append((part.split()[-1].lstrip("&"), 2 if "&" in part else 1))
+        return out
+
+    def call(self, code: str, label: str | None = None) -> str:
+        """A Submethod Call step: one line in the method for a whole block.
+
+        The editor wants more than the code: the function's name, one entry
+        per parameter, and the arguments as a ParamValue group bound to the
+        method's variables. Read out of a step the editor wrote itself,
+        2026-12-31; a step without them cannot be opened.
+        """
+        text = label or code
+        name = code.split("(")[0].strip()
+        args = [a.strip() for a in
+                code[code.find("(") + 1: code.rfind(")")].split(",") if a.strip()]
+        params = next((self._params(sig) for n, sig, _l, _b in self.subs if n == name),
+                      [(f"p{n + 1}", 2) for n in range(len(args))])
+        sub = f"{self.name}.sub"
+        fields: list[str] = ["(FunctionPars", "3-534642658", "16", "(-533921770"]
+        for n, (pname, direction) in enumerate(params):
+            fields += [f"({n}", "3-534642680", str(n), "3-534642681", "23",
+                       "3-534642682", "23", "1-534642683", pname,
+                       "1-534642685", sub, "3-534642642", "0",
+                       "1-533921767", "", "3-533921768", str(direction),
+                       "3-534642677", "1", "1-533921769", "", ")"]
+        fields += [")", "1-533921771", "", "1-534642685", sub, "3-534642677", "0", ")"]
+        values: list[str] = ["(ParamValue"]
+        bound: list[str] = ["(Variables", "(-533921792", f"({name}", "(0", "10",
+                            "FunctionName", ")", ")", ")", "(-534118398"]
+        for n, arg in enumerate(args):
+            values += [f"1Value.{n}", arg]
+            bound += [f"({arg}", "(0", "10", "ParamValue", "11", f"Value.{n}", ")", ")"]
+        values.append(")")
+        bound += [")", ")"]
+        return self._general("SubmethodCall", code,
+                             ["1ReturnValue", "", "1FunctionName", name,
+                              "3FieldCount", str(len(params))]
+                             + fields
+                             + ["3ParsCommandVersion", "1", "(BlockData", "(1",
+                                "1-533921780", text, "1-533921781", "Submethod Call",
+                                "1-533921782", "MECCStepSubmethodCall.bmp",
+                                "1-533921779", code, ")", ")",
+                                "1Timestamp", "2026-12-28 00:00:00"]
+                             + values + bound + [")"])
     def declare(self, name: str) -> None:
         """Declare a variable without writing a step that sets it.
 
@@ -708,8 +753,35 @@ class NativeMethod:
         """The diagram, carried across from a method VENUS wrote, plus the rest."""
         src = hxtext.read(SCAFFOLD)
         keep = ["ActivityData", "HxMetEdData", "HxMetEd_MainDefinition",
-                "HxMetEd_Outlining", "HxMetEd_Submethods"]
-        return hxtext.build([src[k] for k in keep] + self.general)
+                "HxMetEd_Outlining"]
+        return hxtext.build([src[k] for k in keep] + [self._submethods(src)]
+                            + self.general)
+
+    def _submethods(self, src) -> bytes:
+        """Register every submethod, the way the editor does.
+
+        Writing the function into the `.sub` is not enough: a submethod the
+        `.med` does not list is invisible in the editor, and a call to it
+        cannot be opened. Each entry carries the parameter names and their
+        directions. Read out of a method the editor wrote, 2026-12-31.
+        """
+        block = src["HxMetEd_Submethods"]
+        entries: list[str] = ["(-533725162"]
+        for n, (sub, signature, _locals, _body) in enumerate(self.subs):
+            entries.append(f"({n}")
+            entries.append("(-533725169")
+            for i, (pname, direction) in enumerate(self._params(signature)):
+                entries += [f"({i}", "1-533725163", "", "1-533725164", "",
+                            "3-533725165", "1", "3-533725166", str(direction),
+                            "1-533725167", "", "1-533725168", pname, ")"]
+            entries += [")", "1-533725170", "", "3-533725171", "0",
+                        "1-533725161", sub, "3-533725172", "0", ")"]
+        entries += [f"({len(self.subs)}", "(-533725169", ")", "1-533725170", "",
+                    "3-533725171", "0", "1-533725161", "OnAbort",
+                    "3-533725172", "1", ")", ")"]
+        tail = ["3-533725173", "4", "6-533725154", "0", "6-533725155", "0",
+                "6-533725156", "0", "1-533725158", "", "1-533725160", "", ")"]
+        return hxtext.emit("HxPars", 3, "HxMetEd_Submethods", entries + tail)
 
     def stp(self) -> bytes:
         return hxtext.build(self.blocks)

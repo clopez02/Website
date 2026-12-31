@@ -50,24 +50,47 @@ the `.res` line, which made the editor fail the same way as (1).
 `1000ul Channel Tip Pick Up (Single Step) on ML_STAR`. The `OnAbort` tab is
 there beside `Method`. Nothing is a code block: every step is a real step.
 
-## Still open: the Submethod Call step
+## The Submethod Call step, learned from the editor
 
-A method that calls a submethod or a library function still refuses to open.
-The editor asks for keys the generated step does not carry, one at a time:
+A method that calls a submethod would not open either. The editor asked for
+one missing key at a time - `ReturnValue`, then `FunctionPars`, then
+`-534642685` - and those keys live in the step's own DLL, so guessing them
+one error at a time was the wrong way round. Cyrus gave the screen for a few
+minutes instead, and the step was made once in the editor and read back.
 
-| Key added | Next complaint |
-|---|---|
-| - | `could not find a value for key ReturnValue` |
-| `1ReturnValue` | `... key FunctionPars` |
-| `1FunctionName`, `(FunctionPars )` | `... key -534642685` |
+Two things were missing, not one.
 
-The keys are the step's own, held in its DLL, so guessing them one error at a
-time is the wrong way round. The right way is the one Cyrus suggested in
-December: make the step once in the editor and read what it wrote.
-`T15_CallProbe` is the method to do it in - it opens, and it already has a
-local submethod `AddTwo` waiting in its `.sub` for a call step to be dropped
-beside it. Inserting that step needs the mouse on the toolbox, which the
-background tools are not allowed to do.
+**The `.med` has to register the submethod.** Writing the function into the
+`.sub` is not enough: a submethod the `.med` does not list is invisible, it
+gets no tab, and a call to it cannot be opened. The register is the
+`HxMetEd_Submethods` block, one entry per submethod, each carrying its
+parameter names and their directions (`3-533725166`: 1 input, 2 in and out,
+3 output), with `OnAbort` last and marked `3-533725172 1`.
 
-Until then, tasks 11 and 12, and any method calling the library, run
-correctly but cannot be opened. Tasks 2 to 10, 13 and 14 open.
+**The call step carries the call, not just the code.** Beside the code it
+holds `1FunctionName`, `3FieldCount`, a `FunctionPars` group with one entry
+per parameter (its name, its direction and the `.sub` it lives in), a
+`ParamValue` group holding the arguments as `Value.0`, `Value.1`, and a
+`Variables` group binding each argument to its `ParamValue` slot. That last
+group is what makes the editor show the arguments, and what lets a rename
+follow the call.
+
+Both are in `tools/hslnative.py` now, taken from a step the editor wrote.
+`T11_Native` opens with its `DilutionStages` tab and the call drawn as
+*DilutionStages of T11_Native*, with the green arrow a submethod call has.
+
+`T12_M1_PrepareUV` opens as well, and its library call draws as
+*PrepareUVPlate of T12_M1_PrepareUV*. The editor believes the function is a
+local submethod, because that is the `.sub` the step names; the call runs and
+reads correctly, but a Library function call step would be the honest one.
+That step's parameters can be learned the same way whenever it matters.
+
+Every method the agent has written now opens: tasks 2 to 14, the five
+modules and the reuse method.
+
+## How to learn the next step this way
+
+`T15_CallProbe` is the probe. Make the step in the editor, save, and read
+the `.med`: the step's own `DataDef` holds exactly what the generator has to
+write. It is cheaper than reading errors one at a time, and it is what Cyrus
+suggested in the first place.

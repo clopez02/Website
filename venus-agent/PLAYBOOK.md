@@ -248,6 +248,16 @@ here when a task proves it wrong.
   `.res` include, with library includes down in the template block. A method
   that calls a submethod still does not open. *Ran, 2026-12-31; see
   `lessons/opening-in-the-editor.md`.*
+- **A submethod has to be registered in the `.med`, not only written into
+  the `.sub`.** The `HxMetEd_Submethods` block lists each one with its
+  parameters and their directions; without it the editor shows no tab and
+  cannot open a call to it. The call step itself carries `1FunctionName`,
+  `3FieldCount`, a `FunctionPars` group, a `ParamValue` group for the
+  arguments and a `Variables` group binding them. *Read out of a step the
+  editor wrote, 2026-12-31.*
+- **When a step will not open, make it once in the editor and read the
+  `.med`** rather than guessing from one error at a time. `T15_CallProbe` is
+  the probe to do it in. *Cyrus's own suggestion, and it worked.*
 - **A library of our own is allowed, and both shapes have their place.** A
   library function for a long linear method that repeats a block; an
   independent method with its own parameter file for a scheduler to call.

@@ -8,6 +8,8 @@ variable z;
 // {{ 2 "TemplateIncludeBlock" ""
  namespace _Method { #include "HSLMETEDLib.hs_" } 
  namespace _Method { #include "HSLMECCLib.hs_" } 
+ namespace _Method { #include "templates\\HSLPipetteWizard.hsl" } 
+ namespace _Method { #include "HSLSchedCCLib.hs_" } 
 // }} ""
 // {{{ 2 "LocalSubmethodInclude" ""
  namespace _Method {  #include __filename__ ".sub"  } 
@@ -30,9 +32,12 @@ y = 2;
 // {{ 3 1 0 "cbc44b59_c9b2_4a14_8212ee9b577df759" "{B31F3543-5D80-11d4-A5EB-0050DA737D89}"
 z = 0;
 // }} ""
+// {{{ 4 1 0 "9c52da4c_fced_4944_959cf1745adcec88" "{7C4EF7A7-39BE-406a-897F-71F3A35B4093}"
+AddTwoAddTwoGui(x, z);
+// }} ""
 // {{ 2 "AutoExitBlock" ""
 // }} ""
 // {{{ 5 "main" "End"
 } }
 // }} ""
-// $$author=cyrus$$valid=1$$time=2026-12-30 17:30$$checksum=802b44d0$$length=084$$
+// $$author=cyrus$$valid=0$$time=2026-12-30 17:50$$checksum=f42d79bd$$length=084$$
