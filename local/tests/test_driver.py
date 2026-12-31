@@ -27,11 +27,22 @@ CSHARP_FOR_DRIVER = os.path.join(
     "AGENT_Protocol.cs")
 
 
-def _driver(names=("M1", "M2", "M3", "M4"), concurrent=True) -> Method:
+def _driver(names=("M1", "M2", "M3", "M4"), concurrent=True,
+            read=False) -> Method:
+    """The driver. ``read=False`` by default, so the tests in this file
+    keep describing the protocol phase and nothing else.
+
+    Task 13's read phase is a sibling of the protocol nest, not part of
+    it: its own loop, its own waits, its own script calls. Folding it
+    into assertions about "the loops" or "the waits" here would make
+    both halves harder to read and would leave neither properly
+    described. test_reader.py covers the read phase, and
+    `TheReadPhaseIsASibling` below covers the join between them.
+    """
     protocols = P.read(FIXTURE)
     batch = [protocols[n] for n in names]
     return D.build_driver(batch, _template(), tag=" test",
-                          concurrent=concurrent)
+                          concurrent=concurrent, read=read)
 
 
 def _names(method) -> list[str]:
@@ -813,3 +824,45 @@ class VolumesThatExceedOneTip(unittest.TestCase):
         end_s = self._index(lambda s: s.command_name == "Loop Until"
                             and s.param("VariableName") == "s")
         self.assertLess(end_s, self.names.index("Run Sub"))
+
+
+class TheReadPhaseIsASibling(unittest.TestCase):
+    """Where the protocol phase ends and task 13's read phase begins."""
+
+    def setUp(self):
+        self.whole = _driver(read=True)
+        self.names = _names(self.whole)
+
+    def test_the_read_loop_opens_after_every_protocol_loop_has_closed(self):
+        # Nested instead, the reads would run once per protocol step.
+        opens = [i for i, n in enumerate(self.names) if n == "Begin Loop"]
+        closes = [i for i, n in enumerate(self.names) if n == "Loop Until"]
+        self.assertEqual(len(opens), 6)
+        self.assertGreater(opens[-1], closes[-2])
+
+    def test_the_protocol_phase_is_unchanged_by_it(self):
+        without = _names(_driver(read=False))
+        self.assertEqual(self.names[:len(without)], without)
+
+    def test_the_gripper_only_moves_once_the_head_is_empty(self):
+        # Carrying a plate with tips on the head is how a tip meets a
+        # plate lip. The protocol phase's eject comes first.
+        eject = max(i for i, n in enumerate(self.names)
+                    if n == "Eject Tips(VVP96)")
+        first_move = min(i for i, n in enumerate(self.names)
+                         if n == "Move Plate(Gripper)")
+        without = _names(_driver(read=False))
+        protocol_eject = max(i for i, n in enumerate(without)
+                             if n == "Eject Tips(VVP96)")
+        self.assertLess(protocol_eject, first_move)
+        self.assertGreater(eject, first_move)   # the prep's own eject
+
+    def test_the_vacuum_is_finished_before_a_plate_is_lifted(self):
+        # A gripper that lifts a plate off an open vacuum station while
+        # the pump is running is a spill at best.
+        pump_off = max(i for i, s in enumerate(self.whole.steps)
+                       if s.command_name == "Set Output"
+                       and s.param("stateActive") == "False")
+        first_move = min(i for i, n in enumerate(self.names)
+                         if n == "Move Plate(Gripper)")
+        self.assertLess(pump_off, first_move)

@@ -104,11 +104,20 @@ def loop_until(counter: str, bound: str, operator: str = ">=",
 
 
 def list_parser(list_variable: str, index_variable: str, out: str,
-                delimiter: str = "+") -> Step:
-    """Split a ``+`` list and take the entry the loop counter points at."""
+                delimiter: str = "+", index: int | None = None) -> Step:
+    """Split a ``+`` list and take one entry.
+
+    Normally the entry a loop counter points at: ``index_variable`` is the
+    counter's **name**. Pass ``index`` instead for a fixed position, which
+    needs no counter -- MM4 reads ``ListIndex`` when
+    ``SelectionVariableName`` is empty, and reads a literal ``"0"`` in the
+    name field as a variable called ``0``, which does not exist.
+    """
+    if index is not None and index_variable:
+        raise ValueError("give a counter name or a fixed index, not both")
     return _step("ListParser", ListVariable=(STR, list_variable),
                  Delimiter=(STR, delimiter), ParsingOption=(INT, "0"),
-                 BeginsWith=(STR, ""), ListIndex=(INT, "0"),
+                 BeginsWith=(STR, ""), ListIndex=(INT, str(index or 0)),
                  SelectionVariableName=(STR, index_variable),
                  OutputVariable=(STR, out), FailMethodOnError=(BOOL, "False"))
 
@@ -396,3 +405,59 @@ def go_to_label(name: str = "", name_variable: str = "") -> Step:
         raise ValueError("give exactly one of name, name_variable")
     return _step("Go To Label", TargetLabel=(STR, name),
                  TargetLabelVariable=(STR, name_variable))
+
+
+INT16 = "System.Int16, mscorlib"
+
+_IDS["Move Plate(Gripper)"] = "83cc8443-a5a0-ea8f-bb94-c31d1cb44721"
+
+#: The gripper's motion settings, copied whole from
+#: ``NGS Multiple Column Types_GN.met`` step 49 -- a step that runs. Every
+#: one of these is a real axis figure on an instrument, so none is guessed
+#: and none is tuned here: the plate reading task needs the gripper to
+#: *move*, not to move differently.
+_GRIP = {
+    "_acceleration": (DOUBLE, "10"),
+    "_capacity": (INT16, "0"),
+    "_customZCarryCoord": (DOUBLE, "18"),
+    "_customZCoordXYTravel": (DOUBLE, "18"),
+    "_endPos": (DOUBLE, "-45"),
+    "_force": (DOUBLE, "70"),
+    "_gripperTimeDelayMsec": (INT, "500"),
+    "_motionProfileName": (STR, "Mid Speed"),
+    "_searchVelocity": (DOUBLE, "5"),
+    "_secondSearchVelocity": (DOUBLE, "3"),
+    "_speedProfileName": (STR, "Gripper Speed"),
+    "_startPos": (DOUBLE, "-20"),
+    "_topClearanceMM": (DOUBLE, "25"),
+    "_triggerLevel": (DOUBLE, "50"),
+    "_velocity": (DOUBLE, "10"),
+}
+
+
+def move_plate(source_variable: str, destination_variable: str,
+               plate_number: int = 1, wait: bool = True) -> Step:
+    """Move a plate from one deck location to another, both named by variables.
+
+    ``_destinationByLocation`` True means the two variables hold **location**
+    names (``Loc_38``), not plate names. That is what makes one step able to
+    move any plate anywhere: the driver writes the variables and the step
+    does not change.
+
+    ``plate_number`` picks within a stack, counting from the bottom, so a
+    plate under another is still reachable -- the elution plates sit under
+    their column plates.
+
+    ``wait=False`` would return before the move finishes. It is not offered
+    as a default and should stay False only where something else waits for
+    the gripper, because two overlapping moves are one gripper and a crash.
+    """
+    return Step(command_name="Move Plate(Gripper)",
+                command_id=_IDS["Move Plate(Gripper)"], device_id=VVP96,
+                parameters=dict(
+                    _GRIP,
+                    _destinationByLocation=(BOOL, "True"),
+                    _sourceVariable=(STR, source_variable),
+                    _destinationVariable=(STR, destination_variable),
+                    _plateNumber=(INT16, str(plate_number)),
+                    _waitForCompletion=(BOOL, str(wait))))

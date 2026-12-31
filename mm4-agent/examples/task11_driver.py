@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 import commands as C
 import protocol as P
+import scriptcheck
 from met import Method
 
 SUBMETHODS = r"C:\MethodManager4\Workspaces\LO5042\Methods\Submethods"
@@ -60,6 +61,14 @@ CONTINUE = "Continue"
 #: The second delimiter, between the passes inside one slot's entry.
 #: ``+`` still separates the slots. See protocol.pass_volumes_for.
 PASS = "~"
+#: Task 13. One status for the reader, because there is one reader.
+#: Active while a plate is on it, Idle when it is free, and the driver
+#: will not move a plate onto it while it reads.
+READ_STATUS = "ReadStatus"
+#: The tip box the prep mix borrows. Tips go back to it, not to waste:
+#: the mix puts back what it took, so they are no dirtier than the
+#: plate they came from.
+PREP_TIPS = "TipsBuff_01"
 SCRIPTS_DIR = r"C:\MethodManager4\Workspaces\LO5042\Scripts"
 PROTOCOL_FILE = SCRIPTS_DIR + r"\deck.txt"
 
@@ -111,10 +120,170 @@ def build_submethod(vacuum: str, slot: int, template: Method,
     return f"AGENT {name}{tag}.met", m
 
 
+def build_read_submethod(slot: int, template: Method,
+                         tag: str) -> tuple[str, Method]:
+    """One plate's read: Active on entry, the wait, the values, Idle on exit.
+
+    Same shape as a vacuum sub, for the same reason -- Cyrus: *"each sub
+    method starts with 'active' and completing returns 'idle'"* -- and
+    because the driver gates on the status exactly as it does there.
+
+    The wait is baked in at build time rather than read from a variable:
+    the duration is a function of the slot and the generator knows the
+    slot, so a variable would only add a way for the two to disagree.
+
+    The values come out of the script AFTER the wait, which is when a
+    real reader would report them. They are generated, and the log line
+    the script writes says so.
+    """
+    name = f"Read{slot}"
+    seconds = P.read_seconds(slot, simulated=True)
+    m = Method()
+    m.properties = dict(template.properties)
+    m.properties["UserPermission"] = True
+    m.only_properties = template.only_properties
+    m.worktable_maps = template.worktable_maps
+    m.steps = [
+        C.comment(f"AGENT {name}: {P.read_seconds(slot)}s on the instrument, "
+                  f"{seconds}s simulated; values are GENERATED"),
+        C.assign(ACTIVE, READ_STATUS),
+        # Which plate's values to produce. Set here rather than by the
+        # driver because the sub runs concurrently with the driver, and
+        # the driver has already moved on to the next queue position by
+        # the time this runs.
+        C.assign(str(slot), "Cur_ReadSlot"),
+        C.wait(seconds),
+        C.assign("read", "Cur_ProtocolMode"),
+        C.run_script(SCRIPT),
+        # Idle last and always reached, or the driver waits forever on a
+        # reader that is in fact free.
+        C.assign(IDLE, READ_STATUS),
+    ]
+    for s in m.steps:
+        s.ensure_vid()
+    return f"AGENT {name}{tag}.met", m
+
+
+def _destack(slot_var: str, park_var: str, what: str) -> list:
+    """Lift a slot's column plate off, so the elution plate underneath is
+    reachable by the gripper and open to the head."""
+    return [C.comment(f"AGENT de-stack {what}: #{slot_var}# -> #{park_var}#"),
+            C.move_plate(slot_var, park_var)]
+
+
+def read_phase(tag: str) -> list:
+    """Move each plate to the reader, read it, bring it back.
+
+    The pipeline, which is the whole point of the task::
+
+        wait for the reader              (it holds one plate)
+        put the last plate back together (elution home, column on top)
+        put this one in
+        start its read, concurrently     <-- does not block
+        de-stack and mix the NEXT plate  <-- happens while the read runs
+        round again
+
+    The prep is *inside* the read, not before or after it, and that is
+    the claim the run has to support. Serialising the whole thing would
+    pass every other check in this file.
+
+    The prep is real work, not a sleep: the next plate's column plate has
+    to come off before its eluate can be read, and mixing the eluate is
+    what a person does before reading it. Both are things the reader
+    would otherwise be waiting for.
+    """
+    steps: list = []
+    steps.append(C.comment("AGENT read phase"))
+    steps.append(C.assign("readplan", "Cur_ProtocolMode"))
+    steps.append(C.run_script(SCRIPT))
+    steps.append(C.assign(IDLE, READ_STATUS))
+    steps.append(C.assign(PREP_TIPS, "Read_Tips"))
+    # What the reader is holding, and where that plate's column plate is
+    # parked. Both empty before the first plate goes in, which is why the
+    # put-back is behind an If: a Move Plate to "" is a move to nowhere.
+    steps.append(C.assign("", "Read_Holding"))
+    steps.append(C.assign("", "Read_HoldingPark"))
+
+    # The first plate has nobody reading ahead of it, so its de-stack
+    # cannot be anyone's overlap. It is the pipeline's fill.
+    steps.append(C.list_parser("Read_Locs", "", "Cur_ReadLoc", index=0))
+    steps.append(C.list_parser("Read_Parks", "", "Cur_ReadPark", index=0))
+    steps.extend(_destack("Cur_ReadLoc", "Cur_ReadPark", "the first plate"))
+
+    steps.append(C.begin_loop("r"))
+    steps.append(C.list_parser("Read_Locs", "r", "Cur_ReadLoc"))
+    steps.append(C.list_parser("Read_Parks", "r", "Cur_ReadPark"))
+    steps.append(C.list_parser("Read_Slots", "r", "Cur_ReadSlot"))
+    steps.append(C.list_parser("Read_Preps", "r", "Cur_PrepPlate"))
+    steps.append(C.assign(f"{SUBMETHODS}\\AGENT Read#Cur_ReadSlot#{tag}.met",
+                          "Cur_ReadSubPath"))
+
+    # One reader, one plate. Waiting here rather than after starting the
+    # read is what makes the queue a queue.
+    steps.append(C.wait_for_variable(READ_STATUS, IDLE))
+
+    steps.append(C.if_("Read_Holding", "", operator="Matches"))
+    steps.append(C.comment("AGENT reader empty, nothing to put back"))
+    steps.append(C.else_())
+    # Elution plate home FIRST, then its column plate on top of it. The
+    # other order stacks the column plate on an empty location and then
+    # asks the gripper to put a plate under it.
+    steps.append(C.comment("AGENT reader -> #Read_Holding#, "
+                           "then #Read_HoldingPark# on top"))
+    steps.append(C.move_plate("Read_Reader", "Read_Holding"))
+    steps.append(C.move_plate("Read_HoldingPark", "Read_Holding"))
+    steps.append(C.end_if())
+
+    steps.append(C.comment("AGENT #Cur_ReadLoc# -> reader #Read_Reader#"))
+    steps.append(C.move_plate("Cur_ReadLoc", "Read_Reader"))
+    steps.append(C.assign("#Cur_ReadLoc#", "Read_Holding"))
+    steps.append(C.assign("#Cur_ReadPark#", "Read_HoldingPark"))
+
+    # Active before the sub starts, not only inside it. The sub sets it
+    # too, as Cyrus's template requires, but the sub is concurrent: the
+    # driver can reach the next iteration's Wait For Variable before the
+    # sub's first step has run, read Idle, and take the plate out from
+    # under a read that has not started. Setting it on this side closes
+    # that window; the sub setting it again costs nothing.
+    steps.append(C.assign(ACTIVE, READ_STATUS))
+    steps.append(C.run_sub(filename_variable="Cur_ReadSubPath", wait=False))
+
+    # ... and this is the overlap. Everything from here to the Loop Until
+    # runs while the plate above is being read.
+    steps.append(C.if_("Cur_PrepPlate", P.SKIP, operator="Matches"))
+    steps.append(C.comment("AGENT nothing left to prep"))
+    steps.append(C.else_())
+    steps.append(C.comment("AGENT prep #Cur_PrepPlate# while slot "
+                           "#Cur_ReadSlot# reads"))
+    steps.append(C.expression("#r#+1", "Cur_NextR"))
+    steps.append(C.list_parser("Read_Locs", "Cur_NextR", "Cur_NextLoc"))
+    steps.append(C.list_parser("Read_Parks", "Cur_NextR", "Cur_NextPark"))
+    steps.extend(_destack("Cur_NextLoc", "Cur_NextPark", "the next plate"))
+    steps.append(C.load_tips("Read_Tips"))
+    steps.append(C.aspirate("Cur_PrepPlate", vi_variable="Read_MixVI"))
+    steps.append(C.dispense("Cur_PrepPlate", vi_variable="Read_MixVI"))
+    steps.append(C.eject_tips("Read_Tips"))
+    steps.append(C.end_if())
+    steps.append(C.loop_until("r", "Read_Count"))
+
+    # The last plate is still in the reader, still reading.
+    steps.append(C.wait_for_variable(READ_STATUS, IDLE))
+    steps.append(C.if_("Read_Holding", "", operator="Matches"))
+    steps.append(C.comment("AGENT nothing was read"))
+    steps.append(C.else_())
+    steps.append(C.comment("AGENT reader -> #Read_Holding#, the last one"))
+    steps.append(C.move_plate("Read_Reader", "Read_Holding"))
+    steps.append(C.move_plate("Read_HoldingPark", "Read_Holding"))
+    steps.append(C.end_if())
+    steps.append(C.comment("every plate read, re-stacked and back on the deck"))
+    return steps
+
+
 def build_driver(batch: list[P.Protocol | None], template: Method,
                  tag: str, concurrent: bool = True,
                  names: tuple[str, ...] = (),
-                 protocol_file: str = PROTOCOL_FILE) -> Method:
+                 protocol_file: str = PROTOCOL_FILE,
+                 read: bool = True) -> Method:
     slots = len(batch)
     names = names or tuple(b.name if b else P.SKIP for b in batch)
     m = Method()
@@ -343,6 +512,14 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     steps.append(C.end_if())
     steps.append(C.comment("pump off, stations closed, no tips mounted"))
 
+    # Task 13. After the protocol, not during it: the plate is only
+    # worth reading once every step has run, and the gripper must not
+    # move a plate out from under a vacuum. The head is empty here too,
+    # which is why this comes after the eject rather than before it --
+    # carrying a plate with tips on is how a tip meets a plate lip.
+    if read:
+        steps.extend(read_phase(tag))
+
     m.steps = steps
     for s in m.steps:
         s.ensure_vid()
@@ -377,6 +554,8 @@ def checkpoint(label: str) -> Path:
     for src in sorted(METHODS.glob("AGENT Task11 Driver*.met")):
         shutil.copy2(src, into / src.name)
         kept.append(src.name)
+    for src in sorted((METHODS / "Submethods").glob("AGENT Read*.met")):
+        shutil.copy2(src, folder / src.name)
     for src in sorted((METHODS / "Submethods").glob("AGENT *_Vac*.met")):
         shutil.copy2(src, into / "Submethods" / src.name)
         kept.append("Submethods/" + src.name)
@@ -395,6 +574,19 @@ def generate(deck_file: str = "deck.txt", tag: str = "",
     """
     here = Path(__file__).parent
     script = Path(SCRIPTS_DIR) / SCRIPT
+
+    # Compile the script before anything else. A C# mistake used to
+    # surface only when MM4 reached the first Run Script -- after the
+    # method had started and done real work -- and finding it needed
+    # MM4 open and somebody to have opened it. csc and MM4's own two
+    # assemblies are enough to catch it here instead.
+    ok, report = scriptcheck.compile_script(
+        here.parent / "scripts" / SCRIPT)
+    if not ok:
+        raise SystemExit("the script does not compile; nothing was "
+                         "deployed:\n" + report)
+    if report != "ok":
+        print("  script compile:", report)
     library = P.read_csharp(str(script))
     deck_here = here / deck_file
     batch = P.read_deck(str(deck_here), library)
@@ -427,6 +619,17 @@ def generate(deck_file: str = "deck.txt", tag: str = "",
         filename, sub = build_submethod(vacuum, slot, template, tag)
         sub.write(str(METHODS / "Submethods" / filename))
         print("sub   ", filename)
+
+    # Task 13: one read sub per LIVE slot. An empty slot has no plate
+    # to read, so no sub is written for it and the script's queue never
+    # names one.
+    for slot, protocol in enumerate(batch):
+        if protocol is None:
+            continue
+        filename, sub = build_read_submethod(slot, template, tag)
+        sub.write(str(METHODS / "Submethods" / filename))
+        print("sub   ", filename,
+              f"({P.read_seconds(slot, simulated=True)}s simulated)")
 
     driver = build_driver(batch, template, tag, concurrent,
                           protocol_file=str(deployed))

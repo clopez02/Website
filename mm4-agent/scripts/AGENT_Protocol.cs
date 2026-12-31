@@ -19,6 +19,10 @@
 // Modes, set in Cur_ProtocolMode:
 //   init  maxSteps, Cur_ActiveSlots, VacStatus0..3, PrioMax, PrioRange
 //   step  the per-slot lists for the current k, including the VIs
+//   readplan  the read queue: which plates, in what order, which sub
+//         runs each read, and which plate is prepped during it
+//   read  one plate's result, at the end of its read: the duration it
+//         waited and 96 GENERATED absorbances, logged and emitted
 //
 // Nothing is read from a previous run: init writes every variable the
 // driver goes on to read.
@@ -208,6 +212,85 @@ public class MMScriptExecutor : IMMScriptExecutor
                         + (s.Wells == null ? "" : " " + s.WellsOn() + "w")
                         ).ToArray()), false);
             }
+            return;
+        }
+
+        if (mode == "readplan")
+        {
+            // The read queue, in slot order. Only live slots: an empty
+            // slot has no plate to read, and unlike the step lists these
+            // are indexed by QUEUE POSITION, not by slot, because the
+            // reader takes them one after another and a gap would be a
+            // move to nowhere.
+            var queue = new List<int>();
+            for (int s = 0; s < SLOTS; s++)
+                if (batch[s] != null) queue.Add(s);
+
+            var locs = new List<string>();
+            var nums = new List<string>();
+            var preps = new List<string>();
+            for (int i = 0; i < queue.Count; i++)
+            {
+                locs.Add(SLOT_LOCATION[queue[i]]);
+                // The slot NUMBER, not a path. The driver builds the
+                // submethod path from it with a String Builder, as it
+                // already does for the vacuum subs -- the generator's
+                // tag and the Submethods folder are the driver's to
+                // know, not the script's.
+                nums.Add(queue[i].ToString());
+                // What gets prepped while THIS plate reads: the next
+                // plate in the queue, which is the whole point of the
+                // task. The last read has nothing left to prep, and SKIP
+                // rather than an empty entry keeps the list parseable.
+                preps.Add(i + 1 < queue.Count
+                    ? ElutionPlate(queue[i + 1]) : SKIP);
+            }
+
+            Set(app, "Read_Count", queue.Count.ToString());
+            Set(app, "Read_Locs", string.Join(SEP, locs.ToArray()));
+            Set(app, "Read_Slots", string.Join(SEP, nums.ToArray()));
+            Set(app, "Read_Preps", string.Join(SEP, preps.ToArray()));
+            Set(app, "Read_Reader", READER_LOCATION);
+            var parks = new List<string>();
+            for (int i = 0; i < queue.Count; i++)
+                parks.Add(PARK_LOCATION[queue[i]]);
+            Set(app, "Read_Parks", string.Join(SEP, parks.ToArray()));
+
+            // One mix VI, every well, used on whichever plate is being
+            // prepped. Aspirate and dispense take the same string: a mix
+            // puts back what it took.
+            var mix = new List<string>();
+            mix.Add("VI;12;8");
+            for (int i = 0; i < 96; i++) mix.Add(MIX_UL + ";0;0");
+            Set(app, "Read_MixVI", string.Join(",", mix.ToArray()));
+
+            app.OutputMsg("AGENT_Protocol readplan count=" + queue.Count
+                + " locs=" + string.Join(SEP, locs.ToArray())
+                + " preps=" + string.Join(SEP, preps.ToArray())
+                + " reader=" + READER_LOCATION, false);
+            return;
+        }
+
+        if (mode == "read")
+        {
+            // One plate's result, at the end of its read.
+            int slot = int.Parse(Get(app, "Cur_ReadSlot"));
+            var values = Absorbances(slot, 96);
+            var text = new List<string>();
+            foreach (var v in values) text.Add(Num(v));
+            string joined = string.Join(SEP, text.ToArray());
+
+            Set(app, "Read_Abs", joined);
+            Set(app, "Read_AbsSlot", slot.ToString());
+
+            // "GENERATED" is in the line on purpose. Nobody reading this
+            // log, and no later agent parsing it, should be able to
+            // mistake these for a measurement.
+            app.OutputMsg("AGENT_Protocol read slot=" + slot
+                + " plate=" + ElutionPlate(slot)
+                + " secs=" + Num(ReadSeconds(slot, false))
+                + " simsecs=" + Num(ReadSeconds(slot, true))
+                + " GENERATED abs=" + joined, false);
             return;
         }
 
@@ -442,6 +525,72 @@ public class MMScriptExecutor : IMMScriptExecutor
             split.Add((i < over ? each + 1 : each) / (double)step);
         return split;
     }
+
+    // ----------------------------------------------------------------
+    // The plate reader (task 13)
+    //
+    // There is no reader on this workspace and no instrument at all. The
+    // reader is a free deck LOCATION that one plate at a time may sit on,
+    // and the values are generated here and said to be generated on the
+    // line that carries them. Nothing pretends an instrument answered.
+    //
+    // protocol.py holds the same constants and the same generator, and a
+    // test reads both out of these two files and compares them. They have
+    // to match, because Python predicts what the log should say.
+    // ----------------------------------------------------------------
+    const string READER_LOCATION = "Loc_49";
+    static readonly string[] SLOT_LOCATION =
+        { "Loc_38", "Loc_33", "Loc_40", "Loc_35" };
+    // Move Plate moves the TOP-MOST plate at a location -- MM4's own
+    // words for the command -- and the elution plate sits under its RPC
+    // column plate. So the column plate is lifted to a park location
+    // first. One park per slot, never shared: a shared park is a second
+    // resource two slots can want at once, and this task is about a
+    // pipeline that does not block on the wrong thing.
+    static readonly string[] PARK_LOCATION =
+        { "Loc_50", "Loc_51", "Loc_52", "Loc_53" };
+    const int READ_SECONDS_MIN = 60, READ_SECONDS_MAX = 300;
+    const double ABS_MIN = 0.1, ABS_MAX = 2.5;
+    const double READ_SIM_SCALE = 0.12;
+    const int MIX_UL = 100;
+
+    // A plain LCG, Numerical Recipes' constants, because this script and
+    // protocol.py have to produce the SAME numbers and neither language's
+    // library random would. Integer arithmetic until the final divide, so
+    // there is no float for the two to diverge on.
+    const long LCG_A = 1103515245, LCG_C = 12345, LCG_M = 2147483648;
+
+    long Next(ref long state)
+    {
+        state = (LCG_A * state + LCG_C) % LCG_M;
+        return state;
+    }
+
+    long ReadSeed(int slot) { return 7919 * (slot + 1); }
+
+    // 60 to 300 s on the instrument, scaled down here for the same reason
+    // the vacuum waits are: five minutes proves nothing six seconds does
+    // not, and the overlap check still needs the reads to differ.
+    double ReadSeconds(int slot, bool simulated)
+    {
+        long state = ReadSeed(slot);
+        long span = READ_SECONDS_MAX - READ_SECONDS_MIN + 1;
+        double seconds = READ_SECONDS_MIN + Next(ref state) % span;
+        return simulated ? Math.Round(seconds * READ_SIM_SCALE, 1) : seconds;
+    }
+
+    List<double> Absorbances(int slot, int wells)
+    {
+        long state = ReadSeed(slot);
+        long steps = (long)Math.Round((ABS_MAX - ABS_MIN) * 1000) + 1;
+        Next(ref state);   // the first draw is the duration's
+        var values = new List<double>();
+        for (int i = 0; i < wells; i++)
+            values.Add(Math.Round(ABS_MIN + (Next(ref state) % steps) / 1000.0, 3));
+        return values;
+    }
+
+    string ElutionPlate(int slot) { return "Elution_0" + (slot + 1); }
 
     // Every pass of one step, as the VIs the driver will parse one at a
     // time. Joined with PASS, so the whole step is one entry in the

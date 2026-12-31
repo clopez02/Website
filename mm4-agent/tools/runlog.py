@@ -389,3 +389,38 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+#: ``03/20/2026 12:27:33.2`` -- tenths, which ``%f`` accepts.
+_STAMP = re.compile(r"^(\d\d/\d\d/\d{4} \d\d:\d\d:\d\d\.\d+)\s")
+
+
+def at(line: str):
+    """The time a log line was written, or None if it carries no stamp.
+
+    Continuation lines of a multi-line message have no stamp, which is
+    why this returns None rather than raising: a caller walking the lines
+    should skip them, not stop.
+    """
+    from datetime import datetime
+    hit = _STAMP.match(line)
+    if not hit:
+        return None
+    return datetime.strptime(hit.group(1), "%m/%d/%Y %H:%M:%S.%f")
+
+
+def timeline(run: "Run", pattern: str) -> list[tuple[object, str]]:
+    """``(time, line)`` for every stamped line matching a regex, in order.
+
+    What makes a *temporal* claim checkable -- that one thing happened
+    while another was still going -- rather than only an ordering one.
+    Two steps can be logged in the right order and still be serialised,
+    which is exactly the failure the plate-reading task has to rule out.
+    """
+    rx = re.compile(pattern)
+    out = []
+    for line in run.lines:
+        when = at(line)
+        if when is not None and rx.search(line):
+            out.append((when, line.rstrip()))
+    return out

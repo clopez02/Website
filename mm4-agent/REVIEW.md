@@ -527,3 +527,49 @@ that would go stale), a default MM4 added, or a real change -- and
 fails on only the third. `test_saveparity.py` has one test per kind,
 including the dangerous one: a parameter MM4 dropped that was **not** a
 default.
+
+
+## Task 13, and two checks that no longer need MM4 -- 2026-12-31
+
+The plate reading task is **built and not yet run**: MM4 was closed when
+it was finished and opening it needs you. Everything that can be checked
+without MM4 has been -- structure check, 555 tests, and the two new ones
+below. [`lessons/15`](lessons/15-reading-plates-while-prepping.md).
+
+**There is a native plate reader in your MM4 install.**
+`Libraries/Devices/MMPlateReader.dll`, a generic reader device with a
+Tecan back end: OpenDoor, CloseDoor, RunProtocol, WaitReady, GetStatus,
+GetPreviousScans. Beside it are ByonoyAbsorbance96, BioTek.Readers with
+Gen5, AccurisMR9600, MSDPlateReader, Lunatic, Stunner, DropQuant and
+NexcelomMatrix, plus Hamilton's SiLA consumer and provider assemblies.
+None of them produces a single command until a reader device is added to
+the workspace -- MM4 builds its command list from the devices a
+workspace has, which is why a search of every shipped assembly finds no
+`(PlateReader)` command string. **Adding one is your call**: it is a
+workspace configuration change and an instrument connection, and I have
+not touched it. The stand-in is shaped like that driver, so swapping it
+is a change to one submethod.
+
+**`Move Plate(Gripper)` moves the top-most plate**, which the elution
+plate is not -- its column plate is on top. That turned out to improve
+the task rather than obstruct it: lifting the column plate off is what a
+person does before reading an eluate, so the "prep the next plate" is
+now de-stack it and mix its eluate, both real work the reader would
+otherwise wait for. Each slot parks its column plate at its own location
+(`Loc_50`-`Loc_53`); a shared park would be a second contended resource.
+
+**Two checks that used to need a run now need nothing.** This is the
+part I would most like your opinion on.
+
+- `tools/scriptcheck.py` compiles the workspace script with the
+  framework's `csc` against two assemblies that ship with MM4. A C#
+  typo used to surface only when a running method reached its first
+  `Run Script`. The generator now refuses to deploy a script that would
+  not compile, and the error names file, line and column.
+- `tools/csharp_oracle.py` compiles the script and then **calls its own
+  methods by reflection** -- the real `Absorbances`, `ReadSeconds` and
+  `Split` -- and compares them with Python's. They agree exactly. Until
+  now the only proof the two languages matched was a run.
+
+A reflection probe rather than a second testable copy of the arithmetic,
+deliberately: a second copy is the thing that drifts.

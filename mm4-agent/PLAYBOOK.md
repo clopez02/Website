@@ -1184,3 +1184,51 @@ Two traps in the arithmetic:
   949.6 and one of 949.8. Divide the tenths, hand the remainder to the
   first few passes, and no two differ by more than one tenth while the
   total stays exact.
+
+## Look for the native device before mimicking one
+
+MM4 ships drivers for far more than this workspace configures:
+`Libraries/Devices` holds a generic plate reader, several absorbance
+readers, centrifuges, sealers, thermocyclers and Hamilton's SiLA
+consumer and provider. Check there before inventing a stand-in, even
+when the stand-in is the right answer in the end -- a mimic shaped like
+the real driver's commands (OpenDoor, RunProtocol, WaitReady) is one
+submethod away from the real thing, and a mimic shaped like a guess is
+a rewrite.
+
+A driver on disk yields **no commands** until a device is in the
+workspace: MM4 names each command after the component that owns it, so
+the command list follows the configuration, not the install.
+
+## Compile the script before deploying it, and call it to check it
+
+A C# mistake in a workspace script used to surface only when a running
+method reached its first `Run Script` -- after real work had been done,
+and only with MM4 open. Neither is necessary:
+
+- **Compile it** with `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
+  against `MMScriptObjects.dll` and `MethodManager.Core.dll` from MM4's
+  install folder. `tools/scriptcheck.py`. Use that csc, not a newer
+  Roslyn: a script that compiles under C# 8 here and not under MM4's
+  compiler is a check that passes and a run that fails.
+- **Run its arithmetic** by compiling it and calling its private methods
+  by reflection from a small probe, resolving MM4's assemblies from the
+  install folder with an `AssemblyResolve` handler.
+  `tools/csharp_oracle.py`. That is how to prove a C# generator and its
+  Python twin agree without a run. A second copy of the arithmetic
+  written to be testable is the thing that drifts.
+
+## Move Plate moves the top-most plate
+
+MM4's own words. `_plateNumber` does not select within a stack -- it is
+1 in all 28 examples in this workspace. A plate under another has to be
+de-stacked to a parking location first. Give each slot its own park: a
+shared one is a resource two slots can want at once.
+
+## Check a temporal claim with timestamps, not ordering
+
+"B happened while A was still running" is not "A started, then B
+started". A fully serialised run satisfies every ordering assertion.
+`runlog.timeline(run, pattern)` returns `(time, line)` pairs so the
+claim can be put the way it is meant: B's timestamp falls between A's
+start and A's finish.

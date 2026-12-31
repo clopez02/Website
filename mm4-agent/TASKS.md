@@ -109,6 +109,7 @@ same problem, the agent stops and reports.
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 | 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
 | 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the even-split volumes exact, 4 tip loads against 15 transfers, and check 5 passed on MM4's own saved copy. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
+| 13 | **Reading plates, overlapped with prep.** Move each slot's plate to a reader, read it, bring it back, and prep the next plate while the reader is busy | Native and script | Cyrus, 2026-12-31, relayed. A task for every agent; the EVO agent has it as its 13. **Built, not yet run** -- 140 steps, structure check passes, 555 tests. Waiting on MM4 being open. [`lessons/15`](lessons/15-reading-plates-while-prepping.md) |
 
 ## Why task 0 is not a formality
 
@@ -226,3 +227,81 @@ python examples/task12_check.py --deck=deck-big.txt
 - **The fixtures** `BROKEN`, `MASK8`, `BIG1` and `BIG2` are still in
   the shipped library and should come out before it goes near an
   instrument.
+
+
+## Task 13 -- reading plates, overlapped with prep
+
+Cyrus, 2026-12-31, relayed: make UV read plates from the dilution setups, move
+each plate to a reader, prep the next plate while it reads, return it to the
+deck, and repeat. There is no reader on this workspace and no instrument at
+all, so the read is mimicked: a timer of 1 to 5 minutes and simulated values
+from 0.1 to 2.5 abs. Normalisation comes later.
+
+### What it is really exercising
+
+Not the reading. The reading is a wait. What is new is a **pipeline**: one
+resource that only one plate can occupy, a queue of plates wanting it, and
+useful work to be done on the deck while it is occupied. Everything before
+this has been either lockstep across slots or strictly sequential.
+
+The claim to prove is therefore a *temporal* one, which none of the earlier
+checks have been: **the prep of plate N+1 happens while plate N is in the
+reader**, not before it goes in and not after it comes out. A run where every
+read is serialised would pass every check written so far and would be wrong.
+
+### What stands in for what
+
+| the real thing | here |
+| --- | --- |
+| a plate reader | a free deck location, `Loc_49`, that only one plate may occupy |
+| the read | a concurrent submethod that waits, as the vacuum subs do |
+| 1-5 minutes | per plate, deterministic, scaled down in simulation |
+| 96 absorbances, 0.1-2.5 | generated in the script from a fixed seed, logged |
+| the plate to read | each active slot's `Elution_0x`, which is what the dilution leaves behind |
+| prepping a plate | a mix in the next slot's elution plate before it is read |
+
+The reader is a *location*, not a device, so nothing pretends an instrument
+answered. The values are generated and said to be generated, in the log line
+that carries them.
+
+### The checks, written before building
+
+1. `methodcheck.py` passes and MM4 loads the method.
+2. The run reaches `result=Success` with no failed steps.
+3. Every active slot's plate goes to the reader and comes back to its own
+   location -- not another slot's.
+4. Only one plate is in the reader at a time.
+5. **The prep of the next plate falls inside the read of the current one**,
+   by the log's own timestamps.
+6. The absorbances in the log are the 96 values the Python side predicts from
+   the same seed, in range, and different per plate.
+7. The deck ends as it started: every plate home, no tips held.
+8. The check can fail -- shown by perturbing the expectation.
+
+
+### Task 13 -- where it stands
+
+**Built and checked as far as it can be without MM4.** `methodcheck.py`
+passes, the script compiles, the C# and the Python generators were run
+against each other and agree, and 555 tests pass. The run itself has not
+happened: MM4 was closed when the build finished and opening it needs
+somebody at the screen.
+
+Outstanding, in order:
+
+1. **Run it.** `AGENT Task11 Driver.met`, build `9d041def`, deck
+   `deck-big.txt`.
+2. **The log checks**, `examples/task13_check.py`, and a falsification
+   of each.
+3. **Check 5**, MM4's own save of the new method shape.
+
+Two findings worth keeping whatever the run says:
+
+- MM4 ships a **generic plate reader device**, `MMPlateReader.dll`,
+  with a Tecan back end whose commands are OpenDoor, CloseDoor,
+  RunProtocol, WaitReady, GetStatus, GetPreviousScans -- which is the
+  shape the stand-in mimics. It yields no commands until a reader is
+  added to the workspace, which is Cyrus's call.
+- `Move Plate(Gripper)` moves the **top-most** plate at a location, so
+  an elution plate under its column plate has to be de-stacked first.
+  That is what the prep now does, during the previous plate's read.

@@ -156,6 +156,94 @@ def seconds_for(vacuum: str, *, simulated: bool = False) -> float:
     seconds = VACUUM_SECONDS[vacuum]
     return round(seconds * SIMULATION_SCALE, 1) if simulated else seconds
 
+# --------------------------------------------------------------------------
+# The plate reader (task 13)
+#
+# There is no reader on this workspace and no instrument at all, so one is
+# mimicked. Everything here is a stand-in and says so; nothing pretends an
+# instrument answered.
+# --------------------------------------------------------------------------
+
+#: The location that stands in for the reader. A free deck location, so the
+#: gripper really moves a plate there and MM4 really refuses a second plate
+#: while one is on it. A *location* rather than a fake device, because a
+#: fake device would have to fake a reading, and this way the only fiction
+#: is in the numbers -- which the log says are generated.
+READER_LOCATION = "Loc_49"
+
+#: Each slot's stack location, read off the LO5042 worktable. A slot's
+#: elution plate is plate 1 of the stack, under its RPC column plate.
+SLOT_LOCATION = ("Loc_38", "Loc_33", "Loc_40", "Loc_35")
+
+#: Where a slot's column plate is parked while its elution plate is away.
+#: One per slot rather than one shared park, because a shared one is a
+#: resource two slots can want at once and the whole point of the task is
+#: that the pipeline never blocks on the wrong thing.
+PARK_LOCATION = ("Loc_50", "Loc_51", "Loc_52", "Loc_53")
+
+#: ``Move Plate(Gripper)`` moves the **top-most** plate at a location --
+#: that is MM4's own description of the command, and ``_plateNumber`` does
+#: not override it. The elution plate sits *under* its RPC column plate,
+#: so it cannot be reached until the column plate is lifted off. That is
+#: why the read phase de-stacks, and it is not an inconvenience: lifting
+#: the column plate off is what a person does before reading an eluate,
+#: and doing it during the previous plate's read is exactly the prep this
+#: task is about.
+
+#: A read takes 1 to 5 minutes (Cyrus). Which, within that, is per plate and
+#: deterministic, so a run can be checked.
+READ_SECONDS_MIN, READ_SECONDS_MAX = 60, 300
+
+#: Absorbance range for the simulated values.
+ABS_MIN, ABS_MAX = 0.1, 2.5
+
+#: A plain LCG -- Numerical Recipes' constants -- because the C# script and
+#: this file have to produce the *same* numbers and neither language's
+#: library random would. All the arithmetic is integer until the final
+#: divide, so there is no float to diverge on.
+_LCG_A, _LCG_C, _LCG_M = 1103515245, 12345, 2 ** 31
+
+
+def _lcg(seed: int):
+    value = seed % _LCG_M
+    while True:
+        value = (_LCG_A * value + _LCG_C) % _LCG_M
+        yield value
+
+
+def read_seed(slot: int) -> int:
+    """One seed per slot, so each plate reads differently and repeatably."""
+    if not 0 <= slot < SLOTS:
+        raise ValueError(f"slot {slot} is outside 0-{SLOTS - 1}")
+    return 7919 * (slot + 1)
+
+
+def read_seconds(slot: int, *, simulated: bool = False) -> float:
+    """How long that plate's read takes, 60 to 300 s, derived from its seed.
+
+    Scaled in simulation like the vacuum waits, and for the same reason: a
+    five-minute wait proves nothing a six-second one does not, and the
+    overlap check needs the reads to still differ in length.
+    """
+    span = READ_SECONDS_MAX - READ_SECONDS_MIN + 1
+    seconds = float(READ_SECONDS_MIN + next(_lcg(read_seed(slot))) % span)
+    return round(seconds * SIMULATION_SCALE, 1) if simulated else seconds
+
+
+def absorbances(slot: int, wells: int = 96) -> list[float]:
+    """The 96 values that plate's read will report, 0.1 to 2.5 abs.
+
+    Generated, not measured, and the run log says so on the line that
+    carries them. Three decimals because that is what a reader reports and
+    because an integer count of thousandths keeps the two languages exact.
+    """
+    steps = int(round((ABS_MAX - ABS_MIN) * 1000)) + 1
+    engine = _lcg(read_seed(slot))
+    next(engine)  # the first draw is the duration's, so values differ from it
+    return [round(ABS_MIN + (next(engine) % steps) / 1000.0, 3)
+            for _ in range(wells)]
+
+
 _NAME = re.compile(r'^\s*"([^"]+)"\s*$')
 _STEP = re.compile(
     r'^\s*s\(\s*"(?P<reagent>[^"]*)"\s*,'
