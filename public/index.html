@@ -9,6 +9,7 @@
   <script src="/js/prompts.js" defer></script>
   <script src="/js/runs.js" defer></script>
   <script src="/js/evo.js" defer></script>
+  <script src="/js/transfers.js" defer></script>
   <script src="/js/main.js" defer></script>
 </head>
 <body>
@@ -71,6 +72,12 @@
         </fieldset>
         <label for="prompt">Workflow</label>
         <textarea id="prompt" name="prompt" rows="5" required placeholder="e.g. Transfer 50 µL from each well of a 96-well source plate to a 384-well destination, quadrant layout, fresh tips per column."></textarea>
+        <label for="transfer-file">Transfer file, for a cherry-pick or normalization (optional)</label>
+        <input id="transfer-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-describedby="transfer-help">
+        <p id="transfer-help" class="why">A CSV with either the volume for each transfer or the concentration of each well. Examples:
+          <a href="/examples/cherry-pick.csv" download>cherry-pick</a>,
+          <a href="/examples/concentrations.csv" download>concentrations</a>.</p>
+        <div id="transfer-panel" class="transfer-panel" hidden></div>
         <button class="button" type="submit">Generate workflow</button>
       </form>
 

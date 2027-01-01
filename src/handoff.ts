@@ -19,6 +19,19 @@ function finalPromptText({ request: { final_prompt: final } }: WorkflowSpec): st
   return `\nWhat we understood: ${final.summary}\n${points.join("\n")}\n`;
 }
 
+/** The rows stay in the spec: a long list would only bloat the brief. */
+function transfersText({ transfers: file }: WorkflowSpec): string {
+  if (!file) return "";
+  const buffer = file.kind === "concentrations" ? " Rows from `Buffer` are the diluent, and have no source well." : "";
+  const left = file.left_out.length ? `\nLeft out. Tell the requester, and do not pipette these:\n${file.left_out.map((l) => `- ${l}`).join("\n")}\n` : "";
+  return `
+## Transfer list
+${file.summary}
+
+Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them.${buffer}
+${left}`;
+}
+
 /** Markdown brief for Claude Code. The spec JSON is the source of truth; this frames it. */
 export function buildHandoffPrompt(spec: WorkflowSpec): string {
   const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "- None");
@@ -32,7 +45,7 @@ The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of
 **${spec.title}**: ${spec.summary}
 
 What the requester typed: ${spec.request.prompt}
-${finalPromptText(spec)}
+${finalPromptText(spec)}${transfersText(spec)}
 ## Instrument and method type
 ${spec.instrument ? describeInstrument(spec.platform.id, spec.instrument) : "Not given. Ask which heads the instrument has."}
 

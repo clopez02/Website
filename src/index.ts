@@ -1,5 +1,6 @@
 import { routeAgentRequest } from "agents";
 import { FORM_OPTIONS } from "./platforms";
+import { parseUpload, readUpload } from "./transfers";
 
 export { MethodAgent } from "./agent";
 
@@ -15,6 +16,15 @@ export default {
     // What the prompt form offers: platforms, their heads, and method types.
     if (url.pathname === "/api/options") {
       return Response.json(FORM_OPTIONS);
+    }
+
+    // Reads an uploaded transfer or concentration file and says what it understood. Saves nothing.
+    if (url.pathname === "/api/transfers") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
+      const upload = parseUpload(await request.json().catch(() => null));
+      if (typeof upload === "string") return Response.json({ error: upload }, { status: 400 });
+      const { moves, ...read } = readUpload(upload);
+      return Response.json({ ...read, count: moves.length, preview: moves.slice(0, 6) });
     }
 
     // /agents/method-agent/<name> (HTTP or WebSocket) -> MethodAgent instance.

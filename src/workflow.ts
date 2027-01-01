@@ -2,6 +2,7 @@ import { chatJson, modelName } from "./llm";
 import { stampDiagram } from "./diagrams";
 import { TRANSFER_RULES, supplyQuestion, type Transfer } from "./logistics";
 import { workflowToMermaid } from "./mermaid";
+import type { SpecTransfers } from "./transfers";
 import {
   PLATFORMS,
   PLATFORM_NOTES,
@@ -109,6 +110,8 @@ export type WorkflowSpec = {
   /** Missing on specs saved before the form asked for it. */
   instrument?: Instrument & { warnings: string[] };
   request: { prompt: string; final_prompt?: FinalPrompt; clarifications: Clarification[] };
+  /** Every transfer from the uploaded file, when there was one. */
+  transfers?: SpecTransfers;
   generated_by: { model: string };
   diagram: { format: "mermaid"; source: string };
 } & WorkflowPlan;
@@ -222,12 +225,19 @@ const PLAN_SCHEMA = {
 // Prompts
 // ---------------------------------------------------------------------------
 
-function requestBlock(platform: Platform, instrument: Instrument, prompt: string, clarifications: Clarification[]): string {
+function requestBlock(
+  platform: Platform,
+  instrument: Instrument,
+  prompt: string,
+  clarifications: Clarification[],
+  file?: SpecTransfers,
+): string {
   const qa = clarifications.length
     ? "\n\nAnswers to earlier questions:\n" +
       clarifications.map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join("\n")
     : "";
-  return `Target platform: ${PLATFORMS[platform]}\n${describeInstrument(platform, instrument)}\n\nWorkflow request:\n${prompt}${qa}`;
+  const attached = file ? `\n\nAttached file, already read and checked: ${file.summary}` : "";
+  return `Target platform: ${PLATFORMS[platform]}\n${describeInstrument(platform, instrument)}\n\nWorkflow request:\n${prompt}${attached}${qa}`;
 }
 
 /** Points to reword, including the guesses the requester let stand. */
@@ -263,6 +273,7 @@ Rules:
 - constraints: hard requirements (sterility, timing limits, temperature, order).
 - open_questions: anything that must be confirmed before the method can run.
 - Keep descriptions short (under 15 words) and notes to one or two sentences.
+- When a file is attached, its rows go to the method separately: write one loop "for each row of the transfer file" and do not list or invent rows.
 - Never write one step per well, column or sample: use one loop_start/loop_end block with repeat instead. At most 30 steps.`;
 
 /** The new prompt: the model's rewrite, with our own record of what is still a guess. */
@@ -285,18 +296,20 @@ export async function assessWorkflow(
   prompt: string,
   clarifications: Clarification[],
   finalPrompt?: FinalPrompt,
+  file?: SpecTransfers,
 ) {
   const assessment = await chatJson<Assessment>(
     env,
     [
       { role: "system", content: ASSESS_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) + pointsBlock(finalPrompt) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, file) + pointsBlock(finalPrompt) },
     ],
     ASSESSMENT_SCHEMA,
     { maxTokens: 1800 },
   );
   // Settled first: every later answer depends on the volumes being possible.
-  const supply = assessment.in_scope ? supplyQuestion(assessment.transfer, clarifications) : null;
+  // An uploaded file has its own volumes, already added up.
+  const supply = assessment.in_scope && !file ? supplyQuestion(assessment.transfer, clarifications) : null;
   if (!supply) return assessment;
   return { ...assessment, ready: false, questions: [supply, ...assessment.questions] };
 }
@@ -309,12 +322,13 @@ export async function planWorkflow(
   clarifications: Clarification[],
   finalPrompt?: FinalPrompt,
   transfer?: Transfer,
+  file?: SpecTransfers,
 ): Promise<WorkflowSpec> {
   const plan = await chatJson<WorkflowPlan>(
     env,
     [
       { role: "system", content: PLAN_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, file) },
     ],
     PLAN_SCHEMA,
     { maxTokens: 8000 },
@@ -327,9 +341,10 @@ export async function planWorkflow(
     platform: { id: platform, name: PLATFORMS[platform] },
     instrument: { ...instrument, warnings: instrumentWarnings(platform, instrument, plan.steps) },
     request: { prompt, ...(finalPrompt ? { final_prompt: finalPrompt } : {}), clarifications },
+    ...(file ? { transfers: file } : {}),
     generated_by: { model: modelName(env) },
     ...plan,
     // A template when one fits, otherwise drawn from the steps. Never written by the model, so it always parses.
-    diagram: { format: "mermaid", source: stampDiagram(platform, instrument, transfer) ?? workflowToMermaid(plan.steps) },
+    diagram: { format: "mermaid", source: (file ? null : stampDiagram(platform, instrument, transfer)) ?? workflowToMermaid(plan.steps) },
   };
 }

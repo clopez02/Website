@@ -12,6 +12,8 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - Well map: a straight stamp (A1 to A1), or any reformatting.
 - For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
 Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.
+When a file is attached, its wells, volumes and well map are settled: do not ask about them. Still check that the labware fits them.
+For a normalization with no file, ask for the transfer file: either start concentrations with a target, or a list of volumes. Ask the same for a cherry-pick that does not say which wells and volumes.
 When tips are reused, each source well keeps its own tip. Never share a tip between samples.
 Never change the labware the user named, and never swap in other labware to make the volumes work. Combine related points into one question.`;
 

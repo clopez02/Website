@@ -1,0 +1,7 @@
+source,source_well,dest,dest_well,volume_ul
+Source plate,A1,New plate,A1,200
+Source plate,A7,New plate,B1,200
+Source plate,B5,New plate,C1,300
+Source plate,C6,New plate,D1,300
+Source plate,H2,New plate,E1,100
+Source plate,H4,New plate,F1,100

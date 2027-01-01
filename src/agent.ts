@@ -3,6 +3,7 @@ import { buildHandoffPrompt } from "./handoff";
 import { LlmError } from "./llm";
 import type { Transfer } from "./logistics";
 import { PLATFORMS, isPlatform, parseInstrument } from "./platforms";
+import { parseUpload, readUpload, toSpec, type SpecTransfers } from "./transfers";
 import { assessWorkflow, planWorkflow, refinePrompt, type Clarification, type FinalPrompt, type WorkflowSpec } from "./workflow";
 
 export { PLATFORMS, type Platform } from "./platforms";
@@ -14,13 +15,15 @@ type State = {
 
 const MAX_PROMPT = 4000;
 const MAX_ANSWER = 500;
+/** Saved state is one database row of at most 2 MB, and a spec can carry a long transfer list. */
+const MAX_SAVED_CHARS = 600_000;
 /** After this many answered questions, stop asking and plan with assumptions. */
 const MAX_CLARIFICATIONS = 10;
 
 /**
  * Turns a plain-language workflow into a reviewed, structured spec.
  *
- * POST { prompt, platform, heads, method?, clarifications?, final_prompt?, skipQuestions? }
+ * POST { prompt, platform, heads, method?, clarifications?, final_prompt?, transfers?, skipQuestions? }
  *   -> { status: "questions", understood, questions }   more information needed
  *   -> { status: "spec", spec, handoffPrompt }           plan ready for handoff
  *   -> { status: "out_of_scope", understood }            not a liquid-handling workflow
@@ -37,7 +40,7 @@ export class MethodAgent extends Agent<Env, State> {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
     }
 
-    let body: { prompt?: unknown; platform?: unknown; heads?: unknown; method?: unknown; clarifications?: unknown; final_prompt?: unknown; skipQuestions?: unknown };
+    let body: { prompt?: unknown; platform?: unknown; heads?: unknown; method?: unknown; clarifications?: unknown; final_prompt?: unknown; transfers?: unknown; skipQuestions?: unknown };
     try {
       body = await request.json();
     } catch {
@@ -58,12 +61,21 @@ export class MethodAgent extends Agent<Env, State> {
     const clarifications = parseClarifications(body.clarifications);
     let finalPrompt = parseFinalPrompt(body.final_prompt);
 
+    let file: SpecTransfers | undefined;
+    if (body.transfers) {
+      const upload = parseUpload(body.transfers);
+      if (typeof upload === "string") return Response.json({ error: upload }, { status: 400 });
+      const read = readUpload(upload);
+      if (read.problems.length) return Response.json({ error: `The transfer file needs fixing. ${read.problems.join(" ")}` }, { status: 400 });
+      file = toSpec(read, upload);
+    }
+
     try {
       const skip = body.skipQuestions === true || clarifications.length >= MAX_CLARIFICATIONS;
       let transfer: Transfer | undefined;
       // After a skip this still runs when there are guesses, to fold them into the new prompt.
       if (!skip || finalPrompt) {
-        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt);
+        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, file);
         if (!assessment.in_scope) {
           return Response.json({ status: "out_of_scope", understood: assessment.understood });
         }
@@ -79,8 +91,8 @@ export class MethodAgent extends Agent<Env, State> {
         }
       }
 
-      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, transfer);
-      this.setState({ specs: [spec, ...this.savedSpecs()].slice(0, 20) });
+      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, transfer, file);
+      this.setState({ specs: keepRecent([spec, ...this.savedSpecs()]) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {
       if (err instanceof LlmError) return Response.json({ error: err.message }, { status: err.status });
@@ -118,6 +130,12 @@ export class MethodAgent extends Agent<Env, State> {
     }
     return Response.json(spec);
   }
+}
+
+/** The newest specs that fit in saved state. The one just made is always kept. */
+function keepRecent(specs: WorkflowSpec[]): WorkflowSpec[] {
+  let size = 0;
+  return specs.slice(0, 20).filter((s, i) => (size += JSON.stringify(s).length) <= MAX_SAVED_CHARS || i === 0);
 }
 
 function parseClarifications(value: unknown): Clarification[] {

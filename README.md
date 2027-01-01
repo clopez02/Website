@@ -14,6 +14,7 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `src/mermaid.ts` | Builds the Mermaid flowchart from the planned steps |
 | `src/handoff.ts` | Builds the Markdown brief for Claude Code from a spec |
 | `src/diagrams.ts` | Reusable workflow diagrams, filled in per platform. Steps without a template are drawn by `src/mermaid.ts` |
+| `src/transfers.ts` | Reads and checks an uploaded transfer or concentration file, and works out normalization volumes |
 | `src/logistics.ts` | Logistics agent: what to ask, and the supply check done in code |
 | `logistics-agent/` | What the Logistics agent knows, as plain text, and the prompts it was trained on |
 | `src/platforms.ts` | Supported platforms and short notes the model gets for each |
@@ -38,13 +39,14 @@ API, at `/agents/method-agent/<instance>`:
 
 | Request | Response |
 | --- | --- |
-| `POST {prompt, platform, heads, method?, clarifications?: [{question, answer}], final_prompt?: {summary, points: [{topic, text, guess}]}, skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
+| `POST {prompt, platform, heads, method?, clarifications?: [{question, answer}], final_prompt?: {summary, points: [{topic, text, guess}]}, transfers?: {csv, kind?, columns?, target_conc?, final_ul?}, skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
 | `GET` | Platforms and the instance's recent specs |
 | `GET ?spec=<id>` | The spec JSON |
 | `GET ?spec=<id>&format=prompt` | The Claude Code brief, as Markdown |
 
 `platform` is `tecan-evo`, `hamilton-venus6` or `dd-method-manager`. `heads` lists what the instrument has, with at least one
-pipetting head, and `method` is `agent` (the default), `native`, `api` or `worklist`. `GET /api/options` returns every choice; the
+pipetting head, and `method` is `agent` (the default), `native`, `api` or `worklist`. `transfers` is the uploaded file; its rows go into the spec as
+`transfers.csv`, and `POST /api/transfers` with the same object previews it. `GET /api/options` returns every choice; the
 form is built from it, and the list lives in `src/platforms.ts`. The spec carries the choices as `instrument`, with `warnings`
 worked out in code: plate moves without a gripper, and devices that a native method needs a driver for.
 

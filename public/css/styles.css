@@ -156,3 +156,13 @@ a { color: var(--accent); }
 .prompt-points { margin: 0; padding-left: 1.1rem; }
 .prompt-points .guess { color: var(--muted); }
 .guess-tag { margin-left: 0.5rem; font-size: 0.75rem; border: 1px dashed var(--border); border-radius: 999px; padding: 0.05rem 0.5rem; white-space: nowrap; }
+
+/* The optional transfer file. */
+.agent-form > .why { font-size: 0.9rem; color: var(--muted); margin: 0; }
+.agent-form input[type="file"] { font: inherit; max-width: 100%; }
+.transfer-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; min-width: 0; overflow-x: auto; }
+.transfer-panel[hidden] { display: none; }
+.transfer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; align-items: end; }
+.agent-form .transfer-field { display: grid; gap: 0.25rem; margin: 0; font-size: 0.9rem; }
+.transfer-field select, .transfer-field input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.45rem; }
+.transfer-summary { margin: 1rem 0 0.5rem; }

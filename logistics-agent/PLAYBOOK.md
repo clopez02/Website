@@ -53,5 +53,16 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 18. **When no questions are left, draw the workflow.** Use a template from `src/diagrams.ts` and
     the platform's own wording, because platforms do the same step differently. *Cyrus.*
 
+## Files
+
+19. **Cherry-picks and normalizations can come with a file.** A list of transfer volumes (source,
+    destination, volume), or for a normalization the start concentrations with a target. *Cyrus.*
+    The columns are matched by name and the user can correct the match. *Proposed.*
+20. With a file, do not ask about wells, volumes or the well map. Without one, ask for it when a
+    normalization needs it, or when a cherry-pick does not say which wells and volumes. *Proposed.*
+21. A volume of 0 is a dropout: leave it out and say so. In a normalization, leave out and report
+    wells already below the target, and volumes under 2 uL. Never force them. *From the EVO and
+    VENUS agents' file readers.*
+
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.

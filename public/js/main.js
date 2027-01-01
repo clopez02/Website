@@ -96,6 +96,7 @@ form.addEventListener("change", (event) => {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!options) return;
+  if (!TransferFile.ready()) return showStatus("Finish or remove the transfer file first.", true);
   const data = Object.fromEntries(new FormData(form));
   current = {
     prompt: data.prompt,
@@ -110,6 +111,7 @@ form.addEventListener("submit", (event) => {
 
 questionsForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!TransferFile.ready()) return showStatus("Finish or remove the transfer file first.", true);
   current.points = draftPoints();
   for (const field of questionsForm.querySelectorAll("input[data-question]")) {
     const answer = field.value.trim();
@@ -119,6 +121,7 @@ questionsForm.addEventListener("submit", (event) => {
 });
 
 $("skip-questions").addEventListener("click", () => {
+  if (!TransferFile.ready()) return showStatus("Finish or remove the transfer file first.", true);
   current.points = draftPoints();
   run({ skipQuestions: true });
 });
@@ -189,6 +192,7 @@ async function run({ skipQuestions = false }) {
         method: current.method,
         clarifications: current.clarifications,
         final_prompt: current.points.length ? { summary: current.summary, points: current.points } : undefined,
+        transfers: TransferFile.payload(),
         skipQuestions,
       }),
     });
