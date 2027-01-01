@@ -74,3 +74,18 @@ Problems found in VENUS's answer: 500 uL is more than the 400 uL in the well, an
 
 Head, added by Cyrus: if the instrument has a 96 head and the agent chooses, use it, because it
 is faster. For this prompt: MCA96, the VENUS 96 head, and VVP.
+
+## Revised plans (2026-12-31, nothing built)
+
+All three: one set of 96 tips, 10 aspirates and 10 dispenses, all 11 plates on the deck.
+
+| | EVO | VENUS | MM4 |
+| --- | --- | --- | --- |
+| Head | MCA96 | CO-RE 96 | VVP96 |
+| Source mix | 3 x 150 uL | 3 x 200 uL | 3 x 200 uL |
+| Plate definition | 96 Well DeepWell square (not labelled 2.2 mL) | Qia_96_DW_P | Abgene Storage 96 DWP |
+| Blocks a simulated build | Nothing | This PC's VENUS has no 96 head switched on | Nothing |
+
+Lesson: a name is not a definition. MM4's "96 DWP 2200uL Plate" is an unedited copy of a 14.2 mm
+plate; using it would drive the head about 28 mm too low. Agents must check the plate's
+measurements, not its name, and say which definition they used.
