@@ -325,3 +325,29 @@ is written to wait.
   and whose made-up origin is written down,
 - the evidence for the overlap comes from the run itself, not from reading
   the method.
+
+### 16. Pooling: many wells into one vessel
+
+Asked for by Cyrus on 2026-12-31, for every platform, not only VENUS.
+
+Picks from several source wells go into a single destination vessel instead
+of each keeping its own well. The Logistics agent's case: 200 uL from A1 and
+A7, 300 uL from B5 and C6, 100 uL from H2 and H4 of a 96-well 2.2 mL
+deep-well plate, into one well of a new deep-well plate, 1,200 uL in all.
+
+Pooling is not a transfer with a constant target. The single vessel is what
+makes it its own task: it fills as the run goes on, it has a capacity that
+the picks can exceed, and only one channel can reach it.
+
+**Passes when**:
+
+- every source well gets its own tip, and no tip visits two source wells,
+- the picks are summed and checked against the vessel's working volume
+  before the instrument is initialized, so a pool that would overflow costs
+  a message rather than a spill,
+- the dispense never touches what is already in the pool,
+- a pick larger than the tip is split into equal cycles that add back to the
+  pick, shown by running the same method with a smaller tip,
+- the pool is mixed at the end with a volume below what the pool holds,
+- the method says in writing why the channels work one at a time, and the
+  run's own evidence - trace and log file - shows the total that arrived.

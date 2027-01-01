@@ -1,0 +1,9 @@
+LabwareId,Carrier,CarrierTrack,CarrierSite,Role,Labware,X,Y,Z
+VStarWaste_16Pos_0001,UniversalWaste,,10,tip waste (sequence Waste),ML_STAR\CORE\VStarWaste_16Pos.rck,790.1,389.1,187.5
+Tips1000_1,TIP_CAR_1,15,1,tips,ML_STAR\HT_L.rck,353.7,457,214.95
+Tips1000_2,TIP_CAR_1,15,2,tips,ML_STAR\HT_L.rck,353.7,361,214.95
+Tips1000_3,TIP_CAR_1,15,3,tips,ML_STAR\HT_L.rck,353.7,265,214.95
+Tips1000_4,TIP_CAR_1,15,4,tips,ML_STAR\HT_L.rck,353.7,169,214.95
+Tips1000_5,TIP_CAR_1,15,5,tips,ML_STAR\HT_L.rck,353.7,73,214.95
+SourcePlate,PLT_CAR_DW,22,1,picks come from here,QIAGEN\Qia_96_DW.rck,509,456,181.77
+PoolPlate,PLT_CAR_DW,22,3,A1 is the pool,QIAGEN\Qia_96_DW.rck,509,264,181.77

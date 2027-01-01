@@ -57,12 +57,12 @@ def well_to_position(m, well_var, out, prefix):
     m.variable(out, f"({prefix}Col - 1) * 8 + {prefix}Row")
 
 
-def check_well(m, well_var, prefix, what):
+def check_well(m, well_var, prefix, what, counter="rows"):
     """Reject anything that is not a well of a 96 plate."""
     bad = (f"{prefix}Row < 1 || {prefix}Row > 8 || {prefix}Col < 1 || {prefix}Col > 12"
            f" || {well_var} != {prefix}Letter + IStr({prefix}Col)")
     with m.if_then(f"strErr == \"\" && ({bad})"):
-        m.variable("strErr", f'"Row " + IStr(rows) + ": the {what} well \'" + '
+        m.variable("strErr", f'"Row " + IStr({counter}) + ": the {what} well \'" + '
                              f'{well_var} + "\' is not a well of a 96 plate."')
 
 

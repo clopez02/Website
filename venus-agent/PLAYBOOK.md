@@ -82,6 +82,18 @@ here when a task proves it wrong.
     opens with no password and VENUS does not need restarting. *Ran both
     ways, 2026-12-31.* Back the file up first, and never forge the checksum.
 
+17. **A vessel that fills during the run is checked before the run.**
+    Sum what is going in, compare it with the vessel's *working* volume (a
+    setting, not the labware's brim), and refuse in the first pass, before
+    Initialize. A pool that would overflow then costs a message, and the
+    trace shows no tip pickup at all. *Ran, task 16.*
+
+18. **One well can only be reached by one channel.** The channels are 9 mm
+    apart, so pooling into a single well is serial however it is written.
+    Channels work together on a destination only when it spans the column -
+    a trough or a plate-width reservoir. Establish which it is before
+    promising a faster pool. *Ran, task 16.*
+
 ## Method files
 
 - A native method is a set of files with one name: `.med` (what the Method

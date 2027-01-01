@@ -30,6 +30,7 @@ HAM = Path(r"C:\Program Files (x86)\Hamilton")
 LAB = HAM / "Labware"
 OUT_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else HAM / "Methods" / "VenusAgent"
 OUT_NAME = "VenusAgentPractice"
+MAP_NAME = "DeckMap"                 # the deck map written beside the layout
 
 DECK = "ML_STAR2.dck"            # Vantage 1.3 m, 53 tracks, binary HxCfgFile
 #: The Vantage waste block, copied whole from Hamilton's own Vantage maintenance layout.
@@ -176,11 +177,11 @@ def build() -> Path:
     from venus_bridge.hsl_sign import sign_bytes      # noqa: PLC0415
     out.write_bytes(sign_bytes(lay.text().encode("cp1252"), "*"))
 
-    with (OUT_DIR / "DeckMap.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (OUT_DIR / f"{MAP_NAME}.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(lay.map[0]))
         w.writeheader()
         w.writerows(lay.map)
-    (OUT_DIR / "DeckMap.json").write_text(json.dumps(lay.map, indent=2), encoding="utf-8")
+    (OUT_DIR / f"{MAP_NAME}.json").write_text(json.dumps(lay.map, indent=2), encoding="utf-8")
     print(f"Wrote {out} ({lay.n} labware, {len(lay.seqs)} sequences)")
     print("  sequences: " + ", ".join(n for n, _ in lay.seqs))
     return out
