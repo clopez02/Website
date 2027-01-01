@@ -39,6 +39,14 @@ here when a task proves it wrong.
     written, not verified, and must be described that way. Cyrus's standing
     rule, 2026-12-29, for every platform.
 
+12. **Execution strategy is platform-specific.** How a method is built and
+    run on VENUS is VENUS's business: no EVO or MM4 pattern dictates it, and
+    nothing here should dictate theirs. What the platforms share is the
+    high-level workflow plan and the underlying science, such as the
+    dilution arithmetic in `tools/dilution.py`. Copying a step sequence,
+    a file layout or a control pattern across platforms because it worked
+    there is a failure. Cyrus's standing rule, 2026-12-31, for every agent.
+
 ## Method files
 
 - A native method is a set of files with one name: `.med` (what the Method
