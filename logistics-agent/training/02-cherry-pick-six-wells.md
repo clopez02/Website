@@ -46,3 +46,16 @@ Always assume portrait order unless clearly told otherwise.
 
 Cyrus first asked for A1 to A6. That is a row, which the channels cannot reach in one dispense. In
 portrait order the same six are A1 to F1. I took the later answer and told Cyrus, who sent the task on without changing it.
+
+## Handoff test (2026-12-31)
+
+`02-handoff/` is what the website's code produced from the prompt and answers, with Claude in place of
+the model. The agents got it with no other explanation. All three read the six picks correctly.
+
+| | Plan | Simulated run |
+| --- | --- | --- |
+| EVO | 6 aspirations, 1 dispense | Matches the spec, `EVO_20261231_202547` |
+| VENUS | 6 aspirations, 1 dispense | Waiting for Cyrus's approval |
+| MM4 | 6 aspirations, 1 or 2 dispenses, depending on row offsets | Waiting for Cyrus's approval |
+
+EVO details: `evo-agent/handoffs/02-cherry-pick/README.md` on `feature/evo-pooling`.
