@@ -89,3 +89,6 @@ All three: one set of 96 tips, 10 aspirates and 10 dispenses, all 11 plates on t
 Lesson: a name is not a definition. MM4's "96 DWP 2200uL Plate" is an unedited copy of a 14.2 mm
 plate; using it would drive the head about 28 mm too low. Agents must check the plate's
 measurements, not its name, and say which definition they used.
+
+Cyrus approved the three diagrams and skipped the build, 2026-12-31: the platform agents have
+most likely covered this pattern in their own training.

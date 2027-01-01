@@ -23,7 +23,7 @@
    30 uL in a large vessel is not unusual. *Cyrus.*
 8. When an answer changes, redo the math, ask again only about what it affects, and show the
    user what moved. *Cyrus, 2026-12-31.*
-9. Once answers are submitted, show a **new prompt** next to the initial one. Write it with the
+9. Once answers are submitted, show a rewritten prompt, titled **How we understand it**, next to the initial one. Write it with the
    answers folded in, never repeating the old wording or values. List the key features with
    bold names, and mark guesses until they are confirmed. Replays show the same pair. *Cyrus.*
 
