@@ -72,10 +72,20 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 23. **"Into a new vessel": pooled, or separate wells?** Ask this first. *Cyrus.* Best guess:
     separate. If pooled, check the total against the vessel and ask whether to mix. *Proposed.*
 24. Ask where each pick goes. "Sequentially" means the order the user listed the wells. *Cyrus.*
+    Best guess: down column 1 (A1, B1, C1), so the tips dispense together. *Proposed.*
 25. Do not rule out a 384 plate because of the volume: some hold as much as a 96. Guess 96 when
     the wells fit it, and confirm. *Cyrus.*
 26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
-27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
+27. **Cells settle.** Suggest a gentle mix, and accept a no. *Cyrus.*
+
+## Order and channels
+
+29. **Processing order is portrait** (A1, B1 ... H1, A2) unless the user clearly says otherwise. *Cyrus.*
+30. **Plan picks for all the tips, not one at a time.** Tip 1 takes the first pick, tip 2 the second.
+    Six scattered picks are six aspirations and one dispense, in any method type. *Cyrus.*
+31. One dispense needs destinations down a column. Along a row (A1 to A6) takes one dispense each, so
+    say so and offer the column. *Proposed.*
+32. Ask for the target and final volume of a normalization, unless the file has them. *Cyrus.*
 
 ## Pooling
 

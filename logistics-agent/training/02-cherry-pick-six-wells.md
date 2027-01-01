@@ -26,13 +26,23 @@ the mix question should have come with "a gentle mix" as its guess. Cyrus chose 
 ## Final prompt
 
 > Cherry-pick six wells of cells from a 96-well 2.2 mL deep-well plate into separate wells of a new
-> 96-well Costar plate (about 350 uL per well), filling A1 to A6 in this order:
+> 96-well Costar plate (about 350 uL per well), filling down column 1 in this order:
 >
 > | Source | A1 | A7 | B5 | C6 | H2 | H4 |
 > | --- | --- | --- | --- | --- | --- | --- |
-> | Destination | A1 | A2 | A3 | A4 | A5 | A6 |
+> | Tip | 1 | 2 | 3 | 4 | 5 | 6 |
+> | Destination | A1 | B1 | C1 | D1 | E1 | F1 |
 > | uL | 200 | 200 | 300 | 300 | 100 | 100 |
 >
-> Use a new tip for each pick. Do not mix the source or the destination.
+> Use six tips, one for each pick: six aspirations, then one dispense with all six tips. Do not mix the source or the destination.
 
-Still guesses: a new tip for each pick, and no mix in the destination.
+Still a guess: no mix in the destination.
+
+## Correction: channels work together
+
+My diagram looped six times, one well at a time. Cyrus: tip 1 takes A1, tip 2 takes A7 and so on, then
+all six channels dispense together. Six aspirations, one dispense, in native, API and worklist.
+Always assume portrait order unless clearly told otherwise.
+
+Cyrus first asked for A1 to A6. That is a row, which the channels cannot reach in one dispense. In
+portrait order the same six are A1 to F1. I took the later answer. To be confirmed.

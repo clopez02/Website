@@ -1,3 +1,4 @@
+import { batchMoves, type Batch } from "./batches";
 import { HEADS, type Instrument, type Platform } from "./platforms";
 import type { Transfer } from "./logistics";
 import { escape } from "./mermaid";
@@ -91,22 +92,31 @@ const STAMP_8 = `flowchart TD
   column --> done(["End: no tips, plates on deck"])
 ${STYLE}`;
 
-/** Picks: each source well gets its own tip. Every pick is listed when there are few. */
-const PICK = `flowchart TD
+/** Every sample gets its own tip, and the tips work together. One batch fits in a single pass. */
+const PICK_ONCE = `flowchart TD
   start(["Start"]) --> deck["Deck: {plates}"]:::labware
   deck --> {first}
-{mix}  subgraph each ["Repeat for each of {count} {what}, new tip each time"]
-    on["{tipOn}"]:::tips --> asp["Aspirate {volume}<br/>from the source well"]:::liquid
-    asp --> disp["Dispense {volume}<br/>{into}"]:::liquid
-    disp --> off["{tipOff}"]:::tips
-  end
-{list}  each --> done(["End: no tips, plates on deck"])
+{mix}  on["{tipsOn}"]:::tips --> asp["{aspirate}"]:::liquid
+  asp --> disp["{dispense}"]:::liquid
+  disp --> off["{tipsOff}"]:::tips
+  off --> done(["End: no tips, plates on deck"])
 ${STYLE}`;
 
-const TIP_WORDS: Record<Platform, { head: string; tipOn: string; tipOff: string }> = {
-  "tecan-evo": { head: "8-span", tipOn: "Get a DiTi", tipOff: "Drop the DiTi in waste" },
-  "hamilton-venus6": { head: "8-span", tipOn: "Pick up a CO-RE tip", tipOff: "Eject the tip" },
-  "dd-method-manager": { head: "vvp", tipOn: "Load a tip (VVP)", tipOff: "Eject the tip" },
+const PICK_BATCHES = `flowchart TD
+  start(["Start"]) --> deck["Deck: {plates}"]:::labware
+  deck --> {first}
+{mix}  subgraph each ["Repeat {batches} times, {most} tips at a time, new tips each time"]
+    on["{tipsOn}"]:::tips --> asp["{aspirate}"]:::liquid
+    asp --> disp["{dispense}"]:::liquid
+    disp --> off["{tipsOff}"]:::tips
+  end
+  each --> done(["End: no tips, plates on deck"])
+${STYLE}`;
+
+const TIP_WORDS: Record<Platform, { head: string; on: string; off: string }> = {
+  "tecan-evo": { head: "8-span", on: "Get {n} DiTis", off: "Drop the DiTis in waste" },
+  "hamilton-venus6": { head: "8-span", on: "Pick up {n} CO-RE tips", off: "Eject the tips" },
+  "dd-method-manager": { head: "vvp", on: "Load {n} tips (VVP)", off: "Eject the tips" },
 };
 
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -135,8 +145,6 @@ export function stampDiagram(platform: Platform, { heads }: Instrument, transfer
   return has8 ? fill(STAMP_8, values) : null;
 }
 
-const LISTED = 12;
-
 /** The diagram for a cherry-pick or a normalization, from its transfer list. */
 export function transferDiagram(platform: Platform, { heads }: Instrument, read: ReadUpload, transfer?: Transfer): string | null {
   const words = TIP_WORDS[platform];
@@ -150,21 +158,46 @@ export function transferDiagram(platform: Platform, { heads }: Instrument, read:
     const all = [...new Set(read.moves.map(pick))];
     return all.length > 3 ? `${all.length} plates` : all.map(safe).join(", ");
   };
-  const pooled = samples.length > 1 && new Set(samples.map((m) => `${m.dest}\n${m.dest_well}`)).size === 1;
   const before: { id: string; node: string }[] = [];
   if (transfer?.mix_source) before.push({ id: "mix", node: 'mix["Mix source wells"]:::liquid' });
   if (diluents.length) before.push({ id: "dil", node: `dil["Add diluent to ${diluents.length} wells<br/>${range(diluents)}"]:::liquid` });
-  const ids = [...before.map((b) => b.id), "each"];
-  const picks = samples.map((m) => `${m.source_well || safe(m.source)} → ${m.dest_well}: ${m.volume_ul} µL`).join("<br/>");
-  return fill(PICK, {
-    ...words,
+
+  const batches = plan(platform, samples);
+  const total = (of: "aspirations" | "dispenses") => batches.reduce((sum, b) => sum + b[of], 0);
+  const sizes = batches.map((b) => b.moves.length);
+  const most = Math.max(...sizes);
+  const steps = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  const once = batches.length === 1;
+  const ids = [...before.map((b) => b.id), once ? "on" : "each"];
+  const shared = {
     plates: `${names((m) => m.source)} → ${names((m) => m.dest)}`,
     first: ids[0],
     mix: before.map((b, i) => `  ${b.node} --> ${ids[i + 1]}\n`).join(""),
-    count: samples.length,
-    what: normalize ? "samples" : samples.length === 1 ? "pick" : "picks",
-    volume: range(samples),
-    into: pooled ? "into the pool" : "into its destination well",
-    list: !normalize && samples.length <= LISTED ? `  each -.- list["${picks}"]:::control\n` : "",
+    tipsOn: words.on.replace("{n}", sizes.every((n) => n === most) ? String(most) : `up to ${most}`),
+    tipsOff: words.off,
+  };
+  if (!once || samples.length > 8) {
+    return fill(once ? PICK_ONCE : PICK_BATCHES, {
+      ...shared,
+      batches: batches.length,
+      most: shared.tipsOn.match(/up to \d+|\d+/)![0],
+      aspirate: `Aspirate ${range(samples)}<br/>${steps(total("aspirations"), "aspiration")} in all`,
+      dispense: `Dispense ${range(samples)}<br/>${steps(total("dispenses"), "dispense")} in all`,
+    });
+  }
+  const tips = (say: (m: Move) => string) => samples.map((m, i) => `Tip ${i + 1}: ${say(m)}`).join("<br/>");
+  return fill(PICK_ONCE, {
+    ...shared,
+    aspirate: `${steps(total("aspirations"), "aspiration")}<br/>${tips((m) => `${m.source_well || safe(m.source)}, ${m.volume_ul} µL`)}`,
+    dispense: `${steps(total("dispenses"), "dispense")}${total("dispenses") === 1 && most > 1 ? `, all ${most} tips together` : ""}<br/>${tips((m) => m.dest_well)}`,
   });
+}
+
+/** The VVP sets a volume per tip, so it does a plate in one go when no well changes place. */
+function plan(platform: Platform, samples: Move[]): Batch[] {
+  if (platform !== "dd-method-manager") return batchMoves(samples);
+  const plates = new Map<string, Move[]>();
+  for (const m of samples) plates.set(`${m.source}\n${m.dest}`, [...(plates.get(`${m.source}\n${m.dest}`) ?? []), m]);
+  const straight = samples.every((m) => m.source_well === m.dest_well && /^[A-H]([1-9]|1[0-2])$/.test(m.source_well));
+  return straight ? [...plates.values()].map((moves) => ({ moves, aspirations: 1, dispenses: 1 })) : batchMoves(samples, true);
 }

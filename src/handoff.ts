@@ -28,7 +28,7 @@ function transfersText({ transfers: file }: WorkflowSpec): string {
 ## Transfer list
 ${file.summary}
 
-Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them.${buffer}
+Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them. They are in portrait order (A1, B1 ... H1, A2): tip 1 takes the first row, tip 2 the next. Let the tips work together: aspirate each sample with its own tip, then dispense every tip that lines up in one step.${buffer}
 ${left}`;
 }
 

@@ -15,6 +15,7 @@ Professional website on Cloudflare Workers. It will host an agent that turns pla
 | `src/handoff.ts` | Builds the Markdown brief for Claude Code from a spec |
 | `src/diagrams.ts` | Reusable workflow diagrams, filled in per platform. Steps without a template are drawn by `src/mermaid.ts` |
 | `src/transfers.ts` | Reads and checks an uploaded transfer or concentration file, and works out normalization volumes |
+| `src/batches.ts` | Portrait order, and how many aspirations and dispenses a transfer list takes |
 | `src/logistics.ts` | Logistics agent: what to ask, and the supply check done in code |
 | `logistics-agent/` | What the Logistics agent knows, as plain text, and the prompts it was trained on |
 | `src/platforms.ts` | Supported platforms and short notes the model gets for each |

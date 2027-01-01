@@ -1,3 +1,5 @@
+import { portrait } from "./batches";
+
 /**
  * Reads the file behind a cherry-pick or a normalization. Two kinds:
  *   volumes         one line per transfer: source, source well, destination, destination well, volume
@@ -7,7 +9,7 @@
  */
 
 export type UploadKind = "volumes" | "concentrations";
-type Field = "source" | "source_well" | "dest" | "dest_well" | "volume_ul" | "conc";
+type Field = "source" | "source_well" | "dest" | "dest_well" | "volume_ul" | "conc" | "target_conc" | "final_ul";
 
 /** What the page sends: the file's text, and any choices the requester made. */
 export type Upload = {
@@ -73,6 +75,8 @@ const FIELDS: Record<UploadKind, { id: Field; label: string; required: boolean }
     { id: "source", label: "Source plate", required: false },
     { id: "source_well", label: "Well", required: true },
     { id: "conc", label: "Concentration", required: true },
+    { id: "target_conc", label: "Target concentration", required: false },
+    { id: "final_ul", label: "Final volume (µL)", required: false },
   ],
 };
 
@@ -83,7 +87,9 @@ const NAMES: Record<Field, RegExp> = {
   dest: /^(dest|destination|dst|target|to)(plate|labware|label|rack|barcode|id|name)?$/,
   dest_well: /^(dest|destination|dst|target|to)(well|position|pos|wellid)$/,
   volume_ul: /^(transfer)?(volume|vol)(ul|µl|μl)?$/,
-  conc: /^(conc|concentration|startconc|startconcentration)(ngul|ngµl|ngμl|ugml|mgml|nm|um|mm)?$/,
+  conc: /^(start|starting|initial|current|measured|stock|sample)?(conc|concentration)(ngul|ngµl|ngμl|ugml|mgml|nm|um|mm)?$/,
+  target_conc: /^((target|final|end|desired|normalized)(conc|concentration)(ngul|ngµl|ngμl|ugml|mgml|nm|um|mm)?|target)$/,
+  final_ul: /^(final|total|target|end)(volume|vol)(ul|µl|μl)?$/,
 };
 
 const WELL = /^([A-P])0*([1-9]|1\d|2[0-4])$/i;
@@ -108,11 +114,10 @@ export function readUpload(upload: Upload): ReadUpload {
   for (const f of fields) {
     if (f.required && columns[f.id] === null) problems.push(`Which column holds the ${f.label.toLowerCase()}?`);
   }
-  const target = upload.target_conc ?? 0;
-  const final = upload.final_ul ?? 0;
+  const wanted = { target: upload.target_conc ?? 0, final: upload.final_ul ?? 0 };
   if (kind === "concentrations") {
-    if (!(target > 0)) problems.push("What is the target concentration, in the same unit as the file?");
-    if (!(final > 0)) problems.push("What is the final volume in each well?");
+    if (columns.target_conc === null && !(wanted.target > 0)) problems.push("What is the target concentration, in the same unit as the file?");
+    if (columns.final_ul === null && !(wanted.final > 0)) problems.push("What is the final volume in each well?");
   }
   if (problems.length) return result;
 
@@ -151,7 +156,11 @@ export function readUpload(upload: Upload): ReadUpload {
 
     const conc = toNumber(value("conc"));
     const before = firstLine(seen, [source, from], line);
+    const target = columns.target_conc == null ? wanted.target : toNumber(value("target_conc"));
+    const final = columns.final_ul == null ? wanted.final : toNumber(value("final_ul"));
     if (!Number.isFinite(conc)) bad.push(`Line ${line}: "${clip(value("conc"))}" is not a concentration.`);
+    else if (!(target > 0)) bad.push(`Line ${line}: "${clip(value("target_conc"))}" is not a target concentration.`);
+    else if (!(final > 0)) bad.push(`Line ${line}: "${clip(value("final_ul"))}" is not a final volume.`);
     else if (before) bad.push(`Line ${line}: ${from} is already on line ${before}.`);
     else {
       const name = value("source") ? `${source} ${from}` : from;
@@ -170,7 +179,7 @@ export function readUpload(upload: Upload): ReadUpload {
     }
   }
   // All the diluent goes in first, so its tips never touch a sample.
-  result.moves = [...diluents, ...samples];
+  result.moves = [...portrait(diluents), ...portrait(samples)];
 
   if (bad.length) {
     problems.push(...bad.slice(0, SHOWN));
@@ -178,7 +187,7 @@ export function readUpload(upload: Upload): ReadUpload {
   } else if (!samples.length) {
     problems.push("Nothing in the file can be pipetted.", ...result.left_out.slice(0, SHOWN));
   }
-  if (!problems.length) result.summary = summarize(result, target, final);
+  if (!problems.length) result.summary = summarize(result, wanted);
   return result;
 }
 
@@ -218,7 +227,7 @@ function matchColumns(upload: Upload, headers: string[], lines: Row[], toNumber:
   }
   for (const id of open()) set(id, named(id));
   for (const id of open()) {
-    if (id === "source" || id === "dest") continue;
+    if (!FIELDS[kind].find((f) => f.id === id)!.required) continue;
     const likely = id === "source_well" || id === "dest_well" ? wells : numbers;
     if (set(id, likely.find((i) => !taken.has(i)))) guessed.push(id);
   }
@@ -240,7 +249,10 @@ export function toSpec(read: ReadUpload, upload?: Upload): SpecTransfers {
     kind: read.kind,
     summary: read.summary,
     left_out: read.left_out,
-    ...(read.kind === "concentrations" ? { target_conc: upload!.target_conc!, final_ul: upload!.final_ul! } : {}),
+    ...(read.kind === "concentrations" ? {
+          ...(read.columns.target_conc == null ? { target_conc: upload!.target_conc! } : {}),
+          ...(read.columns.final_ul == null ? { final_ul: upload!.final_ul! } : {}),
+        } : {}),
     csv: [
       "source,source_well,dest,dest_well,volume_ul",
       ...read.moves.map((m) => [m.source, m.source_well, m.dest, m.dest_well, m.volume_ul].map((v) => quote(String(v))).join(",")),
@@ -263,14 +275,14 @@ export function parseUpload(value: unknown): Upload | string {
   return { csv: v.csv, kind: v.kind, columns, target_conc: positive(v.target_conc), final_ul: positive(v.final_ul) };
 }
 
-function summarize({ kind, moves, left_out, rows }: ReadUpload, target: number, final: number): string {
+function summarize({ kind, moves, left_out, rows, columns }: ReadUpload, { target, final }: { target: number; final: number }): string {
   const samples = moves.filter((m) => m.source !== DILUENT || kind === "volumes");
   const skipped = left_out.length ? ` ${left_out.length} left out.` : "";
   const plate = (source: boolean) => places(samples.map((m) => (source ? [m.source, m.source_well] : [m.dest, m.dest_well])));
   if (kind === "concentrations") {
     const diluent = Math.round(moves.filter((m) => m.source === DILUENT).reduce((sum, m) => sum + m.volume_ul, 0));
     const wells = left_out.length ? plate(true).replace(/^(\d+) wells?/, `$1 of ${rows.length} wells`) : plate(true);
-    return `${wells} normalized to ${target} in ${final} µL: ${range(samples)} of sample each, and ${diluent} µL of diluent in total.${skipped}`;
+    return `${wells} normalized to ${columns.target_conc == null ? target : "each well's own target"} in ${columns.final_ul == null ? `${final} µL` : "each well's own final volume"}: ${range(samples)} of sample each, and ${diluent} µL of diluent in total.${skipped}`;
   }
   const [most, total] = [...drawn(samples)].reduce((a, b) => (b[1] > a[1] ? b : a));
   return `${some(samples.length, "transfer")} of ${range(samples)}, from ${plate(true)} to ${plate(false)}. Most drawn from one place: ${round(total)} µL from ${most}.${skipped}`;

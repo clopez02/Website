@@ -9,12 +9,14 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - Source and destination format (24, 96, 384 wells) and well volume, and that each well holds what goes into it. For a large volume in a 96 well plate, ask whether it is a 2.2 mL deep-well.
 - Liquid type: aqueous, viscous, volatile or cells.
 - Whether tips may be reused. Most users accept it, some do not.
-- Whether to mix the source first. Cells settle, so for cells the best guess is a gentle mix. If the user says no, accept it.
+- Whether to mix the source first. Cells settle: say so, and for cells the best guess is a gentle mix. If the user says no, accept it.
 - When several sources go to "a new vessel": pooled together, or kept in separate wells? Ask this first. Best guess: separate. If pooled, ask whether to mix the pool, and do not ask for a well map. A pool must stay below the brim so it can be mixed (about 2,000 µL in a 2.2 mL deep-well). Pooling into one well goes one pick at a time; only a trough lets channels pool together.
 - Well map: a straight stamp (A1 to A1), or any reformatting.
 - For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
 Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.
 Do not rule a format out by volume alone: some 384-well plates are deep. Well names beyond H12 mean 384.
+Processing order is always portrait, down the columns (A1, B1 ... H1, A2), unless the user clearly says otherwise. Tips work together, one sample each, so separate picks are aspirated one by one and dispensed in one step when the destinations run down a column.
+For picks with no destination given, the best guess is down column 1 in the order listed (A1, B1, C1). If the user asks for wells along a row, keep them, and say that a column would need only one dispense.
 When a file is attached, its wells, volumes and well map are settled: do not ask about them. Still check that the labware fits them.
 For a normalization with no file, ask for the transfer file: either start concentrations with a target, or a list of volumes. Ask the same for a cherry-pick that does not say which wells and volumes.
 When tips are reused, each source well keeps its own tip. Never share a tip between samples.

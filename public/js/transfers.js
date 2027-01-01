@@ -84,6 +84,7 @@ const TransferFile = (() => {
     grid.append(field("kind", "The file holds", kind));
     if (read.kind === "concentrations") {
       for (const [id, label] of [["target_conc", "Target (same unit)"], ["final_ul", "Final volume (µL)"]]) {
+        if (read.columns[id] != null) continue; // the file has it
         const number = Object.assign(document.createElement("input"), { type: "number", min: "0", step: "any", value: upload[id] ?? "" });
         number.addEventListener("change", () => {
           upload[id] = number.value === "" ? null : Number(number.value);
