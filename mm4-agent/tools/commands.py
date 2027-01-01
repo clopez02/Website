@@ -354,15 +354,22 @@ LOAD_PROFILE = "Tip Load"
 EJECT_PROFILE = "Tip Eject"
 
 
-def load_tips(plate_variable: str, column_offset: int = 0,
-              row_offset: int = 0) -> Step:
+def load_tips(plate_variable: str, column_offset: int = 0) -> Step:
+    """Load tips. NOTE: this fills the whole head.
+
+    `Load Tips(VVP96)` has no `<well>.enable` in any of the 120 tip
+    steps the workspace's own methods contain -- the channel mask lives
+    on Aspirate and Dispense, not here. So "six tips" is not a thing
+    the head can be asked for: it takes 96 and six of them are used.
+    What the constraint "a tip per source well" really needs is that no
+    two sources share a CHANNEL, which the VI masks deliver.
+    """
     return _tips("Load Tips(VVP96)", plate_variable, LOAD_PROFILE,
                  {"loadZForceFraction": (DOUBLE, "0.3")},
-                 column_offset=column_offset, row_offset=row_offset)
+                 column_offset=column_offset)
 
 
-def eject_tips(plate_variable: str, column_offset: int = 0,
-               row_offset: int = 0) -> Step:
+def eject_tips(plate_variable: str, column_offset: int = 0) -> Step:
     """Eject back to the box the tips came from, so buffer tips are reused.
 
     Not to waste: these are buffer tips and the buffer has not changed.
@@ -370,19 +377,22 @@ def eject_tips(plate_variable: str, column_offset: int = 0,
     counter.
     """
     return _tips("Eject Tips(VVP96)", plate_variable, EJECT_PROFILE, {},
-                 column_offset=column_offset, row_offset=row_offset)
+                 column_offset=column_offset)
 
 
 def _tips(command: str, plate_variable: str, profile: str, extra,
-          column_offset: int = 0, row_offset: int = 0) -> Step:
+          column_offset: int = 0) -> Step:
     params = {
         "plate": (STR, "TipsBuff_01"),
         "plateVariable": (STR, plate_variable),
-        # A pick that needs its own tip needs its own tip POSITION. The
-        # offsets are how one channel reaches a fresh one rather than
-        # trusting MM4 to advance the box for us.
+        # A tip load that needs fresh tips needs a fresh box COLUMN.
+        # Only columnOffset: the harvest of 120 Load Tips steps across
+        # the workspace's own methods shows `columnOffset` and no
+        # `rowOffset`, and writing a parameter MM4's own methods never
+        # write is how a method passes every check and then surprises
+        # somebody. Aspirate and Dispense are the commands that take a
+        # row offset.
         "columnOffset": (INT, str(column_offset)),
-        "rowOffset": (INT, str(row_offset)),
         "motionProfileName": (STR, profile),
         "commandFlags": (UINT, "11"),
         "commandFlagsSrc": (UINT, "15"),
