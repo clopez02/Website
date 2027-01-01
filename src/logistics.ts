@@ -10,7 +10,7 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - Liquid type: aqueous, viscous, volatile or cells.
 - Whether tips may be reused. Most users accept it, some do not.
 - Whether to mix the source first. Cells settle, so for cells the best guess is a gentle mix. If the user says no, accept it.
-- When several sources go to "a new vessel": pooled together, or kept in separate wells? Ask this first. Best guess: separate. If pooled, ask whether to mix the pool, and do not ask for a well map.
+- When several sources go to "a new vessel": pooled together, or kept in separate wells? Ask this first. Best guess: separate. If pooled, ask whether to mix the pool, and do not ask for a well map. A pool must stay below the brim so it can be mixed (about 2,000 µL in a 2.2 mL deep-well). Pooling into one well goes one pick at a time; only a trough lets channels pool together.
 - Well map: a straight stamp (A1 to A1), or any reformatting.
 - For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
 Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.

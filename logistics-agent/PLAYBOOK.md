@@ -75,6 +75,15 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 25. Do not rule out a 384 plate because of the volume: some hold as much as a 96. Guess 96 when
     the wells fit it, and confirm. *Cyrus.*
 26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
+    From the VENUS agent's pooling runs in simulation (its task 16), as reported by that agent:
+    - Compare the total with the working volume, not the brim (about 2,000 uL for a 2.2 mL
+      deep-well), before anything moves. A brim-full pool cannot be mixed.
+    - Channels cannot share one well, so pooling into a well goes one pick at a time. Only a trough or
+      reservoir lets them pool together. If the user wants speed, ask about the vessel.
+    - One tip per source well, plus one for the mix. A pick larger than the tip is split with the
+      same tip.
+    - The end mix must be smaller than the pool.
+    - Settle on the bench, not in simulation: foaming, and how many mixes even out unequal picks.
 27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
 
 Arithmetic is done in code, never by the model.
