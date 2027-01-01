@@ -1,0 +1,9 @@
+{
+  "name": "Cherry pick six wells of cells",
+  "worktable": "NewScript1.esc",
+  "liquid_class": "Serum free dispense",
+  "tips": {"type": "DiTi 1000ul Filter LiHa", "channels": 8},
+  "waste": "Waste",
+  "labware": {"Source": "Mother Plate 1", "Destination": "OD Read Plate 1"},
+  "dest_max_ul": 350
+}
