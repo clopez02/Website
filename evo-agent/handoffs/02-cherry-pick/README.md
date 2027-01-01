@@ -20,12 +20,12 @@ which may be hard on cells. In the stand-in plate 300 uL stands about 9.0 mm hig
 so a tip may touch the liquid (worked out, not measured). Each tip is used once, so that cannot carry cells over.
 Cells settle and are not mixed, so the counts may be uneven.
 
-## Still to do, in EVOware's own editor, before the first run
+## Known limits for a wet run
 
-The Logistics agent asked for a gentler dispense, with the tips above the liquid. Both are set in the liquid class, so
-this needs a new one, copied from `Serum free dispense`. Nothing installed fits: free dispense classes for this tip run at
-600 uL/s or more, and the wet contact ones look for liquid in an empty well. EVOware signs its list of custom classes, so
-make the copy in its liquid class editor and do not write the file by hand.
+The simulation uses the installed `Serum free dispense` as it is: it dispenses at 600 uL/s, at the plate's listed height.
+A gentler, higher dispense needs a new liquid class. That changes EVOware's own list, so it waits for Cyrus's OK.
+Nothing installed fits: free dispense classes for this tip run at 600 uL/s or more, and the wet contact ones look for
+liquid in an empty well. EVOware signs its list of custom classes, so a copy belongs in its own editor. The idea, if wanted:
 
 - Name: `Cells free dispense slow`. Dispense speed 200 uL/s (from 600), breakoff 100 uL/s (from 400). Our choice.
 - Dispense height 2.5 mm higher (offset -2.5), about 10.1 mm from the bottom, or 1.1 mm above 300 uL. Worked out; the
