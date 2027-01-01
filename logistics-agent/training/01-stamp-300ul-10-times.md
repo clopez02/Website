@@ -16,3 +16,28 @@
 
 Lessons: the trough guess changed the user's setup to make the numbers work. Report the
 problem and ask instead. Always ask about the well map.
+
+## Correction: "whoops, I meant 30 uL per well"
+
+30 uL x 10 is 300 uL per source well, so one source plate is enough and the supply question
+goes away. I also moved the destination guess to flat-bottom. Cyrus: confirm if needed, but
+never change the labware. The destinations stay 2.2 mL deep-well.
+
+## Final prompt
+
+Sent to the EVO, VENUS and MM4 agents for questions before any build.
+
+> Stamp 30 uL per well from one source plate into 10 destination plates, straight across
+> (A1 to A1, no reformatting, all 96 wells).
+>
+> The source and all 10 destinations are 96-well 2.2 mL deep-well plates. The destinations
+> start empty. Each source well needs 300 uL plus dead volume (at least 400 uL loaded).
+>
+> The liquid is aqueous. Mix the source wells before the first transfer. Reuse the same tips
+> for all 10 plates.
+>
+> Method type: native.
+
+Cyrus confirmed: 30 uL per well, 10 copies, one source plate, 2.2 mL deep-well, native.
+Still guesses: all 96 wells, A1 to A1, destinations empty, aqueous, mix first, tip reuse,
+400 uL loaded.

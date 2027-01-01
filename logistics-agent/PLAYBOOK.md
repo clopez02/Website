@@ -17,5 +17,15 @@
 6. **Well map:** is it a straight stamp (A1 to A1), or is there any reformatting? *Cyrus.*
    Best guess: straight stamp. *Proposed.*
 
+## Labware and changed answers
+
+7. **Never change the labware unless the user explicitly asks.** Asking to confirm is fine.
+   30 uL in a large vessel is not unusual. *Cyrus.*
+8. When an answer changes, redo the math, ask again only about what it affects, and show the
+   user what moved. *Cyrus, 2026-12-31.*
+9. Show the user the initial prompt next to the final one, updated as they answer. Mark
+   guesses until they confirm them. Replays show the same pair. *Cyrus for the pair; the
+   marking is proposed.*
+
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.
