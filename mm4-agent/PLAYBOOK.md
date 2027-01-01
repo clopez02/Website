@@ -1362,3 +1362,30 @@ asked for. That settles the workflow:
 Worth knowing: running a method opens its tab, so even that
 confirming run leaves one behind. The tab strip is empty only until
 the next run.
+
+
+## A labware definition's name is not its geometry
+
+`User.Labware.config` in the workspace holds 27 definitions. One of
+them is called **`96 DWP 2200uL Plate`** and carries these numbers:
+
+    Height 14.2   WellDepth 10.67   StackHeight 13
+    wells circular 6.86 mm, FlatBottom, GripperZOffset 0
+
+Those are character for character the default `96 Well Plate`. It is a
+renamed copy nobody edited. A real 2.2 mL deep-well plate is about
+42 mm tall, so picking this one by its name tells MM4 the plate is
+28 mm shorter than it is and the head drives that far too low.
+
+The genuine deep-well definition in the same file is
+**`Abgene Storage 96 DWP`**: Height 42.3, WellDepth 38.5, StackHeight
+41.65, square V-bottom wells 8.25 mm, TaperHeight 6.5,
+GripperZOffset 20.
+
+So: **read the numbers, never the name.** Before using any definition,
+compare its Height and WellDepth against the default shallow plate
+(14.2 / 10.67) and against what the labware physically is. A
+definition that matches the default exactly, under a name that says
+otherwise, is an unedited copy rather than a measurement. The same
+caution already applies to `DDX-96-1250F`, whose heights are
+estimates.
