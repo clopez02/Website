@@ -47,6 +47,27 @@ here when a task proves it wrong.
     a file layout or a control pattern across platforms because it worked
     there is a failure. Cyrus's standing rule, 2026-12-31, for every agent.
 
+13. **A tip may serve many destinations, never two sources.** Reusing one
+    tip across ten destination plates is right when the dispense is jet and
+    never touches what is already there. Carrying that tip on to the next
+    *source* well moves sample between wells. On the 8 channels that means a
+    fresh 8 per column, 96 tips for a 96-well source, not one pickup for the
+    whole plate. *Caught in review, 2026-12-31; I had planned one pickup for
+    twelve columns.* `tools/check_plan.py` fails a plan that does it.
+
+14. **A mix is smaller than what the well holds at that moment.** Not what
+    it holds nominally, and not what it was loaded with: track the volume as
+    the method draws it down. A default of about half the present volume,
+    three cycles, leaves margin; over 80% of it is flagged. *Caught in
+    review, 2026-12-31; I had planned a 500 uL mix in a 400 uL well.*
+    `tools/check_plan.py` fails that too.
+
+15. **Prefer the 96 head for whole-plate work when the instrument has
+    one**, because one pickup and one aspirate per plate beats twelve
+    columns. This instrument does not have one: `Config\VStar.cfg` has
+    `CoRe96Head` 0, `Head384` 2, `NumberOfChannels` 8, `Gripper` 2. *Read,
+    2026-12-31.* Cyrus's rule, for the day one is configured.
+
 ## Method files
 
 - A native method is a set of files with one name: `.med` (what the Method
