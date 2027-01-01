@@ -1,0 +1,177 @@
+{
+  "schema": "lab-automation/workflow-spec@1",
+  "id": "678944c4-081c-4e2c-a4bd-4d0e1ce832f7",
+  "created_at": "2027-01-01T04:04:31.655Z",
+  "platform": {
+    "id": "tecan-evo",
+    "name": "Tecan Freedom EVO (EVOware)"
+  },
+  "instrument": {
+    "heads": [
+      "8-span"
+    ],
+    "method": "agent",
+    "warnings": []
+  },
+  "request": {
+    "prompt": "I'd like to take 200uL of A1, A7 and 300uL of B5, C6, and 100uL of H2, H4 and place them in a new vessel.",
+    "final_prompt": {
+      "summary": "Cherry-pick cells from six wells of a 96-well 2.2 mL deep-well plate into separate wells of a new 96-well Costar plate, filling column 1 from A1 to F1 in the order listed. Take 200 µL each from A1 and A7, 300 µL each from B5 and C6, and 100 µL each from H2 and H4. Do not mix.",
+      "points": [
+        {
+          "topic": "Pooling",
+          "text": "Separate wells, not pooled",
+          "guess": false
+        },
+        {
+          "topic": "New vessel",
+          "text": "96-well Costar plate, about 350 µL per well",
+          "guess": false
+        },
+        {
+          "topic": "Destination wells",
+          "text": "A1 to F1, down column 1 in the order listed",
+          "guess": false
+        },
+        {
+          "topic": "Source plate",
+          "text": "96-well 2.2 mL deep-well",
+          "guess": false
+        },
+        {
+          "topic": "Liquid and mixing",
+          "text": "Cells, with no mixing",
+          "guess": false
+        }
+      ]
+    },
+    "clarifications": [
+      {
+        "question": "Should the six picks be pooled together, or kept in separate wells?",
+        "answer": "Separate"
+      },
+      {
+        "question": "What is the new vessel?",
+        "answer": "96 Costar plate, ~350 µL capacity"
+      },
+      {
+        "question": "Where should each pick go?",
+        "answer": "Sequentially, in portrait order (A1, B1, C1, D1, E1, F1)"
+      },
+      {
+        "question": "What is the source plate?",
+        "answer": "2.2 mL deep-well"
+      },
+      {
+        "question": "What is the liquid, and should the source be mixed first?",
+        "answer": "Cells, no mix"
+      }
+    ]
+  },
+  "transfers": {
+    "kind": "volumes",
+    "summary": "6 transfers of 100 to 300 µL, from 6 wells on 1 plate to 6 wells on 1 plate. Most drawn from one place: 300 µL from Source B5.",
+    "left_out": [],
+    "csv": "source,source_well,dest,dest_well,volume_ul\nSource,A1,Destination,A1,200\nSource,A7,Destination,B1,200\nSource,B5,Destination,C1,300\nSource,C6,Destination,D1,300\nSource,H2,Destination,E1,100\nSource,H4,Destination,F1,100"
+  },
+  "generated_by": {
+    "model": "claude-opus-5-6"
+  },
+  "title": "Cherry-pick six wells of cells into a new plate",
+  "summary": "Six picks of 100 to 300 µL from a deep-well plate into column 1 of a new Costar plate, one tip for each pick.",
+  "assumptions": [
+    "Both plates are unsealed and on the deck.",
+    "The destination plate starts empty.",
+    "No mixing in the destination either."
+  ],
+  "labware": [
+    {
+      "id": "src_plate",
+      "name": "Source",
+      "type": "96-well 2.2 mL deep-well plate",
+      "deck_position": null,
+      "contents": "Cells in A1, A7, B5, C6, H2 and H4"
+    },
+    {
+      "id": "dst_plate",
+      "name": "Destination",
+      "type": "96-well Costar plate, about 350 µL per well",
+      "deck_position": null,
+      "contents": "Empty"
+    },
+    {
+      "id": "tips",
+      "name": "Tips",
+      "type": "Disposable tips that hold at least 300 µL",
+      "deck_position": null,
+      "contents": "6 used"
+    }
+  ],
+  "liquids": [
+    {
+      "name": "Cells",
+      "labware_id": "src_plate",
+      "volume_ul": null,
+      "liquid_class": null
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "action": "tip_pickup",
+      "description": "Pick up six tips, one for each pick",
+      "source": null,
+      "destination": null,
+      "volume_ul": null,
+      "tips": "6 new tips",
+      "repeat": null,
+      "notes": null
+    },
+    {
+      "id": "s2",
+      "action": "aspirate",
+      "description": "Aspirate each pick with its own tip",
+      "source": "src_plate",
+      "destination": null,
+      "volume_ul": null,
+      "tips": null,
+      "repeat": "for each row of the transfer list",
+      "notes": null
+    },
+    {
+      "id": "s3",
+      "action": "dispense",
+      "description": "Dispense all six tips together",
+      "source": null,
+      "destination": "dst_plate A1:F1",
+      "volume_ul": null,
+      "tips": null,
+      "repeat": null,
+      "notes": null
+    },
+    {
+      "id": "s4",
+      "action": "tip_eject",
+      "description": "Eject the tips",
+      "source": null,
+      "destination": null,
+      "volume_ul": null,
+      "tips": null,
+      "repeat": null,
+      "notes": null
+    }
+  ],
+  "constraints": [
+    "Each source well has its own tip.",
+    "No mixing, as the requester asked.",
+    "Do not change either plate type."
+  ],
+  "open_questions": [
+    "How much is in each source well? It must cover the pick plus dead volume.",
+    "Cells settle and the requester chose no mix. Warn them that the counts may be uneven."
+  ],
+  "diagram": {
+    "format": "mermaid",
+    "source": "flowchart TD\n  start([\"Start\"]) --> deck[\"Deck: Source → Destination\"]:::labware\n  deck --> on\n  on[\"Get 6 DiTis\"]:::tips --> asp[\"6 aspirations<br/>Tip 1: A1, 200 µL<br/>Tip 2: A7, 200 µL<br/>Tip 3: B5, 300 µL<br/>Tip 4: C6, 300 µL<br/>Tip 5: H2, 100 µL<br/>Tip 6: H4, 100 µL\"]:::liquid\n  asp --> disp[\"1 dispense, all 6 tips together<br/>Tip 1: A1<br/>Tip 2: B1<br/>Tip 3: C1<br/>Tip 4: D1<br/>Tip 5: E1<br/>Tip 6: F1\"]:::liquid\n  disp --> off[\"Drop the DiTis in waste\"]:::tips\n  off --> done([\"End: no tips, plates on deck\"])\n  classDef liquid fill:#e3f2fd,stroke:#1e88e5,color:#0d2a40\n  classDef tips fill:#f3e5f5,stroke:#8e24aa,color:#2e0f38\n  classDef labware fill:#fff3e0,stroke:#fb8c00,color:#3e2400\n  classDef control fill:#eceff1,stroke:#607d8b,color:#1f2a30"
+  }
+}

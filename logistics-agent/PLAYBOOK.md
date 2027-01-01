@@ -63,7 +63,8 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
     normalization needs it, or when a cherry-pick does not say which wells and volumes. *Proposed.*
 21. A volume of 0 is a dropout: leave it out and say so. In a normalization, leave out and report
     wells already below the target, and volumes under 2 uL. Never force them. *From the EVO and
-    VENUS agents' file readers.*
+    VENUS agents' file readers, confirmed by Cyrus.* Do not offer to transfer a well undiluted. The
+    user can ask for it. *Cyrus.*
 22. **Preview a normalization as one row per well**, the first and last few, with Diluent to Add and
     Sample to Add in uL. Open with how many wells and plates. *Cyrus.*
 

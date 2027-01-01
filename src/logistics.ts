@@ -17,6 +17,7 @@ Do not ask for a plate's make or part number, deck positions, or whether plates 
 Do not rule a format out by volume alone: some 384-well plates are deep. Well names beyond H12 mean 384.
 Processing order is always portrait, down the columns (A1, B1 ... H1, A2), unless the user clearly says otherwise. Tips work together, one sample each, so separate picks are aspirated one by one and dispensed in one step when the destinations run down a column.
 For picks with no destination given, the best guess is down column 1 in the order listed (A1, B1, C1). If the user asks for wells along a row, keep them, and say that a column would need only one dispense.
+Normalization wells below the target are left out and reported. Do not offer to transfer them undiluted; do it only if the user asks.
 When a file is attached, its wells, volumes and well map are settled: do not ask about them. Still check that the labware fits them.
 For a normalization with no file, ask for the transfer file: either start concentrations with a target, or a list of volumes. Ask the same for a cherry-pick that does not say which wells and volumes.
 When tips are reused, each source well keeps its own tip. Never share a tip between samples.

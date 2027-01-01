@@ -12,6 +12,12 @@ const TARGET_OUTPUT: Record<Platform, string> = {
   "dd-method-manager": "a Method Manager method for the Lynx, with its deck layout and liquid handling parameters",
 };
 
+/** Where a platform counts wells differently from the spec. */
+const WELL_ORDER: Partial<Record<Platform, string>> = {
+  "dd-method-manager":
+    " A Method Manager VI string lists the wells across the rows (A01, A02 ... A12, B01), not in portrait order. Place each volume by its well name, never by its row number in the list.",
+};
+
 /** The refined prompt, with the points the requester never confirmed marked. */
 function finalPromptText({ request: { final_prompt: final } }: WorkflowSpec): string {
   if (!final) return "";
@@ -20,7 +26,7 @@ function finalPromptText({ request: { final_prompt: final } }: WorkflowSpec): st
 }
 
 /** The rows stay in the spec: a long list would only bloat the brief. */
-function transfersText({ transfers: file }: WorkflowSpec): string {
+function transfersText({ platform, transfers: file }: WorkflowSpec): string {
   if (!file) return "";
   const buffer = file.kind === "concentrations" ? " Rows from `Diluent` come first and have no source well." : "";
   const left = file.left_out.length ? `\nLeft out. Tell the requester, and do not pipette these:\n${file.left_out.map((l) => `- ${l}`).join("\n")}\n` : "";
@@ -28,7 +34,7 @@ function transfersText({ transfers: file }: WorkflowSpec): string {
 ## Transfer list
 ${file.summary}
 
-Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them. They are in portrait order (A1, B1 ... H1, A2): tip 1 takes the first row, tip 2 the next. Let the tips work together: aspirate each sample with its own tip, then dispense every tip that lines up in one step.${buffer}
+Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them. They are in portrait order (A1, B1 ... H1, A2): tip 1 takes the first row, tip 2 the next. Let the tips work together: aspirate each sample with its own tip, then dispense every tip that lines up in one step.${WELL_ORDER[platform.id] ?? ""}${buffer}
 ${left}`;
 }
 
@@ -39,7 +45,7 @@ export function buildHandoffPrompt(spec: WorkflowSpec): string {
 
 Write ${TARGET_OUTPUT[spec.platform.id]} for the workflow below.
 
-The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of truth. It was drafted by a local model (${spec.generated_by.model}) and reviewed by the requester through clarifying questions.
+The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of truth. It was drafted by an AI model (${spec.generated_by.model}) and reviewed by the requester through clarifying questions.
 
 ## Workflow
 **${spec.title}**: ${spec.summary}
@@ -66,6 +72,7 @@ ${list(spec.assumptions)}
 - Meet every constraint:
 ${list(spec.constraints)}
 - Pick liquid classes and tip types that suit each liquid, and say which ones you picked.
+- After a simulation, prove the wells: for each transfer, list the source well, tip, destination well and volume from the software's own log or report, and compare them with the spec. Do not use your own script as the proof.
 - Note any step that needs a simulation run or a wet test before production use.
 
 ## Flow

@@ -45,4 +45,4 @@ all six channels dispense together. Six aspirations, one dispense, in native, AP
 Always assume portrait order unless clearly told otherwise.
 
 Cyrus first asked for A1 to A6. That is a row, which the channels cannot reach in one dispense. In
-portrait order the same six are A1 to F1. I took the later answer. To be confirmed.
+portrait order the same six are A1 to F1. I took the later answer and told Cyrus, who sent the task on without changing it.
