@@ -22,7 +22,7 @@ function finalPromptText({ request: { final_prompt: final } }: WorkflowSpec): st
 /** The rows stay in the spec: a long list would only bloat the brief. */
 function transfersText({ transfers: file }: WorkflowSpec): string {
   if (!file) return "";
-  const buffer = file.kind === "concentrations" ? " Rows from `Buffer` are the diluent, and have no source well." : "";
+  const buffer = file.kind === "concentrations" ? " Rows from `Diluent` come first and have no source well." : "";
   const left = file.left_out.length ? `\nLeft out. Tell the requester, and do not pipette these:\n${file.left_out.map((l) => `- ${l}`).join("\n")}\n` : "";
   return `
 ## Transfer list

@@ -2,7 +2,7 @@
  * Reads the file behind a cherry-pick or a normalization. Two kinds:
  *   volumes         one line per transfer: source, source well, destination, destination well, volume
  *   concentrations  one line per well with its measured concentration; the volumes are worked out here
- * Columns are matched by name, in any order, and the requester can correct the match.
+ * Columns are matched by name, then by what they hold, and the requester can correct the match.
  * Every line is checked in code. The model only ever sees the one-line summary.
  */
 
@@ -13,7 +13,7 @@ type Field = "source" | "source_well" | "dest" | "dest_well" | "volume_ul" | "co
 export type Upload = {
   csv: string;
   kind?: UploadKind;
-  /** Field -> column number, from 0. Overrides the match by name. */
+  /** Field -> column number, from 0, for the ones the requester picked. Null: not in the file. */
   columns?: Partial<Record<Field, number | null>>;
   target_conc?: number | null;
   final_ul?: number | null;
@@ -21,16 +21,25 @@ export type Upload = {
 
 export type Move = { source: string; source_well: string; dest: string; dest_well: string; volume_ul: number };
 
+/** A transfer as typed in the prompt, before every part of it is known. */
+export type Pick = { source_well: string; dest_well: string | null; volume_ul: number | null };
+
+/** One line of the file, with what was worked out for it. */
+export type Row = { line: number; cells: string[]; diluent?: number; sample?: number; left_out?: string };
+
 export type ReadUpload = {
   kind: UploadKind;
   headers: string[];
   columns: Partial<Record<Field, number | null>>;
+  /** Fields matched by what the column holds, because no header said so. */
+  guessed: Field[];
   fields: { id: Field; label: string; required: boolean }[];
   /** Not empty: the file cannot be used yet. */
   problems: string[];
   /** Lines or wells deliberately not pipetted, and why. */
   left_out: string[];
   summary: string;
+  rows: Row[];
   moves: Move[];
 };
 
@@ -49,6 +58,8 @@ export const MAX_UPLOAD_CHARS = 200_000;
 /** The shared dilution floor (volMin). Platform agents may need more. */
 const MIN_UL = 2;
 const SHOWN = 8;
+/** The diluent's name in the transfer list. It has no source well. */
+export const DILUENT = "Diluent";
 
 const FIELDS: Record<UploadKind, { id: Field; label: string; required: boolean }[]> = {
   volumes: [
@@ -67,8 +78,8 @@ const FIELDS: Record<UploadKind, { id: Field; label: string; required: boolean }
 
 /** Headers as people write them, lower case with everything but letters and digits removed. */
 const NAMES: Record<Field, RegExp> = {
-  source: /^(source|src|from)(plate|labware|label|rack|barcode|id|name)?$/,
-  source_well: /^(source|src|from)(well|position|pos|wellid)$/,
+  source: /^((source|src|from)(plate|labware|label|rack|barcode|id|name)?|plate(id|name|barcode)?)$/,
+  source_well: /^((source|src|from)(well|position|pos|wellid)|well|wellid)$/,
   dest: /^(dest|destination|dst|target|to)(plate|labware|label|rack|barcode|id|name)?$/,
   dest_well: /^(dest|destination|dst|target|to)(well|position|pos|wellid)$/,
   volume_ul: /^(transfer)?(volume|vol)(ul|µl|μl)?$/,
@@ -81,31 +92,19 @@ const POSITION = /^[1-9]\d{0,3}$/;
 export function readUpload(upload: Upload): ReadUpload {
   const { rows, comma } = splitRows(upload.csv);
   const noHeader = rows.length > 0 && rows[0].cells.some((c) => WELL.test(c));
-  const headers = noHeader ? rows[0].cells.map((_, i) => `Column ${i + 1}`) : (rows[0]?.cells ?? []);
-  const data = noHeader ? rows : rows.slice(1);
-
-  const named = (field: Field) => {
-    const i = headers.findIndex((h) => NAMES[field].test(key(h)));
-    return i < 0 ? null : i;
+  const headers = (rows[0]?.cells ?? []).map((c, i) => (noHeader || !c ? `Column ${i + 1}` : c));
+  const lines: Row[] = (noHeader ? rows : rows.slice(1)).map(({ line, cells }) => ({ line, cells: headers.map((_, i) => cells[i] ?? "") }));
+  const toNumber = (text: string) => {
+    const plain = comma ? text.replace(",", ".") : text;
+    return /^\d*\.?\d+(e[+-]?\d+)?$/i.test(plain) ? Number(plain) : NaN;
   };
-  const kind = upload.kind ?? (named("conc") !== null && named("volume_ul") === null ? "concentrations" : "volumes");
+
+  const { kind, columns, guessed } = matchColumns(upload, headers, lines, toNumber);
   const fields = FIELDS[kind];
-
-  const columns: ReadUpload["columns"] = {};
-  for (const { id } of fields) {
-    const chosen = upload.columns?.[id];
-    columns[id] = chosen === undefined ? named(id) : chosen !== null && headers[chosen] !== undefined ? chosen : null;
-  }
-  // A normalization file usually just says "well".
-  if (kind === "concentrations" && columns.source_well === null && upload.columns?.source_well === undefined) {
-    const well = headers.findIndex((h) => /^(well|wellid|position|pos)$/.test(key(h)));
-    columns.source_well = well < 0 ? null : well;
-  }
-
-  const result: ReadUpload = { kind, headers, columns, fields, problems: [], left_out: [], summary: "", moves: [] };
+  const result: ReadUpload = { kind, headers, columns, guessed, fields, problems: [], left_out: [], summary: "", rows: lines, moves: [] };
   const { problems } = result;
-  if (!data.length) problems.push("The file has no lines to read.");
-  if (data.length > MAX_ROWS) problems.push(`The file has ${data.length} lines. The most is ${MAX_ROWS}.`);
+  if (!lines.length) problems.push("The file has no lines to read.");
+  if (lines.length > MAX_ROWS) problems.push(`The file has ${lines.length} lines. The most is ${MAX_ROWS}.`);
   for (const f of fields) {
     if (f.required && columns[f.id] === null) problems.push(`Which column holds the ${f.label.toLowerCase()}?`);
   }
@@ -119,12 +118,15 @@ export function readUpload(upload: Upload): ReadUpload {
 
   const seen = new Map<string, number>();
   const bad: string[] = [];
-  for (const { line, cells } of data) {
-    const value = (f: Field) => (columns[f] == null ? "" : (cells[columns[f]!] ?? "").trim());
-    const number = (f: Field) => {
-      const text = comma ? value(f).replace(",", ".") : value(f);
-      return /^\d*\.?\d+(e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
-    };
+  const diluents: Move[] = [];
+  const samples: Move[] = [];
+  const leaveOut = (row: Row, where: string, why: string) => {
+    row.left_out = why;
+    result.left_out.push(`${where}: ${why}`);
+  };
+  for (const row of lines) {
+    const { line, cells } = row;
+    const value = (f: Field) => (columns[f] == null ? "" : cells[columns[f]!]);
     const source = value("source") || "Source";
     // A named source with no well is a trough, as in the EVO worklist file.
     const trough = kind === "volumes" && !value("source_well") && value("source") !== "";
@@ -137,51 +139,108 @@ export function readUpload(upload: Upload): ReadUpload {
     if (kind === "volumes") {
       const dest = value("dest") || "Destination";
       const to = well(value("dest_well"));
-      const volume = number("volume_ul");
+      const volume = toNumber(value("volume_ul"));
+      const before = to && firstLine(seen, [source, from, dest, to], line);
       if (!to) bad.push(`Line ${line}: "${clip(value("dest_well"))}" is not a well.`);
       else if (!Number.isFinite(volume)) bad.push(`Line ${line}: "${clip(value("volume_ul"))}" is not a volume.`);
-      else if (repeated(seen, [source, from, dest, to], line)) bad.push(`Line ${line}: the same transfer is already on line ${seen.get([source, from, dest, to].join("\n"))}.`);
-      else if (volume === 0) result.left_out.push(`${dest} ${to}: 0 µL, treated as a dropout.`);
-      else result.moves.push({ source, source_well: from, dest, dest_well: to, volume_ul: volume });
+      else if (before) bad.push(`Line ${line}: the same transfer is already on line ${before}.`);
+      else if (volume === 0) leaveOut(row, `${dest} ${to}`, "0 µL, treated as a dropout.");
+      else samples.push({ source, source_well: from, dest, dest_well: to, volume_ul: volume });
       continue;
     }
 
-    const conc = number("conc");
+    const conc = toNumber(value("conc"));
+    const before = firstLine(seen, [source, from], line);
     if (!Number.isFinite(conc)) bad.push(`Line ${line}: "${clip(value("conc"))}" is not a concentration.`);
-    else if (repeated(seen, [source, from], line)) bad.push(`Line ${line}: ${from} is already on line ${seen.get([source, from].join("\n"))}.`);
+    else if (before) bad.push(`Line ${line}: ${from} is already on line ${before}.`);
     else {
       const name = value("source") ? `${source} ${from}` : from;
       const dest = value("source") ? `${source} normalized` : "Destination";
       const sample = round((target * final) / conc);
-      const buffer = round(final - sample);
-      if (conc < target) result.left_out.push(`${name}: ${conc} is already below the target of ${target}.`);
-      else if (sample < MIN_UL) result.left_out.push(`${name}: needs ${sample} µL of sample, under the ${MIN_UL} µL minimum. Dilute it first.`);
-      else if (buffer > 0 && buffer < MIN_UL) result.left_out.push(`${name}: needs ${buffer} µL of buffer, under the ${MIN_UL} µL minimum.`);
+      const diluent = round(final - sample);
+      if (conc < target) leaveOut(row, name, `${conc} is already below the target of ${target}.`);
+      else if (sample < MIN_UL) leaveOut(row, name, `needs ${sample} µL of sample, under the ${MIN_UL} µL minimum. Dilute it first.`);
+      else if (diluent > 0 && diluent < MIN_UL) leaveOut(row, name, `needs ${diluent} µL of diluent, under the ${MIN_UL} µL minimum.`);
       else {
-        if (buffer > 0) result.moves.push({ source: "Buffer", source_well: "", dest, dest_well: from, volume_ul: buffer });
-        result.moves.push({ source, source_well: from, dest, dest_well: from, volume_ul: sample });
+        row.diluent = diluent;
+        row.sample = sample;
+        if (diluent > 0) diluents.push({ source: DILUENT, source_well: "", dest, dest_well: from, volume_ul: diluent });
+        samples.push({ source, source_well: from, dest, dest_well: from, volume_ul: sample });
       }
     }
   }
+  // All the diluent goes in first, so its tips never touch a sample.
+  result.moves = [...diluents, ...samples];
 
   if (bad.length) {
     problems.push(...bad.slice(0, SHOWN));
     if (bad.length > SHOWN) problems.push(`And ${bad.length - SHOWN} more lines like these.`);
-  } else if (!result.moves.length) {
-    problems.push("Nothing in the file can be pipetted.");
-    problems.push(...result.left_out.slice(0, SHOWN));
+  } else if (!samples.length) {
+    problems.push("Nothing in the file can be pipetted.", ...result.left_out.slice(0, SHOWN));
   }
   if (!problems.length) result.summary = summarize(result, target, final);
   return result;
 }
 
-export function toSpec(read: ReadUpload, upload: Upload): SpecTransfers {
+/**
+ * Which column holds what: the requester's choice, then the header's name, then what the values
+ * look like. The last kind is listed in `guessed`, so the page can ask for a second look.
+ */
+function matchColumns(upload: Upload, headers: string[], lines: Row[], toNumber: (text: string) => number) {
+  const named = (field: Field) => headers.findIndex((h) => NAMES[field].test(key(h)));
+  const mostly = (i: number, test: (text: string) => boolean) => {
+    const filled = lines.map((r) => r.cells[i]).filter(Boolean);
+    return filled.length > 0 && filled.filter(test).length >= 0.8 * filled.length;
+  };
+  const all = headers.map((_, i) => i);
+  const wells = all.filter((i) => mostly(i, (t) => WELL.test(t)));
+  // A column that only counts 1, 2, 3 is a row number, not a volume.
+  const numbers = all.filter((i) => mostly(i, (t) => Number.isFinite(toNumber(t))) && !(lines.length > 1 && lines.every((r, n) => toNumber(r.cells[i]) === n + 1)));
+
+  const hasDest = named("dest_well") >= 0 || wells.length > 1;
+  const kind: UploadKind = upload.kind ?? (!hasDest && (named("conc") >= 0 || wells.length === 1) ? "concentrations" : "volumes");
+
+  const columns: ReadUpload["columns"] = {};
+  const guessed: Field[] = [];
+  const taken = new Set<number>();
+  const set = (id: Field, i: number | undefined) => {
+    if (i === undefined || i < 0 || i >= headers.length || taken.has(i)) return false;
+    columns[id] = i;
+    taken.add(i);
+    return true;
+  };
+  const fields = FIELDS[kind].map((f) => f.id);
+  const open = () => fields.filter((id) => columns[id] === undefined);
+  for (const id of fields) {
+    const chosen = upload.columns?.[id];
+    if (chosen === null) columns[id] = null;
+    else set(id, chosen);
+  }
+  for (const id of open()) set(id, named(id));
+  for (const id of open()) {
+    if (id === "source" || id === "dest") continue;
+    const likely = id === "source_well" || id === "dest_well" ? wells : numbers;
+    if (set(id, likely.find((i) => !taken.has(i)))) guessed.push(id);
+  }
+  for (const id of open()) columns[id] = null;
+  return { kind, columns, guessed };
+}
+
+/** The same checks for transfers typed in the prompt. Undefined until every one is complete. */
+export function typedTransfers(picks: Pick[] | undefined): ReadUpload | undefined {
+  if (!picks?.length || picks.some((p) => !p.source_well || !p.dest_well || !p.volume_ul)) return undefined;
+  const rows = picks.map((p) => [p.source_well, p.dest_well, p.volume_ul].join("\t"));
+  const read = readUpload({ csv: ["source_well\tdest_well\tvolume_ul", ...rows].join("\n"), kind: "volumes" });
+  return read.problems.length ? undefined : read;
+}
+
+export function toSpec(read: ReadUpload, upload?: Upload): SpecTransfers {
   const quote = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   return {
     kind: read.kind,
     summary: read.summary,
     left_out: read.left_out,
-    ...(read.kind === "concentrations" ? { target_conc: upload.target_conc!, final_ul: upload.final_ul! } : {}),
+    ...(read.kind === "concentrations" ? { target_conc: upload!.target_conc!, final_ul: upload!.final_ul! } : {}),
     csv: [
       "source,source_well,dest,dest_well,volume_ul",
       ...read.moves.map((m) => [m.source, m.source_well, m.dest, m.dest_well, m.volume_ul].map((v) => quote(String(v))).join(",")),
@@ -204,28 +263,51 @@ export function parseUpload(value: unknown): Upload | string {
   return { csv: v.csv, kind: v.kind, columns, target_conc: positive(v.target_conc), final_ul: positive(v.final_ul) };
 }
 
-function summarize({ kind, moves, left_out }: ReadUpload, target: number, final: number): string {
-  const samples = kind === "volumes" ? moves : moves.filter((m) => m.source_well);
-  const volumes = samples.map((m) => m.volume_ul);
-  const range = (v: number[]) => {
-    const low = Math.min(...v), high = Math.max(...v);
-    return low === high ? `${low} µL` : `${low} to ${high} µL`;
-  };
-  const drawn = new Map<string, number>();
-  for (const m of samples) {
-    const id = `${m.source} ${m.source_well}`.trim();
-    drawn.set(id, (drawn.get(id) ?? 0) + m.volume_ul);
-  }
-  const [most, total] = [...drawn].reduce((a, b) => (b[1] > a[1] ? b : a));
-  const count = (pick: (m: Move) => string) => new Set(samples.map(pick)).size;
-  const some = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+function summarize({ kind, moves, left_out, rows }: ReadUpload, target: number, final: number): string {
+  const samples = moves.filter((m) => m.source !== DILUENT || kind === "volumes");
   const skipped = left_out.length ? ` ${left_out.length} left out.` : "";
+  const plate = (source: boolean) => places(samples.map((m) => (source ? [m.source, m.source_well] : [m.dest, m.dest_well])));
   if (kind === "concentrations") {
-    const buffer = round(moves.filter((m) => !m.source_well).reduce((sum, m) => sum + m.volume_ul, 0));
-    return `Normalize ${some(samples.length, "well")} to ${target} in ${final} µL: ${range(volumes)} of sample each, ${buffer} µL of buffer in all.${skipped}`;
+    const diluent = Math.round(moves.filter((m) => m.source === DILUENT).reduce((sum, m) => sum + m.volume_ul, 0));
+    const wells = left_out.length ? plate(true).replace(/^(\d+) wells?/, `$1 of ${rows.length} wells`) : plate(true);
+    return `${wells} normalized to ${target} in ${final} µL: ${range(samples)} of sample each, and ${diluent} µL of diluent in total.${skipped}`;
   }
-  return `${some(samples.length, "transfer")} of ${range(volumes)}, from ${some(count((m) => m.source), "source")} to ${some(count((m) => m.dest), "destination")}. Most drawn from one well: ${round(total)} µL from ${most}.${skipped}`;
+  const [most, total] = [...drawn(samples)].reduce((a, b) => (b[1] > a[1] ? b : a));
+  return `${some(samples.length, "transfer")} of ${range(samples)}, from ${plate(true)} to ${plate(false)}. Most drawn from one place: ${round(total)} µL from ${most}.${skipped}`;
 }
+
+/** "96 wells on 1 plate", with troughs counted apart because they have no wells. */
+function places(list: string[][]): string {
+  const wells = new Set<string>(), plates = new Set<string>(), troughs = new Set<string>();
+  for (const [plate, name] of list) {
+    if (name) {
+      wells.add(`${plate}\n${name}`);
+      plates.add(plate);
+    } else troughs.add(plate);
+  }
+  return [
+    ...(wells.size ? [`${some(wells.size, "well")} on ${some(plates.size, "plate")}`] : []),
+    ...(troughs.size ? [some(troughs.size, "trough")] : []),
+  ].join(" and ");
+}
+
+/** µL taken from each source well, or put in each destination well. */
+export function drawn(moves: Move[], end: "source" | "dest" = "source"): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const m of moves) {
+    const id = `${m[end]} ${m[`${end}_well`]}`.trim();
+    totals.set(id, (totals.get(id) ?? 0) + m.volume_ul);
+  }
+  return totals;
+}
+
+export function range(moves: { volume_ul: number }[]): string {
+  const volumes = moves.map((m) => m.volume_ul);
+  const low = Math.min(...volumes), high = Math.max(...volumes);
+  return low === high ? `${low} µL` : `${low} to ${high} µL`;
+}
+
+const some = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** A01 and a1 are both A1. A plain number is a position, as on a tube rack. */
 function well(text: string): string | null {
@@ -234,11 +316,12 @@ function well(text: string): string | null {
   return POSITION.test(text) ? text : null;
 }
 
-function repeated(seen: Map<string, number>, parts: string[], line: number): boolean {
+/** The line that already has this, or 0 when this is the first. */
+function firstLine(seen: Map<string, number>, parts: string[], line: number): number {
   const id = parts.join("\n");
-  if (seen.has(id)) return true;
-  seen.set(id, line);
-  return false;
+  const before = seen.get(id) ?? 0;
+  if (!before) seen.set(id, line);
+  return before;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

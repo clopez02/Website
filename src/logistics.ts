@@ -1,3 +1,4 @@
+import { drawn, type Move, type Pick } from "./transfers";
 import type { Clarification, Question } from "./workflow";
 
 /**
@@ -8,10 +9,12 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - Source and destination format (24, 96, 384 wells) and well volume, and that each well holds what goes into it. For a large volume in a 96 well plate, ask whether it is a 2.2 mL deep-well.
 - Liquid type: aqueous, viscous, volatile or cells.
 - Whether tips may be reused. Most users accept it, some do not.
-- Whether to mix the source first.
+- Whether to mix the source first. Cells settle, so for cells the best guess is a gentle mix. If the user says no, accept it.
+- When several sources go to "a new vessel": pooled together, or kept in separate wells? Ask this first. Best guess: separate. If pooled, ask whether to mix the pool, and do not ask for a well map.
 - Well map: a straight stamp (A1 to A1), or any reformatting.
 - For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
 Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.
+Do not rule a format out by volume alone: some 384-well plates are deep. Well names beyond H12 mean 384.
 When a file is attached, its wells, volumes and well map are settled: do not ask about them. Still check that the labware fits them.
 For a normalization with no file, ask for the transfer file: either start concentrations with a target, or a list of volumes. Ask the same for a cherry-pick that does not say which wells and volumes.
 When tips are reused, each source well keeps its own tip. Never share a tip between samples.
@@ -26,6 +29,9 @@ export type Transfer = {
   source_well_max_ul: number | null;
   mix_source: boolean | null;
   multi_dispense: boolean | null;
+  dest_well_max_ul: number | null;
+  /** Wells named one by one in the prompt, when there is no file. */
+  picks: Pick[];
 };
 
 /** The usual 96 deep-well, used when the source plate is not given. */
@@ -52,4 +58,25 @@ export function supplyQuestion(transfer: Transfer | undefined, answered: Clarifi
       "The volumes need correcting",
     ],
   };
+}
+
+/** More than a well holds, by the plate sizes the user gave: ask, rather than change anything. */
+export function capacityQuestion(moves: Move[], transfer: Transfer | undefined, answered: Clarification[]): Question | null {
+  for (const end of ["source", "dest"] as const) {
+    const max = transfer?.[`${end}_well_max_ul`];
+    if (!max || max <= 0) continue;
+    const over = [...drawn(moves.filter((m) => m[`${end}_well`]), end)].filter(([, ul]) => ul > max);
+    if (!over.length) continue;
+    const [place, ul] = over.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const question = `${place} ${end === "source" ? "must supply" : "would receive"} ${Math.round(ul * 100) / 100} µL, and its wells hold ${max} µL. Can you double-check the volumes and the plate?`;
+    if (answered.some((c) => c.question === question)) continue;
+    return {
+      id: "capacity",
+      topic: "Volumes",
+      question,
+      why: over.length > 1 ? `${over.length} wells are over the limit.` : "This well is over the limit.",
+      suggestions: ["The volumes need correcting", "The plate holds more than that"],
+    };
+  }
+  return null;
 }

@@ -3,7 +3,7 @@ import { buildHandoffPrompt } from "./handoff";
 import { LlmError } from "./llm";
 import type { Transfer } from "./logistics";
 import { PLATFORMS, isPlatform, parseInstrument } from "./platforms";
-import { parseUpload, readUpload, toSpec, type SpecTransfers } from "./transfers";
+import { parseUpload, readUpload, toSpec, type ReadUpload, type SpecTransfers } from "./transfers";
 import { assessWorkflow, planWorkflow, refinePrompt, type Clarification, type FinalPrompt, type WorkflowSpec } from "./workflow";
 
 export { PLATFORMS, type Platform } from "./platforms";
@@ -61,13 +61,14 @@ export class MethodAgent extends Agent<Env, State> {
     const clarifications = parseClarifications(body.clarifications);
     let finalPrompt = parseFinalPrompt(body.final_prompt);
 
-    let file: SpecTransfers | undefined;
+    let file: ReadUpload | undefined;
+    let fileSpec: SpecTransfers | undefined;
     if (body.transfers) {
       const upload = parseUpload(body.transfers);
       if (typeof upload === "string") return Response.json({ error: upload }, { status: 400 });
-      const read = readUpload(upload);
-      if (read.problems.length) return Response.json({ error: `The transfer file needs fixing. ${read.problems.join(" ")}` }, { status: 400 });
-      file = toSpec(read, upload);
+      file = readUpload(upload);
+      if (file.problems.length) return Response.json({ error: `The transfer file needs fixing. ${file.problems.join(" ")}` }, { status: 400 });
+      fileSpec = toSpec(file, upload);
     }
 
     try {
@@ -75,7 +76,7 @@ export class MethodAgent extends Agent<Env, State> {
       let transfer: Transfer | undefined;
       // After a skip this still runs when there are guesses, to fold them into the new prompt.
       if (!skip || finalPrompt) {
-        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, file);
+        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, file, fileSpec);
         if (!assessment.in_scope) {
           return Response.json({ status: "out_of_scope", understood: assessment.understood });
         }
@@ -91,7 +92,7 @@ export class MethodAgent extends Agent<Env, State> {
         }
       }
 
-      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, transfer, file);
+      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, transfer, file, fileSpec);
       this.setState({ specs: keepRecent([spec, ...this.savedSpecs()]) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {

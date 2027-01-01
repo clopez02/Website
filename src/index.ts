@@ -23,8 +23,9 @@ export default {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
       const upload = parseUpload(await request.json().catch(() => null));
       if (typeof upload === "string") return Response.json({ error: upload }, { status: 400 });
-      const { moves, ...read } = readUpload(upload);
-      return Response.json({ ...read, count: moves.length, preview: moves.slice(0, 6) });
+      const { moves, rows, ...read } = readUpload(upload);
+      const ends = rows.length > 8 ? [...rows.slice(0, 4), ...rows.slice(-4)] : rows;
+      return Response.json({ ...read, rows: ends, hidden: rows.length - ends.length });
     }
 
     // /agents/method-agent/<name> (HTTP or WebSocket) -> MethodAgent instance.

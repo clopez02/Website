@@ -1,27 +1,26 @@
 // The optional file behind a cherry-pick or a normalization. The Worker reads and checks it
-// (src/transfers.ts); this shows what it understood and lets the user correct the columns.
+// (src/transfers.ts). This shows the file's own columns with our match under each header, and
+// lets the user correct it.
 
 const TransferFile = (() => {
   const KINDS = { volumes: "Transfer volumes", concentrations: "Concentrations" };
   const input = document.getElementById("transfer-file");
   const panel = document.getElementById("transfer-panel");
 
-  let upload = null; // what is sent: { csv, kind, columns, target_conc, final_ul }
+  let upload = null; // what is sent: { csv, kind, columns, target_conc, final_ul }, only what the user chose
   let usable = false;
   let latest = 0; // only the newest check may draw
 
-  const node = (tag, className, text) => {
+  const node = (tag, className, ...content) => {
     const el = document.createElement(tag);
     if (className) el.className = className;
-    if (text != null) el.textContent = text;
+    el.append(...content);
     return el;
   };
 
   function field(id, label, control) {
-    const wrap = node("label", "transfer-field", label);
     control.id = `transfer-${id}`;
-    wrap.append(control);
-    return wrap;
+    return node("label", "transfer-field", label, control);
   }
 
   function clear() {
@@ -58,14 +57,12 @@ const TransferFile = (() => {
     const parts = [];
     if (read.error) parts.push(node("p", "notice", read.error));
     else {
-      upload.kind = read.kind;
-      upload.columns = read.columns;
-      parts.push(choices(read));
+      parts.push(settings(read));
+      if (read.summary) parts.push(node("p", "transfer-summary", read.summary));
       if (read.problems.length) parts.push(notice("To fix", read.problems));
-      else {
-        parts.push(node("p", "transfer-summary", read.summary), preview(read));
-        if (read.left_out.length) parts.push(notice("Left out", read.left_out));
-      }
+      if (read.guessed.length) parts.push(node("p", "why", "The headers didn't name every column, so we guessed from the values. Please check the match under each header."));
+      if (read.rows.length) parts.push(node("div", "transfer-scroll", preview(read)));
+      if (read.left_out.length && !read.problems.length) parts.push(notice("Left out", read.left_out));
     }
     const remove = node("button", "chip", "Remove file");
     remove.type = "button";
@@ -75,7 +72,7 @@ const TransferFile = (() => {
     panel.hidden = false;
   }
 
-  function choices(read) {
+  function settings(read) {
     const grid = node("div", "transfer-fields");
     const kind = document.createElement("select");
     for (const [id, label] of Object.entries(KINDS)) kind.add(new Option(label, id, false, id === read.kind));
@@ -85,18 +82,6 @@ const TransferFile = (() => {
       check();
     });
     grid.append(field("kind", "The file holds", kind));
-
-    for (const { id, label, required } of read.fields) {
-      const select = document.createElement("select");
-      select.add(new Option(required ? "Choose a column" : "Not in the file", ""));
-      read.headers.forEach((h, i) => select.add(new Option(h || `Column ${i + 1}`, i, false, i === read.columns[id])));
-      select.addEventListener("change", () => {
-        upload.columns[id] = select.value === "" ? null : Number(select.value);
-        check();
-      });
-      grid.append(field(id, label, select));
-    }
-
     if (read.kind === "concentrations") {
       for (const [id, label] of [["target_conc", "Target (same unit)"], ["final_ul", "Final volume (µL)"]]) {
         const number = Object.assign(document.createElement("input"), { type: "number", min: "0", step: "any", value: upload[id] ?? "" });
@@ -110,29 +95,45 @@ const TransferFile = (() => {
     return grid;
   }
 
-  function preview({ preview: moves, count }) {
-    const table = node("table", "data-table");
-    const row = (tag, cells) => {
-      const tr = node("tr");
-      tr.append(...cells.map((c) => node(tag, "", c)));
+  /** The file's header, and under it the field we matched, which the user can change. */
+  function columnHead(read, header, i) {
+    const current = read.fields.find((f) => read.columns[f.id] === i);
+    const select = document.createElement("select");
+    select.id = `transfer-col-${i}`;
+    select.setAttribute("aria-label", `What the column "${header}" holds`);
+    select.add(new Option("Not used", ""));
+    for (const f of read.fields) select.add(new Option(f.label, f.id, false, f === current));
+    select.addEventListener("change", () => {
+      if (current) upload.columns[current.id] = null;
+      if (select.value) upload.columns[select.value] = i;
+      check();
+    });
+    const th = node("th", current ? "" : "unused", node("span", "column-name", header), select);
+    if (current && read.guessed.includes(current.id)) th.append(node("span", "guess-tag", "our guess"));
+    return th;
+  }
+
+  function preview(read) {
+    const extra = read.kind === "concentrations" ? ["Diluent to Add (µL)", "Sample to Add (µL)"] : [];
+    const head = node("tr", "", ...read.headers.map((h, i) => columnHead(read, h, i)), ...extra.map((h) => node("th", "added", h)));
+    const unused = read.headers.map((_, i) => !read.fields.some((f) => read.columns[f.id] === i));
+    const rows = read.rows.map((r) => {
+      const tr = node("tr", r.left_out ? "warn" : "", ...r.cells.map((c, i) => node("td", unused[i] ? "unused" : "", c)));
+      if (r.left_out && extra.length) tr.append(Object.assign(node("td", "added", "Left out"), { colSpan: 2 }));
+      else if (extra.length) tr.append(node("td", "added", String(r.diluent ?? "")), node("td", "added", String(r.sample ?? "")));
       return tr;
-    };
-    const head = node("thead");
-    head.append(row("th", ["From", "To", "µL"]));
-    const body = node("tbody");
-    body.append(...moves.map((m) => row("td", [`${m.source} ${m.source_well}`, `${m.dest} ${m.dest_well}`, String(m.volume_ul)])));
-    if (count > moves.length) body.append(row("td", [`and ${count - moves.length} more`, "", ""]));
-    table.append(head, body);
-    return table;
+    });
+    if (read.hidden) {
+      const gap = Object.assign(node("td", "muted", `… ${read.hidden} more row${read.hidden === 1 ? "" : "s"} …`), { colSpan: read.headers.length + extra.length });
+      rows.splice(rows.length / 2, 0, node("tr", "", gap));
+    }
+    return node("table", "data-table", node("thead", "", head), node("tbody", "", ...rows));
   }
 
   function notice(title, items) {
-    const box = node("div", "notice");
-    const list = node("ul");
-    list.append(...items.slice(0, 10).map((t) => node("li", "", t)));
+    const list = node("ul", "", ...items.slice(0, 10).map((t) => node("li", "", t)));
     if (items.length > 10) list.append(node("li", "", `and ${items.length - 10} more`));
-    box.append(node("h4", "", title), list);
-    return box;
+    return node("div", "notice", node("h4", "", title), list);
   }
 
   input.addEventListener("change", async () => {
@@ -157,5 +158,5 @@ const TransferFile = (() => {
     }
   });
 
-  return { ready: () => !upload || usable, payload: () => (upload ? upload : undefined) };
+  return { ready: () => !upload || usable, payload: () => upload ?? undefined };
 })();

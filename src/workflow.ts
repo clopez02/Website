@@ -1,8 +1,8 @@
 import { chatJson, modelName } from "./llm";
-import { stampDiagram } from "./diagrams";
-import { TRANSFER_RULES, supplyQuestion, type Transfer } from "./logistics";
+import { stampDiagram, transferDiagram } from "./diagrams";
+import { TRANSFER_RULES, capacityQuestion, supplyQuestion, type Transfer } from "./logistics";
 import { workflowToMermaid } from "./mermaid";
-import type { SpecTransfers } from "./transfers";
+import { toSpec, typedTransfers, type ReadUpload, type SpecTransfers } from "./transfers";
 import {
   PLATFORMS,
   PLATFORM_NOTES,
@@ -110,7 +110,7 @@ export type WorkflowSpec = {
   /** Missing on specs saved before the form asked for it. */
   instrument?: Instrument & { warnings: string[] };
   request: { prompt: string; final_prompt?: FinalPrompt; clarifications: Clarification[] };
-  /** Every transfer from the uploaded file, when there was one. */
+  /** Every transfer, when they came in a file or were typed well by well. */
   transfers?: SpecTransfers;
   generated_by: { model: string };
   diagram: { format: "mermaid"; source: string };
@@ -144,8 +144,18 @@ const ASSESSMENT_SCHEMA = {
         source_well_max_ul: nullableNum,
         mix_source: { type: ["boolean", "null"] },
         multi_dispense: { type: ["boolean", "null"] },
+        dest_well_max_ul: nullableNum,
+        picks: {
+          type: "array",
+          maxItems: 24,
+          items: {
+            type: "object",
+            properties: { source_well: text(4), dest_well: nullableText(4), volume_ul: nullableNum },
+            required: ["source_well", "dest_well", "volume_ul"],
+          },
+        },
       },
-      required: ["workflow", "volume_ul", "copies", "source_well_max_ul", "mix_source", "multi_dispense"],
+      required: ["workflow", "volume_ul", "copies", "source_well_max_ul", "mix_source", "multi_dispense", "dest_well_max_ul", "picks"],
     },
     key_points: {
       type: "array",
@@ -230,13 +240,13 @@ function requestBlock(
   instrument: Instrument,
   prompt: string,
   clarifications: Clarification[],
-  file?: SpecTransfers,
+  list?: SpecTransfers,
 ): string {
   const qa = clarifications.length
     ? "\n\nAnswers to earlier questions:\n" +
       clarifications.map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join("\n")
     : "";
-  const attached = file ? `\n\nAttached file, already read and checked: ${file.summary}` : "";
+  const attached = list ? `\n\nTransfer list, already read and checked: ${list.summary}` : "";
   return `Target platform: ${PLATFORMS[platform]}\n${describeInstrument(platform, instrument)}\n\nWorkflow request:\n${prompt}${attached}${qa}`;
 }
 
@@ -254,7 +264,7 @@ Tasks:
 2. understood: the request rewritten in 1-3 plain sentences, as the requester would have written it with every answer already included. Use corrected values only. Never mention the original wording, a correction, or an old value.
 3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
 4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give a topic of one to three words (e.g. "Liquid", "Destination plates"), why it matters (one short sentence) and 2-4 likely answers as suggestions, with your best guess first.
-5. transfer: read these from the request and answers, null when not stated. workflow is "stamp" only for whole plates copied straight across (A1 to A1), otherwise "other". volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
+5. transfer: read these from the request and answers, null when not stated. workflow is "stamp" only for whole plates copied straight across (A1 to A1), otherwise "other". volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul and dest_well_max_ul (what one well holds). picks: only when the request names individual wells and no transfer list is given, one row for each source well in the order given, with the volume for that well. "200 µL of A1, A7" is 200 µL from each. Work out dest_well from the answers ("A1 to A6 in order"), the same one for all when pooled, and null until it is known. Otherwise an empty list. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
 6. key_points: when points are listed with the request, return each one with the same topic and its text rewritten as a short fact that fits the rewritten request (e.g. "whoops, I meant 30" becomes "30 µL per well"). Otherwise an empty list.
 7. ready: true when no questions remain.
 
@@ -273,7 +283,7 @@ Rules:
 - constraints: hard requirements (sterility, timing limits, temperature, order).
 - open_questions: anything that must be confirmed before the method can run.
 - Keep descriptions short (under 15 words) and notes to one or two sentences.
-- When a file is attached, its rows go to the method separately: write one loop "for each row of the transfer file" and do not list or invent rows.
+- When a transfer list is given, its rows go to the method separately: write one loop "for each row of the transfer list" and do not list or invent rows.
 - Never write one step per well, column or sample: use one loop_start/loop_end block with repeat instead. At most 30 steps.`;
 
 /** The new prompt: the model's rewrite, with our own record of what is still a guess. */
@@ -296,20 +306,24 @@ export async function assessWorkflow(
   prompt: string,
   clarifications: Clarification[],
   finalPrompt?: FinalPrompt,
-  file?: SpecTransfers,
+  file?: ReadUpload,
+  list?: SpecTransfers,
 ) {
   const assessment = await chatJson<Assessment>(
     env,
     [
       { role: "system", content: ASSESS_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, file) + pointsBlock(finalPrompt) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, list) + pointsBlock(finalPrompt) },
     ],
     ASSESSMENT_SCHEMA,
-    { maxTokens: 1800 },
+    { maxTokens: 2600 },
   );
   // Settled first: every later answer depends on the volumes being possible.
-  // An uploaded file has its own volumes, already added up.
-  const supply = assessment.in_scope && !file ? supplyQuestion(assessment.transfer, clarifications) : null;
+  if (!assessment.in_scope) return assessment;
+  const moves = (file ?? typedTransfers(assessment.transfer?.picks))?.moves;
+  const supply = moves
+    ? capacityQuestion(moves, assessment.transfer, clarifications)
+    : supplyQuestion(assessment.transfer, clarifications);
   if (!supply) return assessment;
   return { ...assessment, ready: false, questions: [supply, ...assessment.questions] };
 }
@@ -322,18 +336,23 @@ export async function planWorkflow(
   clarifications: Clarification[],
   finalPrompt?: FinalPrompt,
   transfer?: Transfer,
-  file?: SpecTransfers,
+  file?: ReadUpload,
+  fileSpec?: SpecTransfers,
 ): Promise<WorkflowSpec> {
+  const typed = file ? undefined : typedTransfers(transfer?.picks);
+  const list = typed ? toSpec(typed) : fileSpec;
   const plan = await chatJson<WorkflowPlan>(
     env,
     [
       { role: "system", content: PLAN_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, file) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications, list) },
     ],
     PLAN_SCHEMA,
     { maxTokens: 8000 },
   );
 
+  const read = file ?? typed;
+  const diagram = read ? transferDiagram(platform, instrument, read, transfer) : stampDiagram(platform, instrument, transfer);
   return {
     schema: SPEC_SCHEMA,
     id: crypto.randomUUID(),
@@ -341,10 +360,10 @@ export async function planWorkflow(
     platform: { id: platform, name: PLATFORMS[platform] },
     instrument: { ...instrument, warnings: instrumentWarnings(platform, instrument, plan.steps) },
     request: { prompt, ...(finalPrompt ? { final_prompt: finalPrompt } : {}), clarifications },
-    ...(file ? { transfers: file } : {}),
+    ...(list ? { transfers: list } : {}),
     generated_by: { model: modelName(env) },
     ...plan,
     // A template when one fits, otherwise drawn from the steps. Never written by the model, so it always parses.
-    diagram: { format: "mermaid", source: (file ? null : stampDiagram(platform, instrument, transfer)) ?? workflowToMermaid(plan.steps) },
+    diagram: { format: "mermaid", source: diagram ?? workflowToMermaid(plan.steps) },
   };
 }

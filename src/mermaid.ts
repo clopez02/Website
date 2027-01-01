@@ -86,6 +86,6 @@ function clip(text: string, max: number): string {
 }
 
 /** Mermaid entity codes, so model text cannot break out of a quoted label. */
-function escape(text: string): string {
+export function escape(text: string): string {
   return text.replace(/[#"<>`]/g, (c) => `#${c.charCodeAt(0)};`);
 }

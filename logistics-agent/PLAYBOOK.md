@@ -57,12 +57,25 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 
 19. **Cherry-picks and normalizations can come with a file.** A list of transfer volumes (source,
     destination, volume), or for a normalization the start concentrations with a target. *Cyrus.*
-    The columns are matched by name and the user can correct the match. *Proposed.*
+    Show the file's own columns with our match under each header, so the user can correct it.
+    Guess from the values when the headers do not help, and mark it as a guess. *Cyrus.*
 20. With a file, do not ask about wells, volumes or the well map. Without one, ask for it when a
     normalization needs it, or when a cherry-pick does not say which wells and volumes. *Proposed.*
 21. A volume of 0 is a dropout: leave it out and say so. In a normalization, leave out and report
     wells already below the target, and volumes under 2 uL. Never force them. *From the EVO and
     VENUS agents' file readers.*
+22. **Preview a normalization as one row per well**, the first and last few, with Diluent to Add and
+    Sample to Add in uL. Open with how many wells and plates. *Cyrus.*
+
+## Cherry-picks
+
+23. **"Into a new vessel": pooled, or separate wells?** Ask this first. *Cyrus.* Best guess:
+    separate. If pooled, check the total against the vessel and ask whether to mix. *Proposed.*
+24. Ask where each pick goes. "Sequentially" means the order the user listed the wells. *Cyrus.*
+25. Do not rule out a 384 plate because of the volume: some hold as much as a 96. Guess 96 when
+    the wells fit it, and confirm. *Cyrus.*
+26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
+27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
 
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.

@@ -1,5 +1,7 @@
 import { HEADS, type Instrument, type Platform } from "./platforms";
 import type { Transfer } from "./logistics";
+import { escape } from "./mermaid";
+import { DILUENT, range, type Move, type ReadUpload } from "./transfers";
 
 /**
  * Reusable diagrams. The Logistics agent picks the template and fills the
@@ -89,6 +91,24 @@ const STAMP_8 = `flowchart TD
   column --> done(["End: no tips, plates on deck"])
 ${STYLE}`;
 
+/** Picks: each source well gets its own tip. Every pick is listed when there are few. */
+const PICK = `flowchart TD
+  start(["Start"]) --> deck["Deck: {plates}"]:::labware
+  deck --> {first}
+{mix}  subgraph each ["Repeat for each of {count} {what}, new tip each time"]
+    on["{tipOn}"]:::tips --> asp["Aspirate {volume}<br/>from the source well"]:::liquid
+    asp --> disp["Dispense {volume}<br/>{into}"]:::liquid
+    disp --> off["{tipOff}"]:::tips
+  end
+{list}  each --> done(["End: no tips, plates on deck"])
+${STYLE}`;
+
+const TIP_WORDS: Record<Platform, { head: string; tipOn: string; tipOff: string }> = {
+  "tecan-evo": { head: "8-span", tipOn: "Get a DiTi", tipOff: "Drop the DiTi in waste" },
+  "hamilton-venus6": { head: "8-span", tipOn: "Pick up a CO-RE tip", tipOff: "Eject the tip" },
+  "dd-method-manager": { head: "vvp", tipOn: "Load a tip (VVP)", tipOff: "Eject the tip" },
+};
+
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
 
@@ -113,4 +133,38 @@ export function stampDiagram(platform: Platform, { heads }: Instrument, transfer
   }
   const has8 = HEADS[platform].some((h) => h.id === "8-span") && heads.includes("8-span");
   return has8 ? fill(STAMP_8, values) : null;
+}
+
+const LISTED = 12;
+
+/** The diagram for a cherry-pick or a normalization, from its transfer list. */
+export function transferDiagram(platform: Platform, { heads }: Instrument, read: ReadUpload, transfer?: Transfer): string | null {
+  const words = TIP_WORDS[platform];
+  if (!heads.includes(words.head)) return null;
+  const normalize = read.kind === "concentrations";
+  const samples = normalize ? read.moves.filter((m) => m.source !== DILUENT) : read.moves;
+  const diluents = normalize ? read.moves.filter((m) => m.source === DILUENT) : [];
+
+  const safe = (name: string) => escape(name.slice(0, 40));
+  const names = (pick: (m: Move) => string) => {
+    const all = [...new Set(read.moves.map(pick))];
+    return all.length > 3 ? `${all.length} plates` : all.map(safe).join(", ");
+  };
+  const pooled = samples.length > 1 && new Set(samples.map((m) => `${m.dest}\n${m.dest_well}`)).size === 1;
+  const before: { id: string; node: string }[] = [];
+  if (transfer?.mix_source) before.push({ id: "mix", node: 'mix["Mix source wells"]:::liquid' });
+  if (diluents.length) before.push({ id: "dil", node: `dil["Add diluent to ${diluents.length} wells<br/>${range(diluents)}"]:::liquid` });
+  const ids = [...before.map((b) => b.id), "each"];
+  const picks = samples.map((m) => `${m.source_well || safe(m.source)} → ${m.dest_well}: ${m.volume_ul} µL`).join("<br/>");
+  return fill(PICK, {
+    ...words,
+    plates: `${names((m) => m.source)} → ${names((m) => m.dest)}`,
+    first: ids[0],
+    mix: before.map((b, i) => `  ${b.node} --> ${ids[i + 1]}\n`).join(""),
+    count: samples.length,
+    what: normalize ? "samples" : samples.length === 1 ? "pick" : "picks",
+    volume: range(samples),
+    into: pooled ? "into the pool" : "into its destination well",
+    list: !normalize && samples.length <= LISTED ? `  each -.- list["${picks}"]:::control\n` : "",
+  });
 }
