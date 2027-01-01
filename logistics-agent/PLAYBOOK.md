@@ -75,7 +75,11 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 25. Do not rule out a 384 plate because of the volume: some hold as much as a 96. Guess 96 when
     the wells fit it, and confirm. *Cyrus.*
 26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
-    As reported by the VENUS agent from simulated runs (its task 16), and the EVO agent from planning
+27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
+
+## Pooling
+
+28. **Pooling.** As reported by the VENUS agent from simulated runs (its task 16), and the EVO agent from planning
     and helper tests only (not yet run in EVOsim), and the MM4 agent from a method built but not run:
     - Compare the total with the working volume, not the brim (about 2,000 uL for a 2.2 mL
       deep-well), before anything moves. A brim-full pool cannot be mixed.
@@ -92,7 +96,6 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
       definition. Do not ask the user for well geometry (rule 11).
     - An EVO worklist cannot mix the pool, so a pool with a mix needs the native script.
     - Settle on the bench, not in simulation: foaming, and how many mixes even out unequal picks.
-27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
 
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.
