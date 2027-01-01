@@ -35,12 +35,15 @@ API, at `/agents/method-agent/<instance>`:
 
 | Request | Response |
 | --- | --- |
-| `POST {prompt, platform, clarifications?: [{question, answer}], skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
+| `POST {prompt, platform, heads, method?, clarifications?: [{question, answer}], skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
 | `GET` | Platforms and the instance's recent specs |
 | `GET ?spec=<id>` | The spec JSON |
 | `GET ?spec=<id>&format=prompt` | The Claude Code brief, as Markdown |
 
-`platform` is `tecan-evo`, `hamilton-venus6` or `dd-method-manager`.
+`platform` is `tecan-evo`, `hamilton-venus6` or `dd-method-manager`. `heads` lists what the instrument has, with at least one
+pipetting head, and `method` is `agent` (the default), `native`, `api` or `worklist`. `GET /api/options` returns every choice; the
+form is built from it, and the list lives in `src/platforms.ts`. The spec carries the choices as `instrument`, with `warnings`
+worked out in code: plate moves without a gripper, and devices that a native method needs a driver for.
 
 ### Handoff to method generation
 

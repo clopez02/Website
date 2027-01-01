@@ -129,3 +129,18 @@ a { color: var(--accent); }
   background: var(--bg, transparent); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 0.75rem; font-size: 0.85rem; line-height: 1.45;
 }
+
+/* Prompt options: instrument heads and method type. */
+.options { border: 0; padding: 0; margin: 0.5rem 0 0; min-width: 0; }
+.options legend { font-weight: 600; padding: 0; margin-bottom: 0.35rem; }
+.option-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.agent-form .option {
+  display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.4rem 0.8rem; font-weight: 400;
+  border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer;
+}
+.agent-form .option:has(input:checked) { border-color: var(--accent); background: var(--surface); }
+.options .why { font-size: 0.9rem; color: var(--muted); margin: 0.4rem 0 0; }
+.notice { border-left: 3px solid #b25000; background: var(--surface); padding: 0.6rem 0.9rem; margin: 0.6rem 0; font-size: 0.95rem; }
+.agent-panel .notice { background: var(--bg); }
+.notice h4 { margin: 0 0 0.3rem; }
+.notice ul { margin: 0; padding-left: 1.2rem; }

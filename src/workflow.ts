@@ -1,6 +1,13 @@
 import { chatJson, modelName } from "./llm";
 import { workflowToMermaid } from "./mermaid";
-import { PLATFORMS, PLATFORM_NOTES, type Platform } from "./platforms";
+import {
+  PLATFORMS,
+  PLATFORM_NOTES,
+  describeInstrument,
+  instrumentWarnings,
+  type Instrument,
+  type Platform,
+} from "./platforms";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -89,6 +96,8 @@ export type WorkflowSpec = {
   id: string;
   created_at: string;
   platform: { id: Platform; name: string };
+  /** Missing on specs saved before the form asked for it. */
+  instrument?: Instrument & { warnings: string[] };
   request: { prompt: string; clarifications: Clarification[] };
   generated_by: { model: string };
   diagram: { format: "mermaid"; source: string };
@@ -185,12 +194,12 @@ const PLAN_SCHEMA = {
 // Prompts
 // ---------------------------------------------------------------------------
 
-function requestBlock(platform: Platform, prompt: string, clarifications: Clarification[]): string {
+function requestBlock(platform: Platform, instrument: Instrument, prompt: string, clarifications: Clarification[]): string {
   const qa = clarifications.length
     ? "\n\nAnswers to earlier questions:\n" +
       clarifications.map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join("\n")
     : "";
-  return `Target platform: ${PLATFORMS[platform]}\n\nWorkflow request:\n${prompt}${qa}`;
+  return `Target platform: ${PLATFORMS[platform]}\n${describeInstrument(platform, instrument)}\n\nWorkflow request:\n${prompt}${qa}`;
 }
 
 const ASSESS_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer reviewing a workflow request before anyone writes a liquid-handler method.
@@ -200,13 +209,14 @@ Tasks:
 1. in_scope: false if the request is not a lab liquid-handling or plate-handling workflow. Then leave questions empty.
 2. understood: restate the workflow in 1-3 plain sentences.
 3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
-4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions.
+4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions.
 5. ready: true when no questions remain.`;
 
 const PLAN_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer. Turn the workflow request into a structured method plan for ${PLATFORMS[platform]}. A separate tool will later write the actual method from your plan, so be precise and complete.
 Platform notes: ${PLATFORM_NOTES[platform]}
 
 Rules:
+- Use only the heads and gripper the instrument has.
 - Use the answers given. Where information is still missing, choose a conservative, common default and record it in assumptions.
 - labware: every plate, tube rack, trough and tip box, with short ids (e.g. src_plate, dst_plate, tips_200). deck_position only if known.
 - liquids: what is in each labware and roughly how much (µL), with a liquid class name when known.
@@ -221,12 +231,18 @@ Rules:
 // Pipeline
 // ---------------------------------------------------------------------------
 
-export function assessWorkflow(env: Env, platform: Platform, prompt: string, clarifications: Clarification[]) {
+export function assessWorkflow(
+  env: Env,
+  platform: Platform,
+  instrument: Instrument,
+  prompt: string,
+  clarifications: Clarification[],
+) {
   return chatJson<Assessment>(
     env,
     [
       { role: "system", content: ASSESS_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, prompt, clarifications) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) },
     ],
     ASSESSMENT_SCHEMA,
     { maxTokens: 1000 },
@@ -236,6 +252,7 @@ export function assessWorkflow(env: Env, platform: Platform, prompt: string, cla
 export async function planWorkflow(
   env: Env,
   platform: Platform,
+  instrument: Instrument,
   prompt: string,
   clarifications: Clarification[],
 ): Promise<WorkflowSpec> {
@@ -243,7 +260,7 @@ export async function planWorkflow(
     env,
     [
       { role: "system", content: PLAN_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, prompt, clarifications) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) },
     ],
     PLAN_SCHEMA,
     { maxTokens: 8000 },
@@ -254,6 +271,7 @@ export async function planWorkflow(
     id: crypto.randomUUID(),
     created_at: new Date().toISOString(),
     platform: { id: platform, name: PLATFORMS[platform] },
+    instrument: { ...instrument, warnings: instrumentWarnings(platform, instrument, plan.steps) },
     request: { prompt, clarifications },
     generated_by: { model: modelName(env) },
     ...plan,

@@ -1,7 +1,7 @@
 import { Agent } from "agents";
 import { buildHandoffPrompt } from "./handoff";
 import { LlmError } from "./llm";
-import { PLATFORMS, isPlatform } from "./platforms";
+import { PLATFORMS, isPlatform, parseInstrument } from "./platforms";
 import { assessWorkflow, planWorkflow, type Clarification, type WorkflowSpec } from "./workflow";
 
 export { PLATFORMS, type Platform } from "./platforms";
@@ -19,7 +19,7 @@ const MAX_CLARIFICATIONS = 10;
 /**
  * Turns a plain-language workflow into a reviewed, structured spec.
  *
- * POST { prompt, platform, clarifications?, skipQuestions? }
+ * POST { prompt, platform, heads, method?, clarifications?, skipQuestions? }
  *   -> { status: "questions", understood, questions }   more information needed
  *   -> { status: "spec", spec, handoffPrompt }           plan ready for handoff
  *   -> { status: "out_of_scope", understood }            not a liquid-handling workflow
@@ -36,7 +36,7 @@ export class MethodAgent extends Agent<Env, State> {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
     }
 
-    let body: { prompt?: unknown; platform?: unknown; clarifications?: unknown; skipQuestions?: unknown };
+    let body: { prompt?: unknown; platform?: unknown; heads?: unknown; method?: unknown; clarifications?: unknown; skipQuestions?: unknown };
     try {
       body = await request.json();
     } catch {
@@ -52,12 +52,14 @@ export class MethodAgent extends Agent<Env, State> {
       );
     }
     const platform = body.platform;
+    const instrument = parseInstrument(platform, body.heads, body.method);
+    if (typeof instrument === "string") return Response.json({ error: instrument }, { status: 400 });
     const clarifications = parseClarifications(body.clarifications);
 
     try {
       const skip = body.skipQuestions === true || clarifications.length >= MAX_CLARIFICATIONS;
       if (!skip) {
-        const assessment = await assessWorkflow(this.env, platform, prompt, clarifications);
+        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications);
         if (!assessment.in_scope) {
           return Response.json({ status: "out_of_scope", understood: assessment.understood });
         }
@@ -70,7 +72,7 @@ export class MethodAgent extends Agent<Env, State> {
         }
       }
 
-      const spec = await planWorkflow(this.env, platform, prompt, clarifications);
+      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications);
       this.setState({ specs: [spec, ...this.savedSpecs()].slice(0, 20) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {

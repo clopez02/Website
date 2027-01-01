@@ -1,4 +1,4 @@
-import type { Platform } from "./platforms";
+import { describeInstrument, type Platform } from "./platforms";
 import type { WorkflowSpec } from "./workflow";
 
 /**
@@ -24,6 +24,12 @@ The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of
 ## Workflow
 **${spec.title}**: ${spec.summary}
 
+## Instrument and method type
+${spec.instrument ? describeInstrument(spec.platform.id, spec.instrument) : "Not given. Ask which heads the instrument has."}
+
+Found by the planner's own checks:
+${list(spec.instrument?.warnings ?? [])}
+
 ## Before you write anything
 These points are unresolved. Ask the requester about each one, or state the value you will use:
 ${list(spec.open_questions)}
@@ -32,6 +38,7 @@ The drafting model assumed the following. Check each against the platform before
 ${list(spec.assumptions)}
 
 ## Rules
+- How the method is built is your decision, as the agent for this platform. The spec sets the workflow and the science.
 - Use only the labware, liquids and steps in the spec. Do not add steps; flag gaps instead.
 - Keep the step order and the loop structure (loop_start / loop_end) in the spec.
 - Meet every constraint:

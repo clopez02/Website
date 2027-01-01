@@ -53,14 +53,21 @@
 
     <section id="agent" class="container section">
       <h2>Method assistant <span class="badge">Preview</span></h2>
-      <p>Describe a workflow in plain language and pick a target platform. The assistant checks the request, asks about anything a method would need, then draws the workflow and writes a structured spec that method generation will build from.</p>
+      <p>Describe a workflow in plain language and pick your platform, the heads it has, and the kind of method you want. The assistant checks the request, asks about anything a method would need, then draws the workflow and writes a structured spec that method generation will build from.</p>
       <form id="agent-form" class="agent-form">
         <label for="platform">Platform</label>
         <select id="platform" name="platform" required>
-          <option value="tecan-evo">Tecan Freedom EVO</option>
-          <option value="hamilton-venus6">Hamilton VENUS 6</option>
-          <option value="dd-method-manager">Dynamic Devices Method Manager</option>
         </select>
+        <fieldset class="options">
+          <legend>What your instrument has</legend>
+          <div id="heads" class="option-row"></div>
+        </fieldset>
+        <fieldset class="options">
+          <legend>Method type</legend>
+          <div id="methods" class="option-row"></div>
+          <p id="method-help" class="why" aria-live="polite"></p>
+          <p id="method-warning" class="notice" role="status" hidden></p>
+        </fieldset>
         <label for="prompt">Workflow</label>
         <textarea id="prompt" name="prompt" rows="5" required placeholder="e.g. Transfer 50 µL from each well of a 96-well source plate to a 384-well destination, quadrant layout, fresh tips per column."></textarea>
         <button class="button" type="submit">Generate workflow</button>
@@ -82,6 +89,7 @@
         <h3 id="result-title"></h3>
         <p id="result-summary"></p>
         <div id="diagram" class="diagram"></div>
+        <div id="result-warnings-box" class="notice" hidden><h4>Instrument checks</h4><ul id="result-warnings"></ul></div>
         <div class="columns">
           <div><h4>Assumptions</h4><ul id="result-assumptions"></ul></div>
           <div><h4>To confirm before running</h4><ul id="result-open"></ul></div>

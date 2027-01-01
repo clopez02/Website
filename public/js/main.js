@@ -23,10 +23,87 @@ let current = null;
 let lastSpec = null;
 let lastHandoff = "";
 
+// The form's choices come from the Worker, so the page and the planner share one list.
+const SAVED = "instrumentChoices";
+let options = null;
+
+function savedChoices() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED)) || {};
+  } catch {
+    return {};
+  }
+}
+
+const checkedValues = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
+
+function saveChoices() {
+  const saved = savedChoices();
+  localStorage.setItem(
+    SAVED,
+    JSON.stringify({
+      platform: $("platform").value,
+      method: checkedValues("method")[0],
+      heads: { ...saved.heads, [$("platform").value]: checkedValues("heads") },
+    }),
+  );
+}
+
+function choice(type, name, { id, label }, checked) {
+  const wrap = el("label", "option");
+  const input = Object.assign(document.createElement("input"), { type, name, value: id, checked });
+  wrap.append(input, el("span", "", label));
+  return wrap;
+}
+
+function showHeads() {
+  const platform = options.platforms.find((p) => p.id === $("platform").value);
+  const had = savedChoices().heads?.[platform.id] ?? [];
+  $("heads").replaceChildren(...platform.heads.map((h) => choice("checkbox", "heads", h, had.includes(h.id))));
+}
+
+function showMethodHelp() {
+  const method = options.methods.find((m) => m.id === checkedValues("method")[0]);
+  $("method-help").textContent = method.help;
+  $("method-warning").textContent = method.warning ?? "";
+  $("method-warning").hidden = !method.warning;
+}
+
+async function loadOptions() {
+  try {
+    const res = await fetch("/api/options");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    options = await res.json();
+  } catch (err) {
+    showStatus(`Could not load the platform options: ${err.message}. Reload the page to try again.`, true);
+    return;
+  }
+  const saved = savedChoices();
+  $("platform").replaceChildren(...options.platforms.map((p) => new Option(p.label, p.id, false, p.id === saved.platform)));
+  const method = options.methods.some((m) => m.id === saved.method) ? saved.method : options.methods[0].id;
+  $("methods").replaceChildren(...options.methods.map((m) => choice("radio", "method", m, m.id === method)));
+  showHeads();
+  showMethodHelp();
+}
+
+form.addEventListener("change", (event) => {
+  if (!options) return;
+  if (event.target.id === "platform") showHeads();
+  if (event.target.name === "method") showMethodHelp();
+  saveChoices();
+});
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!options) return;
   const data = Object.fromEntries(new FormData(form));
-  current = { prompt: data.prompt, platform: data.platform, clarifications: [] };
+  current = {
+    prompt: data.prompt,
+    platform: data.platform,
+    heads: checkedValues("heads"),
+    method: data.method,
+    clarifications: [],
+  };
   run({});
 });
 
@@ -139,6 +216,9 @@ async function showSpec({ spec, handoffPrompt }) {
   $("result-summary").textContent = spec.summary;
   fillList($("result-assumptions"), spec.assumptions);
   fillList($("result-open"), spec.open_questions);
+  const warnings = spec.instrument?.warnings ?? [];
+  fillList($("result-warnings"), warnings);
+  $("result-warnings-box").hidden = !warnings.length;
   $("result-json").textContent = JSON.stringify(spec, null, 2);
   result.hidden = false;
 
@@ -177,3 +257,5 @@ function showStatus(text, isError = false) {
 function setBusy(busy) {
   for (const b of document.querySelectorAll("#agent button")) b.disabled = busy;
 }
+
+loadOptions();
