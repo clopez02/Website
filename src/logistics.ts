@@ -13,6 +13,8 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - When several sources go to "a new vessel": pooled together, or kept in separate wells? Ask this first. Best guess: separate. If pooled, ask whether to mix the pool, and do not ask for a well map. A pool must stay below the brim so it can be mixed (about 2,000 µL in a 2.2 mL deep-well). Pooling into one well goes one pick at a time; only a trough lets channels pool together.
 - Well map: a straight stamp (A1 to A1), or any reformatting.
 - For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
+Assume each source holds enough. Do not ask how much is in it, or about dead volume, unless the user gave a volume that does not add up.
+Aspirates use liquid level detection. The exception is a full transfer or reformat, where all the liquid in the well is taken from 0.1 mm above the well bottom with no dead volume: for that, only the largest volume is needed.
 Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.
 Do not rule a format out by volume alone: some 384-well plates are deep. Well names beyond H12 mean 384.
 Processing order is always portrait, down the columns (A1, B1 ... H1, A2), unless the user clearly says otherwise. Tips work together, one sample each, so separate picks are aspirated one by one and dispensed in one step when the destinations run down a column.

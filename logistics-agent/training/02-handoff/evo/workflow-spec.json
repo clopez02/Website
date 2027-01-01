@@ -1,7 +1,7 @@
 {
   "schema": "lab-automation/workflow-spec@1",
-  "id": "678944c4-081c-4e2c-a4bd-4d0e1ce832f7",
-  "created_at": "2027-01-01T04:04:31.655Z",
+  "id": "3fd34a53-6089-49e4-b29b-cb981aea83c3",
+  "created_at": "2027-01-01T04:09:43.731Z",
   "platform": {
     "id": "tecan-evo",
     "name": "Tecan Freedom EVO (EVOware)"
@@ -167,7 +167,6 @@
     "Do not change either plate type."
   ],
   "open_questions": [
-    "How much is in each source well? It must cover the pick plus dead volume.",
     "Cells settle and the requester chose no mix. Warn them that the counts may be uneven."
   ],
   "diagram": {

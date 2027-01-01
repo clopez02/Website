@@ -281,7 +281,7 @@ Rules:
 - steps: in execution order, ids s1, s2, ... Use source/destination labware ids and well ranges (e.g. "src_plate A1:H12"). Put volumes in volume_ul. Use loop_start and loop_end to bracket blocks that repeat, with repeat describing the loop (e.g. "for each of 12 columns").
 - Use tip_pickup / tip_eject for tips, transfer for an aspirate-then-dispense move, and read only for a plate reader or barcode read. Put worklist or calculation logic in notes, with the formula written out and checked.
 - constraints: hard requirements (sterility, timing limits, temperature, order).
-- open_questions: anything that must be confirmed before the method can run.
+- open_questions: anything that must be confirmed before the method can run. Not source volumes or dead volume: assume there is enough, unless the numbers given do not add up.
 - Keep descriptions short (under 15 words) and notes to one or two sentences.
 - When a transfer list is given, its rows go to the method separately: write one loop "for each row of the transfer list" and do not list or invent rows.
 - Never write one step per well, column or sample: use one loop_start/loop_end block with repeat instead. At most 30 steps.`;

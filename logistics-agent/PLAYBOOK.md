@@ -43,7 +43,7 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
     one set of 8 tips across all 12 columns, which would mix samples. *Found in review.*
 15. Check what comes back against the volumes: a mix volume must be less than the well holds.
     *Found in review.*
-16. Leave liquid class, tip size, liquid-level detection and blowout to the platform agents.
+16. Leave liquid class, tip size and blowout to the platform agents.
     *Proposed.*
 
 17. **Use the 96 head when the instrument has one and the choice is ours**, because it is
@@ -79,6 +79,19 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
 27. **Cells settle.** Suggest a gentle mix, and accept a no. *Cyrus.*
 
+## Source volume and liquid level
+
+33. **Assume each source holds enough**, unless the user gives a volume or the math looks wrong. Do
+    not ask about source or dead volume. *Cyrus.*
+34. **Aspirate with LLD** on the 8-span (cLLD) and the VVP. The one exception is a full transfer or
+    reformat: aspirate from 0.1 mm above z-max and take everything, with no dead volume. Only the
+    largest volume is needed, and the user gives it. *Cyrus.*
+
+## Point of contact
+
+35. **The Logistics agent is the point of contact.** It hands over the work, answers the platform
+    agents' questions from this playbook, and asks the user only what it cannot answer. *Cyrus.*
+
 ## Order and channels
 
 29. **Processing order is portrait** (A1, B1 ... H1, A2) unless the user clearly says otherwise. *Cyrus.*
@@ -102,7 +115,6 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
       same tip, which is safe only if the tip never touches the pool.
     - The end mix must be smaller than the pool. Tip size limits it: 200 uL tips can mix at most
       192 of 1,200 uL, 1000 uL tips about 600 (EVO).
-    - Each source must hold its pick plus dead volume. If the user has not said, report the gap.
     - The platform agent works out the rising liquid height and the fill limit from its own plate
       definition. Do not ask the user for well geometry (rule 11).
     - An EVO worklist cannot mix the pool, so a pool with a mix needs the native script.

@@ -1,7 +1,7 @@
 {
   "schema": "lab-automation/workflow-spec@1",
-  "id": "12272273-3a51-4c2f-8c18-9516c4967eac",
-  "created_at": "2027-01-01T04:04:31.681Z",
+  "id": "7f7e9f9f-0da2-485c-94a0-66f3dc5e5c8c",
+  "created_at": "2027-01-01T04:09:43.754Z",
   "platform": {
     "id": "hamilton-venus6",
     "name": "Hamilton VENUS 6"
@@ -167,7 +167,6 @@
     "Do not change either plate type."
   ],
   "open_questions": [
-    "How much is in each source well? It must cover the pick plus dead volume.",
     "Cells settle and the requester chose no mix. Warn them that the counts may be uneven."
   ],
   "diagram": {

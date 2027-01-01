@@ -1,7 +1,7 @@
 {
   "schema": "lab-automation/workflow-spec@1",
-  "id": "9c3e4269-bcde-4acd-a5c2-765d3021c59c",
-  "created_at": "2027-01-01T04:04:31.705Z",
+  "id": "ca6f67f9-2cdd-423b-aa38-3fb0cf11541c",
+  "created_at": "2027-01-01T04:09:43.772Z",
   "platform": {
     "id": "dd-method-manager",
     "name": "Dynamic Devices Method Manager"
@@ -167,7 +167,6 @@
     "Do not change either plate type."
   ],
   "open_questions": [
-    "How much is in each source well? It must cover the pick plus dead volume.",
     "Cells settle and the requester chose no mix. Warn them that the counts may be uneven."
   ],
   "diagram": {
