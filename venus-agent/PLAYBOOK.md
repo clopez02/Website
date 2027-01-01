@@ -64,9 +64,23 @@ here when a task proves it wrong.
 
 15. **Prefer the 96 head for whole-plate work when the instrument has
     one**, because one pickup and one aspirate per plate beats twelve
-    columns. This instrument does not have one: `Config\VStar.cfg` has
-    `CoRe96Head` 0, `Head384` 2, `NumberOfChannels` 8, `Gripper` 2. *Read,
-    2026-12-31.* Cyrus's rule, for the day one is configured.
+    columns. Cyrus's rule, 2026-12-31. **On this VANTAGE the 96 head and the
+    384 head are the same slot and cannot both be on.** The left arm is
+    `1000uL(8) IPG(1) CO-RE 384(1)` or `1000uL(8) IPG(1) CO-RE 96(1)`, never
+    both: in the Arm Configuration Editor, checking one greys out the other.
+    *Seen and switched, 2026-12-31, with Cyrus's approval.* Methods written
+    for the head that is off fail to load, so the choice is a deck-level
+    decision, not a per-method one.
+
+16. **The instrument configuration cannot be edited as a file.** VENUS
+    checksums `Config\VStar.cfg`: a byte changed by hand gives "Check sum
+    verification of file 'VStar.cfg' failed" on the next analyze, and every
+    run is refused until the file is put back. Use
+    `Bin\Hamilton.HxConfigEditor.exe` (System Configuration Editor), which
+    writes a valid checksum: Microlab STAR / VANTAGE (ML_STAR) -> Arm
+    Configuration -> the `...` button -> tick the head -> Save changes. It
+    opens with no password and VENUS does not need restarting. *Ran both
+    ways, 2026-12-31.* Back the file up first, and never forge the checksum.
 
 ## Method files
 
