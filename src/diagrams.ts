@@ -113,10 +113,11 @@ const PICK_BATCHES = `flowchart TD
   each --> done(["End: no tips, plates on deck"])
 ${STYLE}`;
 
+// MM4 loads the whole head: it has no way to take only some tips (its agent, 2026-12-31).
 const TIP_WORDS: Record<Platform, { head: string; on: string; off: string }> = {
   "tecan-evo": { head: "8-span", on: "Get {n} DiTis", off: "Drop the DiTis in waste" },
   "hamilton-venus6": { head: "8-span", on: "Pick up {n} CO-RE tips", off: "Eject the tips" },
-  "dd-method-manager": { head: "vvp", on: "Load {n} tips (VVP)", off: "Eject the tips" },
+  "dd-method-manager": { head: "vvp", on: "Load a box of 96 tips (VVP)<br/>{n} channels used", off: "Eject the tips" },
 };
 
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -169,18 +170,19 @@ export function transferDiagram(platform: Platform, { heads }: Instrument, read:
   const steps = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
   const once = batches.length === 1;
   const ids = [...before.map((b) => b.id), once ? "on" : "each"];
+  const used = sizes.every((n) => n === most) ? String(most) : `up to ${most}`;
   const shared = {
     plates: `${names((m) => m.source)} → ${names((m) => m.dest)}`,
     first: ids[0],
     mix: before.map((b, i) => `  ${b.node} --> ${ids[i + 1]}\n`).join(""),
-    tipsOn: words.on.replace("{n}", sizes.every((n) => n === most) ? String(most) : `up to ${most}`),
+    tipsOn: words.on.replace("{n}", used),
     tipsOff: words.off,
   };
   if (!once || samples.length > 8) {
     return fill(once ? PICK_ONCE : PICK_BATCHES, {
       ...shared,
       batches: batches.length,
-      most: shared.tipsOn.match(/up to \d+|\d+/)![0],
+      most: used,
       aspirate: `Aspirate ${range(samples)}<br/>${steps(total("aspirations"), "aspiration")} in all`,
       dispense: `Dispense ${range(samples)}<br/>${steps(total("dispenses"), "dispense")} in all`,
     });

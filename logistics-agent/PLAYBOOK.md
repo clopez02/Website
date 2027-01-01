@@ -92,6 +92,8 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 36. Cells need gentle speeds: say so in the handoff. *Found by the EVO agent.*
 37. Check that the final liquid level stays below the dispense height. 300 uL in a 350 uL well stands
     about 9 mm high, above EVO's usual 7.6 mm. *Found by the EVO agent, calculated.*
+38. On MM4's VVP every tip load takes a full box of 96, even for six picks. Tell the user when picks
+    would use more boxes than they may expect. *Found by the MM4 agent.*
 
 ## Point of contact
 
