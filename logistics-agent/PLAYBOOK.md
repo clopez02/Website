@@ -75,14 +75,18 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 25. Do not rule out a 384 plate because of the volume: some hold as much as a 96. Guess 96 when
     the wells fit it, and confirm. *Cyrus.*
 26. "200 uL of A1, A7" is 200 uL from each. *Accepted by Cyrus.*
-    From the VENUS agent's pooling runs in simulation (its task 16), as reported by that agent:
+    As reported by the VENUS agent from simulated runs (its task 16), and the EVO agent from planning
+    and helper tests only (not yet run in EVOsim):
     - Compare the total with the working volume, not the brim (about 2,000 uL for a 2.2 mL
       deep-well), before anything moves. A brim-full pool cannot be mixed.
     - Channels cannot share one well, so pooling into a well goes one pick at a time. Only a trough or
       reservoir lets them pool together. If the user wants speed, ask about the vessel.
     - One tip per source well, plus one for the mix. A pick larger than the tip is split with the
-      same tip.
-    - The end mix must be smaller than the pool.
+      same tip, which is safe only if the tip never touches the pool.
+    - The end mix must be smaller than the pool. Tip size limits it: 200 uL tips can mix at most
+      192 of 1,200 uL, 1000 uL tips about 600 (EVO).
+    - Each source must hold its pick plus dead volume. If the user has not said, report the gap.
+    - An EVO worklist cannot mix the pool, so a pool with a mix needs the native script.
     - Settle on the bench, not in simulation: foaming, and how many mixes even out unequal picks.
 27. **Cells settle.** Suggest a gentle mix, and accept a no. *Proposed.*
 
