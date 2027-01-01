@@ -10,7 +10,10 @@ export const TRANSFER_RULES = `For every transfer, make sure these are known, an
 - Whether tips may be reused. Most users accept it, some do not.
 - Whether to mix the source first.
 - Well map: a straight stamp (A1 to A1), or any reformatting.
-Never swap in other labware to make the volumes work. Combine related points into one question.`;
+- For many copies of the same wells: whether one aspirate may serve several dispenses. It is less precise, so the best guess is one aspirate per dispense.
+Do not ask for a plate's make or part number, deck positions, or whether plates are sealed. Assume unsealed, and all plates on the deck when they fit.
+When tips are reused, each source well keeps its own tip. Never share a tip between samples.
+Never change the labware the user named, and never swap in other labware to make the volumes work. Combine related points into one question.`;
 
 /** What the model reads out of the request for the supply check. Null when not stated. */
 export type Supply = {

@@ -55,3 +55,19 @@ Still guesses: all 96 wells, A1 to A1, destinations empty, aqueous, mix first, t
 
 Problems found in VENUS's answer: 500 uL is more than the 400 uL in the well, and 8 tips for
 12 columns carries sample between columns. It needs 96 tips, one fresh set of 8 per column.
+
+## Final prompt, after the review
+
+> Stamp 30 uL per well from one source plate into 10 destination plates, straight across
+> (A1 to A1, no reformatting, all 96 wells).
+>
+> The source and all 10 destinations are 96-well 2.2 mL deep-well plates, unsealed. The
+> destinations start empty. Each source well needs 300 uL plus dead volume (at least 400 uL
+> loaded).
+>
+> The liquid is aqueous. Mix the source wells before the first transfer, with less volume
+> than the well holds. Each source well keeps its own tip for all 10 plates, and no tip is
+> shared between wells. Use one aspirate for each dispense, not multi-dispense.
+>
+> Put all 11 plates on the deck if they fit. Use the 2.2 mL deep-well definition you have,
+> and say which. Method type: native.

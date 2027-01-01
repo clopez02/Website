@@ -29,16 +29,22 @@
 
 ## Before the handoff
 
-From the first review by the three platform agents. All *proposed*, until Cyrus reviews them.
+From the first review by the three platform agents, and Cyrus's answers on 2026-12-31.
 
-10. Many copies from one source: ask whether one aspirate may serve many dispenses, or each
-    copy needs its own. All three agents asked.
-11. Ask for the plate's make and part number. Agents need measured heights before a real run.
-12. Ask whether every plate fits on the deck at once, and whether any are sealed or lidded.
-13. Say "each source well keeps its own tip". "Reuse the same tips" was read by one agent as
-    one set of 8 tips across all 12 columns, which would mix samples.
-14. Check what comes back against the volumes: a mix volume must be less than the well holds.
-15. Leave liquid class, tip size, liquid-level detection and blowout to the platform agents.
+10. **Multi-dispense** (one aspirate, many dispenses) is less precise, so use it only when the
+    user wants it. Offer it when there are many copies. *Cyrus.* Otherwise one aspirate for
+    each dispense. *Proposed, from that answer.*
+11. **Do not ask for a plate's make or part number.** Use the definition the platform already
+    has for that format, unless the user names one. Asking eats up the conversation. *Cyrus.*
+    Say which definition was used. *Proposed.*
+12. **Use the deck space there is.** Put every plate on the deck when they fit. *Cyrus.*
+13. **Plates are unsealed** unless the user mentions an unsealing step. Do not ask. *Cyrus.*
+14. Say "each source well keeps its own tip". "Reuse the same tips" was read by one agent as
+    one set of 8 tips across all 12 columns, which would mix samples. *Found in review.*
+15. Check what comes back against the volumes: a mix volume must be less than the well holds.
+    *Found in review.*
+16. Leave liquid class, tip size, liquid-level detection and blowout to the platform agents.
+    *Proposed.*
 
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.
