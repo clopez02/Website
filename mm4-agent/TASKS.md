@@ -307,3 +307,15 @@ Two findings from the build:
 - `Move Plate(Gripper)` moves the **top-most** plate at a location, so
   an elution plate under its column plate has to be de-stacked first.
   That is what the prep now does, during the previous plate's read.
+
+
+### Keeping the workspace reviewable
+
+`Methods/` is for one method per thing that exists. Every one-off --
+a probe, or a method built under a new name to get past an open tab --
+belongs under `Methods/Checkpoints/`. `tools/tidy_workspace.py` moves
+them there; it reports by default, needs `--move`, and never deletes.
+
+Archived on 2026-12-31: 180 files into
+`Checkpoints/2026-12-31-training-variants/`, leaving 22 methods and 36
+submethods.

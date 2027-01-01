@@ -1313,3 +1313,26 @@ reading whatever the caller wrote in between. Both read subs reported
 the same plate this way. Write a shared variable **immediately before**
 the step that reads it, and give each writer a name of its own so there
 is nothing to race over.
+
+
+## Leave the Methods folder reviewable
+
+Training leaves a trail: a probe per question, and a method per run
+whenever a new name is what dodges the stale tab. By the end of task
+13 `Methods/` held 74 methods and 140 submethods, of which 22 and 36
+were worth keeping. Cyrus, 2026-12-31:
+
+> if we have a checkpoints folder with major changes, its ok to have
+> copies as we can see differences we can learn but if its minor
+> changes id rather not have a method every time as its too hard for
+> a human to keep track of for review
+
+A copy is fine; a copy in the way is not. The folder a person opens
+should hold one method per thing that exists, and copies belong under
+`Methods/Checkpoints/`. `tools/tidy_workspace.py` moves the one-offs
+there -- it reports by default and needs `--move`, and it never
+deletes. Run it at the end of a task, not at the end of a week.
+
+The deeper fix is to stop making them: a new name per run is only
+needed while a tab is open on the old one, so closing the tab is what
+keeps one method to one name.
