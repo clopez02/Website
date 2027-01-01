@@ -62,6 +62,8 @@ def screen(answers: dict, template: dict) -> dict:
     if missing:
         return {"ready": False, "missing": missing}
 
+    if head == "8" and not blank("read_seconds"):
+        raise EvoError("Reading plates is only in the MCA96 method so far.")
     reads, unattended = _whole("reads", answers["reads"], 1, MAX_READS), answers.get("start") == "api"
     if answers.get("start") not in (None, "", "native", "api"):
         raise EvoError("start must be native (a person starts it, and gets the menu) or api.")
@@ -78,6 +80,8 @@ def screen(answers: dict, template: dict) -> dict:
         plates = _whole("plates", answers["plates"], 1, mca.PLATES)
         spec = {"name": answers.get("name") or f"MCA96 dilution into {form}", "format": form, "factor": limits, "plates": plates, "reads": reads,
                 "roma": answers["roma"], "total_ul": total, "base_df": base}
+        if not blank("read_seconds"):
+            spec["read_seconds"] = answers["read_seconds"]
         action = "create_mca_dilution"
         assumed.append("this helper's own MCA96 deck")
     else:

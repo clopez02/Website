@@ -1,0 +1,9 @@
+{
+  "name": "MCA96 dilute and read",
+  "format": 96,
+  "factor": {"default": 200, "low": 10, "high": 1600},
+  "plates": 2,
+  "reads": 2,
+  "roma": true,
+  "read_seconds": 120
+}

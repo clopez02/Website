@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,7 +23,7 @@ from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evo_helper import actions, bridge, intake, mca                                    # noqa: E402
+from evo_helper import actions, bridge, intake, mca, reader                                    # noqa: E402
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
@@ -767,6 +768,88 @@ E 17:19:23  0 Line    4 : Dispense
         self.assertEqual(got["moves"], [("Get", 8, 0), ("Dispense", 44, 0, (1, 2), 50.0, 1, "Water free dispense"),
                                         ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 52, 0, 58, 10, "RoMa")])
         self.assertFalse(got["finished"])
+
+
+class Reader(unittest.TestCase):
+    folder = Path("C:/scripts")
+    moved = Mca96.moved
+
+    def test_one_plate_is_read_while_the_next_is_prepared(self):
+        for plates, reads, factor in ((1, 1, 200), (2, 2, 200), (4, 1, 100), (1, 3, 200), (2, 1, 1600)):
+            want, got = self.moved(format=96, plates=plates, reads=reads, factor=factor, read_seconds=120)
+            self.assertEqual(mca.differences(want, got), [])
+            self.assertEqual(len(want["read"]), plates * reads)
+            plain, _ = self.moved(format=96, plates=plates, reads=reads, factor=factor)
+            self.assertEqual((plain["transfers"], plain["tips"]), (want["transfers"], want["tips"]))
+        spec = {"format": 96, "plates": 2, "reads": 2, "factor": 200, "roma": True, "read_seconds": 120}
+        flat = mca.play(mca.dilution_steps(spec, MCA_KINDS, self.folder), self.folder, mca.tips_for(spec))
+        lines = mca.dilution_steps(spec, MCA_KINDS, self.folder)
+        self.assertIn("Export(0,32,0,0,1,40,0,1);", lines)                 # its report, before EVOware forgets it
+        self.assertNotIn(",40,0", lines[-1])
+        starts = [n for n, x in enumerate(flat) if x.startswith("StartTimer")]
+        waits = [n for n, x in enumerate(flat) if x.startswith("WaitTimer")]
+        self.assertEqual((len(starts), len(waits)), (4, 4))
+        for begin, end in zip(starts[:-1], waits):
+            self.assertTrue(any(x.startswith("MCADispense") for x in flat[begin:end]))
+
+    def test_it_is_refused_when_it_cannot_be_done(self):
+        for bad in ({"format": 384}, {"roma": False}, {"read_seconds": 10}, {"read_seconds": 900}, {"read_seconds": "soon"}, {"read_seconds": float("nan")}):
+            with self.assertRaises(EvoError):
+                mca.wanted({"format": 96, "roma": True, "read_seconds": 120, **bad})
+
+    def test_mistakes_are_caught(self):
+        last = f'Subroutine("{self.folder / reader.FILES[1]}",0);'
+        first = f'Subroutine("{self.folder / reader.FILES[0]}",0);'
+        for change in (lambda s: s[:len(s) - 1 - s[::-1].index(last)] + s[len(s) - s[::-1].index(last):],      # left in the reader
+                       lambda s: [x for x in s if x != last],                                                 # two plates at once
+                       lambda s: [set_var("nextPlate", 1) if x.startswith("Variable(nextPlate,") else x for x in s]):
+            with self.assertRaises(EvoError):
+                self.moved(change, format=96, plates=2, factor=200, read_seconds=120)
+        want, got = self.moved(lambda s: [x for x in s if x not in (first, last)], format=96, factor=200, read_seconds=120)
+        self.assertTrue(mca.differences(want, got))
+
+    def test_stays_in_the_log(self):
+        text = """E 23:59:00  0 Line    4 : Transfer Labware
+              Transfer Labware '96 Well Microplate' from Grid 40, Site 1 (MP 3Pos Flat) to Grid 64, Site 1 (MP 3Pos Flat)
+E 23:59:10  0 Line    5 : Start Timer
+              Timer 1 started
+              MCA96: Dispense 82.90\xb5l  1, 2 96 Well Microplate [40,2]
+E 00:01:12  0 Line    7 : Transfer Labware
+              Transfer Labware '96 Well Microplate' from Grid 64, Site 1 (MP 3Pos Flat) to Grid 40, Site 1 (MP 3Pos Flat)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.log"
+            path.write_text(text, encoding="cp1252")
+            found = reader.visits(path)
+        self.assertEqual(found, [{"from": (40, 1), "to": (40, 1), "seconds": 122.0, "head": 1}])
+        self.assertEqual(reader.check_visits(found, [(40, 1)], 120), [])
+        for homes, wait in (([(40, 2)], 120), ([(40, 1), (40, 2)], 120), ([(40, 1)], 180)):
+            self.assertTrue(reader.check_visits(found, homes, wait))
+
+    @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")
+    def test_made_up_readings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            harness = Path(folder) / "h.vbs"
+            fake = (Path(actions.__file__).parent / "csv_harness.vbs").read_text().split("Dim Evoware")[0]
+            harness.write_text(fake + f"""Dim Evoware, code, i
+Set Evoware = New FakeEvoware
+code = Replace(CreateObject("Scripting.FileSystemObject").OpenTextFile("{reader.MOCK_VBS}").ReadAll, "Option Explicit", "")
+Evoware.SetStringVariable "readFolder", "{folder}"
+For i = 1 To 4
+  Evoware.SetDoubleVariable "inPlate", i
+  Evoware.SetDoubleVariable "inSample", (i + 1) \\ 2
+  Execute code
+  If Evoware.GetDoubleVariable("readOk") <> 1 Then WScript.Quit 1
+Next
+""")
+            subprocess.run([str(CSCRIPT), "//nologo", "//T:20", str(harness)], check=True, timeout=30, capture_output=True)
+            files = sorted(Path(folder).glob("SIMULATED*.csv"))
+            reads = {"Sample Plate 1": ["Read Plate 96 1", "Read Plate 96 2"], "Sample Plate 2": ["Read Plate 96 3", "Read Plate 96 4"]}
+            self.assertEqual(reader.check_readings(files, reads), [])
+            self.assertTrue(reader.check_readings(files[:3], reads))
+            self.assertGreater(len({x.split(",")[3] for x in files[0].read_text().splitlines()}), 80)
+            files[0].write_text(files[0].read_text().replace(",A1,", ",A2,"))
+            self.assertTrue(reader.check_readings(files, reads))
 
 
 @unittest.skipUnless(CSCRIPT.is_file(), "needs Windows Script Host")

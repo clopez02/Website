@@ -35,6 +35,8 @@ After Cyrus's answers of 2026-12-31 (start-up values, read plates, worklist file
 | Worklist from `evo-moves.csv` | Match, 8 transfers | `EVO_20261231_142454` |
 | MCA96, 384, two plates in duplicate, 1 in 100, API | Match, 51 head moves, log and reports | `EVO_20261231_142526` |
 | MCA96, 96, two plates in duplicate, 1 in 200, start-up menu, tips loaded again half way | All 51 head moves match in the log, and all four reports match. The log has no "end of script" answer, because our starter stopped asking when the "load new tips" box came up. The reports come from the script's last step, so it did get there | `EVO_20261231_142653` |
+| Task 13: two plates in duplicate, 1 in 200, 2 minute reads, start-up menu | Match: 59 head and RoMa moves, four reads of 120 s, 11 or 22 head steps during each of the first three, 768 dispenses in the reports, four files of made-up readings. The reader is a stand-in | `EVO_20261231_154803` |
+| Task 13, the same with 1 minute reads, API | The log matches. The reports missed the buffer on three plates, fixed in the run above | `EVO_20261231_152439` |
 
 Rule 5 (save in the editor, run again) was done on the task 6 script, and the run
 still matched. The task 1 and 11 scripts were saved and their steps compared, not run
@@ -79,6 +81,8 @@ After three failed attempts at the same problem, the agent stops and reports.
 | 10 | **Let us decide.** [Ten written requests](examples/let-us-decide.md), with the right output agreed with Cyrus first | All | The agent picks the agreed output, or asks the right question |
 | 11 | **Workcell method.** Normalize, dilute, then stamp read plates, driven by one file | Native and worklist | The full log matches, and a wrong file is refused before anything moves |
 | 12 | **Volumes over one transfer.** Asked for by Cyrus for every agent. Split a volume that one tip cannot hold, such as 1500 uL, and keep the same tips while source and destination stay the same. See "Sample count, dropouts and split volumes" in the [playbook](PLAYBOOK.md) | Native and worklist | In the log and the exported reports: every well gets its full volume, at n = 12, 95 with a dropout, and 96, with one, two and mixed numbers of passes. A dropout gets 0 uL and H12 is not skipped. No extra tips for the repeat passes |
+| 13 | **Read one plate while the next is prepared.** Asked for by Cyrus for every agent. Dilute into read plates, RoMa to the reader, read for 1 to 5 minutes, prepare the next plate during the read, bring the plate back, load the next, repeat. The read is mimicked: see "Reading plates" in the [playbook](PLAYBOOK.md) | Native | In the log: every plate goes in once and comes back to its own place, stays at least the read time, and all but the last read overlap with pipetting. Volumes match, and there is one file of readings for each plate |
+| 14 | **Normalize from the readings.** Later, Cyrus says. A VBScript or Python step turns absorbance into volumes, and the script pipettes them | Native | Not started |
 
 ## How "let us decide" chooses
 
