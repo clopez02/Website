@@ -19,3 +19,16 @@ Test wet before use: the Costar plate's real heights, 300 uL in a well of about 
 which may be hard on cells. In the stand-in plate 300 uL stands about 9.0 mm high and the listed dispense height is 7.6 mm,
 so a tip may touch the liquid (worked out, not measured). Each tip is used once, so that cannot carry cells over.
 Cells settle and are not mixed, so the counts may be uneven.
+
+## Still to do, in EVOware's own editor, before the first run
+
+The Logistics agent asked for a gentler dispense, with the tips above the liquid. Both are set in the liquid class, so
+this needs a new one, copied from `Serum free dispense`. Nothing installed fits: free dispense classes for this tip run at
+600 uL/s or more, and the wet contact ones look for liquid in an empty well. EVOware signs its list of custom classes, so
+make the copy in its liquid class editor and do not write the file by hand.
+
+- Name: `Cells free dispense slow`. Dispense speed 200 uL/s (from 600), breakoff 100 uL/s (from 400). Our choice.
+- Dispense height 2.5 mm higher (offset -2.5), about 10.1 mm from the bottom, or 1.1 mm above 300 uL. Worked out; the
+  direction of the offset is inferred, so check it in the editor and in the run's log.
+- Everything else stays, level detection included. Then set `liquid_class` in `setup.json` and build again.
+- Slow free dispensing can leave a drop hanging on the tip. That needs a wet test.
