@@ -1389,3 +1389,40 @@ definition that matches the default exactly, under a name that says
 otherwise, is an unedited copy rather than a measurement. The same
 caution already applies to `DDX-96-1250F`, whose heights are
 estimates.
+
+
+## One destination well, one channel
+
+A 96-channel head puts channel (i, j) over well (i, j). A destination
+that is a single well can be reached by exactly one channel, and
+masking does not change that -- turning channels off does not move
+their liquid sideways.
+
+So **pooling into one well is serial**, however many picks there are.
+Channels cooperate only when they can all reach the destination:
+
+- a trough or reservoir, which sits under the whole head, or
+- several pools at once, one per row, which is parallel *across*
+  pools rather than within one.
+
+`rowOffset` and `columnOffset` are what let a single channel reach a
+source outside its own row and column: channel (i, j) addresses well
+(i + rowOffset, j + columnOffset). `MMHardware.dll` carries both pairs
+plus `xOffset`/`yOffset` in millimetres, and every transfer logs
+`column/row offset (c, r)`.
+
+## A pool rises, so the dispense height has to
+
+A fixed dispense height is wrong by the third pick. Work the height
+out from what is *already* in the well -- before the pick, not after
+-- and add a clearance. The height is a cube root inside a V-bottom's
+taper and linear above it, so the first hundred microlitres buy far
+more height than the next hundred.
+
+The exception is mixing, which is supposed to enter the liquid. Mix
+below the pool volume so the tip stays submerged for the whole
+stroke, and do it with the last pick's tip before ejecting.
+
+And note what MM4 cannot tell you: **the labware file stores no
+maximum volume.** Every definition in this workspace leaves the field
+out, so a capacity check has to come from the dimensions.

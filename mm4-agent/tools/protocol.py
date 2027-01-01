@@ -857,3 +857,86 @@ def deck_names(path: str, slots: int = SLOTS) -> list[str | None]:
 def _read_text(path: str) -> str:
     with open(path, encoding="utf-8") as handle:
         return handle.read()
+
+
+# ---------------------------------------------------------------- pooling
+
+#: The deep-well plate this workspace actually has measured numbers for.
+#: `96 DWP 2200uL Plate` carries the default shallow plate's geometry and
+#: must not be used -- see PLAYBOOK, "a labware definition's name is not
+#: its geometry".
+POOL_LABWARE = "Abgene Storage 96 DWP"
+WELL_SIDE = 8.25        # mm, square
+WELL_DEPTH = 38.5       # mm
+TAPER_HEIGHT = 6.5      # mm of V-bottom at the base
+#: How far the tip stays above the pool it is dispensing into.
+POOL_CLEARANCE = 3.0    # mm
+#: Leave the top of the well alone: a pool planned to the brim is a
+#: pool that splashes.
+POOL_FILL_LIMIT = 0.90
+
+
+def well_capacity(side: float = WELL_SIDE, depth: float = WELL_DEPTH,
+                  taper: float = TAPER_HEIGHT) -> float:
+    """A square V-bottom well's volume in uL, from its geometry.
+
+    MM4's labware file stores no maximum volume -- every definition in
+    this workspace leaves it out -- so the only honest capacity is the
+    one the dimensions give. A cone of the same base and height is a
+    third of the prism, so the taper contributes a third of its slab.
+    """
+    area = side * side
+    return round(area * (depth - taper) + area * taper / 3.0, 1)
+
+
+def pool_height(volume: float, side: float = WELL_SIDE,
+                taper: float = TAPER_HEIGHT) -> float:
+    """How high a pool of ``volume`` uL stands above the well bottom."""
+    if volume <= 0:
+        return 0.0
+    area = side * side
+    in_taper = area * taper / 3.0
+    if volume <= in_taper:
+        # Still inside the cone: h scales with the cube root.
+        return round(taper * (volume / in_taper) ** (1 / 3), 2)
+    return round(taper + (volume - in_taper) / area, 2)
+
+
+def dispense_heights(picks: list[float], *, clearance: float = POOL_CLEARANCE,
+                     side: float = WELL_SIDE, taper: float = TAPER_HEIGHT,
+                     depth: float = WELL_DEPTH) -> list[float]:
+    """The height for each dispense, so the tip never enters the pool.
+
+    Each entry is taken BEFORE that pick is added, because the tip has
+    to clear what is already there, not what will be there afterwards.
+    """
+    heights, so_far = [], 0.0
+    for volume in picks:
+        h = pool_height(so_far, side, taper) + clearance
+        heights.append(round(min(max(h, clearance), depth), 2))
+        so_far += volume
+    return heights
+
+
+def check_pool(picks: dict[str, float], *, capacity: float | None = None,
+               tip: float = TIP_CAPACITY) -> list[str]:
+    """Everything worth refusing to build over. Empty list means fine."""
+    problems = []
+    if not picks:
+        problems.append("no picks")
+    total = round(sum(picks.values()), 1)
+    cap = well_capacity() if capacity is None else capacity
+    usable = round(cap * POOL_FILL_LIMIT, 1)
+    if total > usable:
+        problems.append(
+            f"the pool is {total} uL and the well holds {cap} uL, of which "
+            f"{usable} uL is usable at {POOL_FILL_LIMIT:.0%} fill")
+    for well, volume in sorted(picks.items()):
+        if volume <= 0:
+            problems.append(f"{well}: {volume} uL is not a volume")
+        elif volume > tip:
+            passes = len(split_volume(volume, tip))
+            problems.append(
+                f"{well}: {volume} uL is over the {tip} uL tip, "
+                f"so it needs {passes} passes")
+    return problems

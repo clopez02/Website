@@ -272,7 +272,9 @@ def set_output(name: str = "", name_variable: str = "",
 
 def _transfer(command: str, *, plate_variable: str, vi_variable: str,
               height: float, profile: str, flowrate: str,
-              column_offset_variable: str = "") -> Step:
+              column_offset_variable: str = "",
+              column_offset: int = 0, row_offset: int = 0,
+              row_offset_variable: str = "") -> Step:
     params = {
         "plate": (STR, "Buffer_01"),
         "plateVariable": (STR, plate_variable),
@@ -286,7 +288,14 @@ def _transfer(command: str, *, plate_variable: str, vi_variable: str,
         "shortSampleErrorAction": (STR, "Off"),
         "disposeTips": (BOOL, "False"),
         "useTipBoxListFile": (BOOL, "False"),
-        "columnOffset": (INT, "0"),
+        # The Aspirate dialog's top line is Plate | Column | Row, and the
+        # log prints "column/row offset (c, r)" for every transfer. The
+        # offset moves the HEAD against the plate: channel (i, j)
+        # addresses well (i + row, j + column). Row offset is what makes
+        # one channel able to reach a well outside its own row, which is
+        # the whole of pooling -- see lesson 16.
+        "columnOffset": (INT, str(column_offset)),
+        "rowOffset": (INT, str(row_offset)),
         # inputDataType 2 with ",,;Name" is how the workspace's own
         # methods feed a VI from a variable instead of per-well numbers.
         "inputDataType": (INT, "2"),
@@ -296,26 +305,44 @@ def _transfer(command: str, *, plate_variable: str, vi_variable: str,
     }
     if column_offset_variable:
         params["columnOffsetVariable"] = (STR, column_offset_variable)
+    if row_offset_variable:
+        params["rowOffsetVariable"] = (STR, row_offset_variable)
     return Step(command_name=command, command_id=_IDS[command],
                 device_id=VVP96, parameters=params)
 
 
 def aspirate(plate_variable: str, vi_variable: str = "AspVI",
              height: float = 2, profile: str = "Fast Speed",
-             flowrate: str = "Mid-Range Volumes") -> Step:
+             flowrate: str = "Mid-Range Volumes",
+             column_offset: int = 0, row_offset: int = 0,
+             column_offset_variable: str = "",
+             row_offset_variable: str = "") -> Step:
     return _transfer("Aspirate(VVP96)", plate_variable=plate_variable,
                      vi_variable=vi_variable, height=height,
-                     profile=profile, flowrate=flowrate)
+                     profile=profile, flowrate=flowrate,
+                     column_offset=column_offset, row_offset=row_offset,
+                     column_offset_variable=column_offset_variable,
+                     row_offset_variable=row_offset_variable)
 
 
 def dispense(plate_variable: str, vi_variable: str = "DispVI",
              height: float = 2, profile: str = "Fast Speed",
              flowrate: str = "Mid-Range Volumes",
-             column_offset_variable: str = "") -> Step:
-    return _transfer("Dispense(VVP96)", plate_variable=plate_variable,
+             column_offset_variable: str = "",
+             column_offset: int = 0, row_offset: int = 0,
+             row_offset_variable: str = "",
+             height_variable: str = "") -> Step:
+    step = _transfer("Dispense(VVP96)", plate_variable=plate_variable,
                      vi_variable=vi_variable, height=height,
                      profile=profile, flowrate=flowrate,
-                     column_offset_variable=column_offset_variable)
+                     column_offset=column_offset, row_offset=row_offset,
+                     column_offset_variable=column_offset_variable,
+                     row_offset_variable=row_offset_variable)
+    if height_variable:
+        # Dispensing above a pool that is rising: the height has to move
+        # with it, so it comes from a variable the driver raises.
+        step.parameters["heightVariable"] = (STR, height_variable)
+    return step
 
 
 _IDS["Load Tips(VVP96)"] = "1d04aba5-dc42-e044-e57e-311ff530b30f"
@@ -327,25 +354,35 @@ LOAD_PROFILE = "Tip Load"
 EJECT_PROFILE = "Tip Eject"
 
 
-def load_tips(plate_variable: str) -> Step:
+def load_tips(plate_variable: str, column_offset: int = 0,
+              row_offset: int = 0) -> Step:
     return _tips("Load Tips(VVP96)", plate_variable, LOAD_PROFILE,
-                 {"loadZForceFraction": (DOUBLE, "0.3")})
+                 {"loadZForceFraction": (DOUBLE, "0.3")},
+                 column_offset=column_offset, row_offset=row_offset)
 
 
-def eject_tips(plate_variable: str) -> Step:
+def eject_tips(plate_variable: str, column_offset: int = 0,
+               row_offset: int = 0) -> Step:
     """Eject back to the box the tips came from, so buffer tips are reused.
 
     Not to waste: these are buffer tips and the buffer has not changed.
     Disposable sample tips are the other case and get their own box and
     counter.
     """
-    return _tips("Eject Tips(VVP96)", plate_variable, EJECT_PROFILE, {})
+    return _tips("Eject Tips(VVP96)", plate_variable, EJECT_PROFILE, {},
+                 column_offset=column_offset, row_offset=row_offset)
 
 
-def _tips(command: str, plate_variable: str, profile: str, extra) -> Step:
+def _tips(command: str, plate_variable: str, profile: str, extra,
+          column_offset: int = 0, row_offset: int = 0) -> Step:
     params = {
         "plate": (STR, "TipsBuff_01"),
         "plateVariable": (STR, plate_variable),
+        # A pick that needs its own tip needs its own tip POSITION. The
+        # offsets are how one channel reaches a fresh one rather than
+        # trusting MM4 to advance the box for us.
+        "columnOffset": (INT, str(column_offset)),
+        "rowOffset": (INT, str(row_offset)),
         "motionProfileName": (STR, profile),
         "commandFlags": (UINT, "11"),
         "commandFlagsSrc": (UINT, "15"),

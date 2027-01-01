@@ -319,3 +319,30 @@ them there; it reports by default, needs `--move`, and never deletes.
 Archived on 2026-12-31: 180 files into
 `Checkpoints/2026-12-31-training-variants/`, leaving 22 methods and 36
 submethods.
+
+
+## Task 14 -- pooling
+
+Pool several source wells into one destination vessel. From Cyrus via
+the Logistics agent: 200 uL from A1 and A7, 300 uL from B5 and C6,
+100 uL from H2 and H4 of a 96-well 2.2 mL deep-well plate into one
+well of a second deep-well plate, 1200 uL in all. Simulation only.
+
+**Built, NOT yet run.** MM4 was closed when the build finished, so the
+remote API refused the connection. Not done until it executes --
+[`lessons/16`](lessons/16-pooling-many-wells-into-one.md).
+
+The fact that shapes it: a 96-channel head puts channel (i, j) over
+well (i, j), so **one destination well is reachable by exactly one
+channel**. Six picks into one well is six serial pairs by channel A01.
+Channels cooperate only where they can all reach the destination --
+a trough, or several pools at once -- never within one pool.
+
+`rowOffset` makes it possible, and it was hiding in plain sight: the
+log has printed `column/row offset (c, r)` on every transfer since
+task 4, and `MMHardware.dll` carries `rowOffset`/`rowOffsetVariable`
+beside the `columnOffset` pair from lesson 05, plus `xOffset`/`yOffset`
+in millimetres. Read evidence, not run evidence.
+
+Outstanding: run `AGENT Probe Offset.met`, run `AGENT Task14 Pool.met`,
+then check 5.
