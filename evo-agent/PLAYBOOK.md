@@ -28,6 +28,10 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
    Start button or through its API, and its log matches the request. Tests, reading back and
    EVOware's own check are not enough. Run the exact file that is handed over, questions included.
    After any change to a script, run it again or say that it has not been run.
+11. How a method is carried out stays specific to EVOware (Cyrus, for all agents; passed on by the
+   coordinator, 2027-01-01). Only the workflow plan and the science, such as the dilution
+   arithmetic and its setting names, are shared. Do not copy how VENUS or MM4 builds a method,
+   and do not expect them to follow the sub-scripts, decks or timers described here.
 
 ## The three outputs
 
