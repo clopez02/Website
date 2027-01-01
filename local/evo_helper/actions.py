@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import intake, mca
+from . import intake, mca, reader
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
@@ -263,18 +263,22 @@ class Helper:
             raise ActionError("Still needed: roma. " + " ".join(mca.missing(spec)[0][k] for k in ("question", "why")))
         tips, kinds = mca.tips_for(spec), mca.kinds_from(self.config)
         folder, (_, tips_on, tips_off) = self.config.scripts / SCRIPT_SUBFOLDER, tips.files
-        steps, want = mca.dilution_steps(spec, kinds, folder), mca.wanted(spec)
+        steps, want = mca.dilution_steps(spec, kinds, folder, self.config.output), mca.wanted(spec)
         left = tips.count + 1 - int(spec.get("first_tips", 1))
         if spec.get("unattended") and len(want["tips"]) > left:
             raise ActionError(f"This run needs {len(want['tips'])} sets of 96 tips, and {left} are left on the deck. Without a person there, nobody can load more.")
         problems = mca.differences(want, mca.follow(mca.play(steps, folder, tips), kinds, tips))
         if problems:
             raise ActionError("Not written: " + " ".join(problems))
-        deck = mca.make_deck(self.config, tips)
+        deck = mca.make_deck(self.config, tips, bool(want["read"]))
         name = str(spec.get("name") or f"MCA96 dilution into {spec.get('format', 384)}")
         output_id, stem = self._name(name)
         path = folder / f"{stem}.esc"
-        for file, lines in ((tips_on, mca.tips_on_steps(tips)), (tips_off, mca.tips_off_steps(tips)), (path.name, steps)):
+        shared = [(tips_on, mca.tips_on_steps(tips)), (tips_off, mca.tips_off_steps(tips))]
+        if want["read"]:
+            (folder / reader.MOCK_VBS.name).write_bytes(reader.MOCK_VBS.read_bytes())
+            shared += zip(reader.FILES, (reader.in_steps(), reader.out_steps(folder)))
+        for file, lines in (*shared, (path.name, steps)):
             if (folder / file).is_file():
                 if read_steps(folder / file) != lines:
                     raise ActionError(f"{file} is already there and has been changed, so it was left alone.", 409)
@@ -285,13 +289,13 @@ class Helper:
         words = mca.contents(steps, kinds)
         text = [name, "=" * len(name), "", f"Script:  {path}", f"Tips:    {tips.name}, {tips.count} {'layers in two stacks' if tips.kind == 'nested' else 'boxes'}", "", "Steps",
                 *(f"{n:4}  {x}" for n, x in enumerate(words, 1))]
-        for title, lines in ((tips_on, mca.tips_on_steps(tips)), (tips_off, mca.tips_off_steps(tips))):
+        for title, lines in shared:
             text += ["", title, *(f"{n:4}  {x}" for n, x in enumerate(mca.contents(lines, kinds), 1))]
         print_file = self.config.worklist_out / f"{stem}.txt"
         print_file.parent.mkdir(parents=True, exist_ok=True)
         print_file.write_text("\n".join([*text, ""]), encoding="utf-8")
         report = {"problems": 0, "gaps": 0, "checked_by": "helper", "print": str(print_file), "contents": words, "volumes": want["volumes"], "tip_supply": tips.kind, "tip_sets": len(want["tips"]), "read_plates": mca.reads_map(spec),
-                  "files": [str(folder / x) for x in (path.name, tips_on, tips_off)],
+                  "files": [str(folder / x) for x in (path.name, *(f for f, _ in shared))],
                   "checks": [{"name": "transfers", "status": "ok",
                               "detail": f"{len(want['transfers'])} transfers and {len(want['tips'])} sets of 96 {tips.kind} tips, as asked."}]}
         return self._record(output_id, name, "script", path, report, steps,

@@ -24,6 +24,7 @@ The runs behind these are in [TASKS.md](../TASKS.md). The requests are in
 | `evo-mca-96-dilution.json` | MCA96: two 96 well plates into two more, 1 in 200, 200 uL total | Ran, 768 of 768 match |
 | `evo-dilution-duplicate.json` | 12 samples, 1 in 200, in duplicate, asked in the start-up menu | Ran, match |
 | `evo-mca-96-duplicate.json` | MCA96: two sample plates into two read plates each, 1 in 200. The tips run out half way | Ran, moves and reports match |
+| `evo-mca-96-read.json` | MCA96: dilute, then read each plate for 2 minutes while the next is prepared. The plates go to the Sunrise, and its readings are made up | Ran, log and reports match |
 | `evo-moves-from-file.json` | Worklist from `evo-moves.csv`, with labels, wells and volumes | Ran, match |
 | [let-us-decide.md](let-us-decide.md) | Ten requests and their outputs | 4 and 9 settled by Cyrus |
 

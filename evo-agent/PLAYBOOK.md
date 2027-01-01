@@ -28,6 +28,10 @@ Each fact says how it is known. Correct it here when a task proves it wrong.
    Start button or through its API, and its log matches the request. Tests, reading back and
    EVOware's own check are not enough. Run the exact file that is handed over, questions included.
    After any change to a script, run it again or say that it has not been run.
+11. How a method is carried out stays specific to EVOware (Cyrus, for all agents; passed on by the
+   coordinator, 2027-01-01). Only the workflow plan and the science, such as the dilution
+   arithmetic and its setting names, are shared. Do not copy how VENUS or MM4 builds a method,
+   and do not expect them to follow the sub-scripts, decks or timers described here.
 
 ## The three outputs
 
@@ -153,6 +157,8 @@ probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
   and before Drop DiTis. Set it to -1 right before each End Loop. The loops then end on their own numbers. *Ran.*
 - EVOware's expressions have no ceiling, so a VBScript gives the number of passes and the last column's tips.
 - **Split in equal parts**, not full loads and a rest: 1500 uL is 2 x 750. A rest can be too small to pipette.
+- **One aspirate for each dispense.** Dispense one fill into several wells or plates only when the user asks for it,
+  because it is less precise (Cyrus, passed on by the coordinator, 2027-01-01).
 - **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume. *Ran, native
   and worklist.* In a worklist, leave out the `W;` until the well is full: EVOware then keeps the tips, and still groups up
   to 8 channels in each pass.
@@ -182,6 +188,8 @@ probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
 
 - **Scripts with start-up questions can be run through the API too.** `StartScript` opens the question window, a person or
   the agent presses OK, and the run goes on. The four dilution scripts handed over ran this way, and all match. *Ran.*
+- **Closing the start-up menu with its X does not cancel.** The script starts with the
+  values shown. *Ran.*
 - **EVOware can hang while loading the next script.** Once, after a long run, it used a full core for 3.5 minutes and
   answered "Script could not be loaded". The same file loaded at once in a fresh session. So restart EVOware and try once
   more before blaming the script. The cause is not known. *Ran.*
@@ -321,3 +329,51 @@ From Cyrus, 2026-12-31. The same answers are needed whoever starts the script.
 - **The decks** are this agent's own, `MCA-nested-deck.esc` and `MCA-boxed-deck.esc` in `EvoAgent`, built from
   `wt_templates\Empty.ewt`. The API saved and signed them. On a lab's own worktable the grids will differ, so ask for theirs.
 - One API sign-in can check and run many scripts. A script that does not exist opens an error box that waits.
+
+## Reading plates
+
+Cyrus, 2026-12-31: move a plate to the reader, prepare the next one while it is read, bring
+it back, repeat. A read takes 1 to 5 minutes, by format and number of flashes. There is no
+reader here, so the read itself is mimicked with values from 0.1 to 2.5.
+
+- **How the script does it.** A step in EVOware Standard waits for the one before it, so the
+  read is a timer that is started and not waited for. After the last step into a read plate
+  the script calls `MCA-reader-out.esc` (wait for the read in progress, bring that plate
+  back, save its readings), then `MCA-reader-in.esc` (take the new plate, start the timer).
+  Preparing a plate counts towards the wait. Ask for it with `read_seconds`, 60 to 300.
+- **The first plate has nothing to overlap with**, and neither does the last read.
+- **The readings are made up** by `mock_read.vbs`: one `SIMULATED Read Plate 96 *.csv` for
+  each plate in EVOware's output folder, with the column `simulated_abs`. Replicates agree
+  within 2%. Never give these to anyone as data.
+- **The plate goes to EVOware's own Sunrise**, with its own Open and Close steps around each
+  move: `FACTS("Sunrise","Sunrise_Open","","0","");`. *Ran.* It reads 96 well plates
+  only. *Read, help 16.31.*
+  Two things had to be set up on this PC, and a script with a reader is refused without them:
+  - *Its driver, switched on:* Configure, Devices, Device Information, Start. The `agent`
+    user can open Configure and save. EVOware has to be restarted. Leave Magellan off: it
+    stopped runs from starting.
+  - *A RoMa path to it.* It had none ('Vector "Sunrise_Narrow_1" is empty!'). Put the
+    Sunrise on a worktable, right-click it, Edit Carrier, robot vectors Move Narrow, Edit,
+    then click the Sunrise on the worktable to enable the fields. **The path is made up, for
+    EVOsim only:** absolute, X 17623, Y 435, R 900, Z 1760 and 2546, where the arm already
+    reaches a carrier at grid 64. Never use it on an instrument. It is saved in
+    `Carrier.cfg`, and the file from before is in `.local-helper/backup`.
+- **EVOware calls the Sunrise's place grid 1, site 1**, the same numbers as the carrier at
+  grid 1. Tell them apart by the carrier's name in the step and in the log.
+- **Measure is left out.** Without the reader's software the step passes the API's check and
+  ends at once, with no results file. But when the script is open in the editor, the driver
+  shows "Cannot bind to OLE Server", the line turns red, and that box keeps EVOware from
+  closing until it is answered. Measure also needs a plate drawn in the Sunrise. *Ran.*
+- **A plate has to be drawn at the reader's place on the worktable**, or the check refuses
+  the move back: "Labware not found". Nobody puts a real plate there. In the script file,
+  the devices at the end of the worktable are `998;2;`, `998;4;0;System;`,
+  `998;0;0;Sunrise;`, `998;1;`, `998;80;96 Well Microplate;`, `998;1;`. *Ran.*
+- **Export a plate's report before it goes to the reader.** EVOware deletes a plate's record
+  when Transfer Labware moves it, and the reports came out empty. An early export must have
+  "Do not export already exported data" off (third number 0): it deletes the record of every
+  plate, not only the exported one, and the next plates lost their buffer. *Ran.*
+- **On a real instrument**, teach the real RoMa path, install the reader's software, and
+  replace the timer and `mock_read.vbs` with Measure and a step that reads its results.
+  *Untested:* whether the Measure step lets the script carry on during the read. If it does not, the overlap needs EVOware Plus, which is made to
+  run steps at the same time, or a program of our own that starts the read.
+- Only the MCA96 method, with nested tips, does this so far.

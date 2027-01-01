@@ -62,7 +62,7 @@ def in_words(steps: list[str], plan: Plan) -> list[str]:
                      "EndLoop": lambda: "End of repeat", "IfThen": lambda: f"If {a[0]} {COMPARE.get(a[1], a[1])} {a[2]}:",
                      "Else": lambda: "Otherwise:", "EndIf": lambda: "End of if",
                      "GetDITI2": lambda: f"Pick up tips: {a[1]}", "DropDITI": lambda: "Drop tips in the waste",
-                     "Execute_VBscript": lambda: f"Work out the volumes: {Path(a[0]).name}",
+                     "Execute_VBscript": lambda: f"{'Make up the readings' if Path(a[0]).name == 'mock_read.vbs' else 'Work out the volumes'}: {Path(a[0]).name}",
                      "Subroutine": lambda: f"Run {Path(a[0]).name}", "EndScript": lambda: "Stop the script",
                      "Export": lambda: "Export a report of every move, one file for each labware"}.get(name, lambda: step)()
         out.append("   " * depth + words)

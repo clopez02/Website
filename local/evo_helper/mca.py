@@ -17,6 +17,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import reader
 from .bridge import save_script
 from .config import SCRIPT_SUBFOLDER, Config
 from .dilution import (BASE_DF, MAX_READS, MIN_UL, TOTAL_UL, each_read, math_steps, one_of, read_plates, reads_question, reads_steps,
@@ -27,7 +28,7 @@ from .plan import Transfer
 from .report import in_words
 from .runlog import _finished
 from .script import read_selection, selection
-from .worktable import EvoError, LabwareType, Placed, read_labware, well_name
+from .worktable import EvoError, LabwareType, Placed, checksum_ok, read_labware, well_name
 
 TIP_MAX = 200                                # The liquid class stops here. Cyrus: these tips are fine from 2 uL.
 BUFFER_CLASS, SAMPLE_CLASS = "Water free dispense", "Water wet contact"     # 2 uL does not fall off a tip by itself
@@ -118,12 +119,14 @@ def tips_for(spec: dict) -> Tips:
     return KINDS[kind]
 
 
-def make_deck(config: Config, tips: Tips) -> Path:
+def make_deck(config: Config, tips: Tips, reads: bool = False) -> Path:
     """The deck as an empty script. EVOware's API checks and signs it."""
     folder, deck, layout = config.scripts / SCRIPT_SUBFOLDER, tips.files[0], {**PLATES_AT, **tips.layout}
+    if reads:
+        deck = deck.replace("-deck", "-sunrise-deck")
     folder.mkdir(exist_ok=True)
-    if (folder / deck).is_file():
-        return folder / deck
+    if (folder / deck).is_file() and checksum_ok((folder / deck).read_bytes()):
+        return folder / deck                    # a save that failed leaves an empty file behind
     lines = (config.database / "wt_templates" / "Empty.ewt").read_bytes().decode("latin-1").split("\r\n")
     at = lines.index("--{ CFG }--") + 2
     grids = len(lines[at].rstrip(";").split(";")) - 1
@@ -140,9 +143,18 @@ def make_deck(config: Config, tips: Tips) -> Path:
         body += [f"998;{len(labs)};" + "".join(f"{kind};" for kind, _ in labs), "998;" + "".join(f"{x};" for _, x in labs)]
     source = folder / "MCA-deck-unsigned.esc"
     last = next(i for i, x in enumerate(lines) if x == "--{ RPG }--") + 1
-    source.write_bytes("\r\n".join([*lines[:at], "14;" + ";".join(ids) + ";", *body, *lines[end:last], ""]).encode("latin-1"))
+    after = lines[end:last]
+    if reads:
+        k = next((n for n in range(len(after)) if after[n:n + 3] == reader.NO_DEVICE), None)
+        if k is None:
+            raise EvoError("EVOware's empty worktable does not look as expected, so the reader was not added.")
+        after[k:k + 3] = reader.DEVICE
+    source.write_bytes("\r\n".join([*lines[:at], "14;" + ";".join(ids) + ";", *body, *after, ""]).encode("latin-1"))
     try:
         seen = set(save_script(config, f"{SCRIPT_SUBFOLDER}\\{source.name}", [], f"{SCRIPT_SUBFOLDER}\\{deck}"))
+    except EvoError:
+        (folder / deck).unlink(missing_ok=True)
+        raise
     finally:
         source.unlink()
     if not {(p.grid, p.site, p.type, p.label) for p in _placed(layout).values()} <= seen:
@@ -207,7 +219,7 @@ def _settings(spec: dict) -> dict:
     if not 1 <= reads <= MAX_READS or plates * reads > most:
         raise EvoError(f"Each sample plate can fill 1 to {MAX_READS} read plates, and this deck has {len(_pool(form, 1))} read plates.")
     volumes(f["default"], final, base, low, reads)
-    return {"reads": reads, "format": form, "factor": f, "final": final, "base": base, "low": low, "plates": plates, "box": box, "tips": tips}
+    return {"read_sec": reader.seconds({**spec, "format": form}), "reads": reads, "format": form, "factor": f, "final": final, "base": base, "low": low, "plates": plates, "box": box, "tips": tips}
 
 
 def _pool(form: int, n: int) -> list[tuple[str, list[int]]]:
@@ -232,7 +244,8 @@ def reads_map(spec: dict) -> dict[str, list[str]]:
     return {f"Sample Plate {n}": [d for d, _ in _dests(s["format"], n, s["reads"])] for n in range(1, s["plates"] + 1)}
 
 
-def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> list[str]:
+def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path, output: Path | None = None) -> list[str]:
+    """`output`: where the reader's files go."""
     s = _settings(spec)
     asked = not spec.get("unattended")
     on, off = (f'Subroutine("{folder / x}",0);' for x in s["tips"].files[1:])
@@ -254,25 +267,35 @@ def dilution_steps(spec: dict, kinds: dict[str, LabwareType], folder: Path) -> l
                 _move("MCADispense", kinds, b, volume, SAMPLE_CLASS, wells),
                 _move("MCAMix", kinds, b, "volMix", SAMPLE_CLASS, wells, f"{MIXES},"), off]
 
+    def report(labels, last=False) -> str:
+        """`last` also deletes EVOware's record of every move so far, on every plate."""
+        return f"Export(0,32,{int(last)},0,{len(labels)}{''.join(f',{PLACED[x].grid},{PLACED[x].site}' for x in labels)},1);"
+
+    def to_read(a, d, n) -> list[str]:
+        """The last step into a read plate. With a reader, the plate goes there next."""
+        return leg(a, *d) + ([report([d[0]]), *reader.swap(folder, int(d[0].split()[-1]), n)] if s["read_sec"] else [])
+
     form = s["format"]
+    reading = ([Question("readSec", s["read_sec"], text("Read time, seconds"), reader.LOW, reader.HIGH)], reader.settings_steps(output or folder)) \
+        if s["read_sec"] else ([], [])
     enough = [] if form == 384 else stop_if("nPlates*nReads", ">", PLATES, f"this deck has {PLATES} read plates")
     used = ["Buffer", *(f"Sample Plate {n}" for n in range(1, PLATES + 1)), *(f"Middle Plate {n}" for n in range(1, PLATES + 1)),
-            *(d for d, _ in _pool(form, 1))]
-    places = "".join(f",{PLACED[x].grid},{PLACED[x].site}" for x in used)
+            *([] if s["read_sec"] else (d for d, _ in _pool(form, 1)))]       # EVOware forgets a plate's moves when it goes to the reader
     return [*settings(Question("dilutionFactor", float(f["default"]), text("Dilution factor"), f["low"], f["high"]),
                       [Question("nPlates", s["plates"], text("Sample plates"), 1, PLATES), replace(q := reads_question(s["reads"], MAX_READS), text=text(q.text)),
-                       Question("firstTips", s["box"], text(s["tips"].ask), 1, s["tips"].count)],
+                       Question("firstTips", s["box"], text(s["tips"].ask), 1, s["tips"].count), *reading[0]],
                       s["format"], s["final"], s["base"], s["low"], TIP_MAX),
             *math_steps(), *stop_if("volTotalUV", ">", "volMax", "the total is more than one tip holds"), *reads_steps(MAX_READS),
-            *one_of("nPlates", PLATES), *enough, set_var("tipNext", "firstTips"),
+            *one_of("nPlates", PLATES), *enough, *reading[1], set_var("tipNext", "firstTips"),
             f'Comment("Buffer, with one set of tips. Samples go to {where}");', on,
             'IfThen("nSteps",0,"2");', *each(fill(f"Middle Plate {n}", None, "volBufferInt") for n in range(1, PLATES + 1)), "Else();", "EndIf();",
             *each(_reads(form, n, lambda d: fill(*d, "volBufferR")) for n in range(1, PLATES + 1)), off,
             'Comment("Samples, with new tips for each plate, each step and each read plate");',
             *each(['IfThen("nSteps",0,"2");', *leg(f"Sample Plate {n}", f"Middle Plate {n}", None, "volSampleInt"),
-                   *_reads(form, n, lambda d: leg(f"Middle Plate {n}", *d)), "Else();", *_reads(form, n, lambda d: leg(f"Sample Plate {n}", *d)),
+                   *_reads(form, n, lambda d: to_read(f"Middle Plate {n}", d, n)), "Else();", *_reads(form, n, lambda d: to_read(f"Sample Plate {n}", d, n)),
                    "EndIf();"] for n in range(1, PLATES + 1)),
-            f"Export(0,32,1,0,{len(used)}{places},1);"]
+            *(['Comment("Bring the last plate back from the reader");', f'Subroutine("{folder / reader.FILES[1]}",0);'] if s["read_sec"] else []),
+            report(used, last=True)]
 
 
 def wanted(spec: dict) -> dict:
@@ -288,7 +311,8 @@ def wanted(spec: dict) -> dict:
             out += [Transfer("Buffer", 0, b, w, v[f"volBuffer{x}"]) for w in wells]
             out += [Transfer(a, k, b, w, v[f"volSample{x}"]) for k, w in zip(every, wells)]
             mixes += [(b, w, s["final"] / 2, MIXES) for w in wells]
-    return {"transfers": out, "mixes": mixes, "tips": [s["tips"].place((s["box"] - 1 + n) % s["tips"].count + 1) for n in range(1 + s["plates"] * (v["nSteps"] - 1 + s["reads"]))],
+    read = [d for ds in reads_map(spec).values() for d in ds] if s["read_sec"] else []
+    return {"transfers": out, "mixes": mixes, "read": read, "tips": [s["tips"].place((s["box"] - 1 + n) % s["tips"].count + 1) for n in range(1 + s["plates"] * (v["nSteps"] - 1 + s["reads"]))],
             "supply": s["tips"], "volumes": v}
 
 
@@ -309,7 +333,14 @@ def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
         elif name == "MCADropDitis":
             step = "Drop the 96 tips in MCA tip waste"
         elif name == "Transfer_Rack":
-            step = "RoMa: take the empty wafer at tipSite to Wafer waste"
+            step = "RoMa: take the empty wafer at tipSite to Wafer waste" if a[0] == str(NEST) else \
+                "RoMa: take the read plate to the reader" if a[14] == reader.CARRIER else "RoMa: bring the read plate back to its own place"
+        elif name == "StartTimer":
+            step = "Start the read (a timer stands in for it)"
+        elif name == "FACTS":
+            step = f"Reader: {a[1].split('_')[-1].lower()} the door"
+        elif name == "WaitTimer":
+            step = f"Wait until {a[1]} seconds after the read began"
         elif name == "UserPrompt":
             step = f"Ask the operator: {a[0]}"
         out.append(step)
@@ -319,8 +350,8 @@ def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
 # ------------------------------------------------------------------ checking
 def play(steps: list[str], folder: Path, tips: Tips) -> list[str]:
     """The head's steps in the order they would run, with every variable worked out."""
-    flat, stopped = replay(steps, None, {},
-                           {str(folder / tips.files[1]): tips_on_steps(tips), str(folder / tips.files[2]): tips_off_steps(tips)})
+    flat, stopped = replay(steps, None, {str(folder / reader.MOCK_VBS.name): reader.stand_in},
+                           {str(folder / tips.files[1]): tips_on_steps(tips), str(folder / tips.files[2]): tips_off_steps(tips), **reader.subs(folder)})
     if stopped:
         raise EvoError("The script stops itself.")
     return flat
@@ -334,6 +365,7 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
     held, on, gone, used, transfers, mixes = None, None, set(), [], [], []
     spent: set[tuple] = set()             # since the last reload
     before: set[tuple] = set()            # layers the operator says were used up earlier
+    away, read, timer, is_open = None, set(), "", False   # the place of the plate in the reader, those that have been there, and its timer
     for line in flat:
         name, rest = re.fullmatch(r"(\w+)\((.*)\);", line, re.S).groups()
         a = [x.strip('"') for x in re.findall(r'"[^"]*"|[^,]+', rest)]
@@ -356,6 +388,27 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
             if on is None or (int(a[0]), int(a[1])) != TIP_WASTE:
                 raise EvoError("Tips are dropped but none are on, or not into the waste.")
             on = None
+        elif name == "FACTS":
+            if line not in (reader.door("Open"), reader.door("Close")) or is_open == (line == reader.door("Open")):
+                raise EvoError("The reader's door is opened or closed twice, or it is another step.")
+            is_open = not is_open
+        elif name in ("StartTimer", "WaitTimer"):
+            if is_open or away is None or timer != ("" if name == "StartTimer" else "on"):
+                raise EvoError("The read is started or waited for at the wrong moment.")
+            timer = "on" if name == "StartTimer" else "done"
+        elif name == "Transfer_Rack" and reader.is_move(a):
+            a_, b_ = (int(a[0]), int(a[15]) - 1), (int(a[1]), int(a[17]) - 1)
+            if on is not None or not is_open:
+                raise EvoError("A plate goes to or from the reader with tips on, or with its door closed.")
+            if b_ == (reader.GRID, reader.SITE):
+                if away or a_ in read or not at.get(a_, "").startswith("Read Plate 96"):
+                    raise EvoError("The reader is not empty, or gets a plate twice, or the wrong one.")
+                away = a_
+                read.add(a_)
+            elif b_ != away or timer != "done":
+                raise EvoError("A plate leaves the reader too early, or for another plate's place.")
+            else:
+                away, timer = None, ""
         elif name == "Transfer_Rack":
             site = int(a[0]), int(a[15]) - 1
             if on is not None or site not in spent or site in gone or (int(a[1]), int(a[17]) - 1) != WAFER_WASTE:
@@ -365,6 +418,8 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
             if on is None:
                 raise EvoError(f"{name} with no tips on.")
             label, volume = at[int(a[2]), int(a[3])], float(a[1])
+            if (int(a[2]), int(a[3])) in read:
+                raise EvoError(f"{name} on {label} after it went to the reader.")
             kind = kinds[PLACED[label].type]
             wells = read_selection(a[4], kind)
             if len(wells) != 96:
@@ -380,7 +435,9 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
                 held = (held[0], held[1], held[2] - volume)
     if on is not None or (nested and gone != spent):
         raise EvoError("The script leaves tips on, or an empty wafer on the stack.")
-    return {"transfers": transfers, "mixes": mixes, "tips": used}
+    if away or is_open:
+        raise EvoError("The script leaves a plate in the reader, or its door open.")
+    return {"transfers": transfers, "mixes": mixes, "tips": used, "read": [at[x] for x in at if x in read]}
 
 
 def differences(want: dict, got: dict) -> list[str]:
@@ -388,6 +445,8 @@ def differences(want: dict, got: dict) -> list[str]:
     a, b = Counter(map(key, want["transfers"])), Counter(map(key, got["transfers"]))
     m, n = (Counter((p, w, round(v, 2), t) for p, w, v, t in x["mixes"]) for x in (want, got))
     out = [f"missing: {k}" for k in list((a - b) + (m - n))[:5]] + [f"not asked for: {k}" for k in list((b - a) + (n - m))[:5]]
+    if set(want["read"]) != set(got["read"]):
+        out.append(f"read: {got['read']}, not {want['read']}")
     if want["tips"] != got["tips"]:
         out.append(f"tips from {got['tips']}, not {want['tips']}")
     return out
@@ -422,6 +481,8 @@ def expected_log(flat: list[str], kinds: dict[str, LabwareType]) -> list[tuple]:
             out.append((name[3:].removesuffix("Ditis"), int(a[0]), int(a[1]) - (name == "MCAGetDitis")))
         elif name == "Transfer_Rack":
             out.append(("Wafer", int(a[0]), int(a[15]) - 1, int(a[1]), int(a[17]) - 1, "RoMa"))
+        elif name in ("StartTimer", "WaitTimer", "FACTS"):
+            continue
         else:
             place = at[int(a[2]), int(a[3])]
             kind = kinds[place.type]
@@ -443,6 +504,9 @@ def check_log(spec: dict, path: Path, kinds: dict[str, LabwareType], folder: Pat
     if len(expect) != len(got["moves"]):
         out.append(f"{len(got['moves'])} moves in the log, not {len(expect)}")
     out += [f"move {n}: {b}, not {a}" for n, (a, b) in enumerate(zip(expect, got["moves"]), 1) if a != b]
+    if want["read"]:
+        homes = [(PLACED[x].grid, PLACED[x].site + 1) for x in want["read"]]
+        out += reader.check_visits(reader.visits(path), homes, _settings(spec)["read_sec"])
     return len(got["moves"]), out
 
 
