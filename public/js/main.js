@@ -192,8 +192,9 @@ function showQuestions({ understood, questions }) {
 
     if (q.suggestions?.length) {
       const chips = el("div", "chips");
-      for (const s of q.suggestions) {
+      for (const [n, s] of q.suggestions.entries()) {
         const chip = el("button", "chip", s);
+        if (n === 0) chip.prepend(el("span", "chip-tag", "Best guess"));
         chip.type = "button";
         chip.addEventListener("click", () => (input.value = s));
         chips.append(chip);

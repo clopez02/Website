@@ -1,4 +1,5 @@
 import { chatJson, modelName } from "./llm";
+import { TRANSFER_RULES, supplyQuestion, type Supply } from "./logistics";
 import { workflowToMermaid } from "./mermaid";
 import {
   PLATFORMS,
@@ -22,6 +23,7 @@ export type Assessment = {
   in_scope: boolean;
   understood: string;
   ready: boolean;
+  supply?: Supply;
   questions: Question[];
 };
 
@@ -122,6 +124,11 @@ const ASSESSMENT_SCHEMA = {
     in_scope: { type: "boolean" },
     understood: str,
     ready: { type: "boolean" },
+    supply: {
+      type: "object",
+      properties: { volume_ul: nullableNum, copies: nullableNum, source_well_max_ul: nullableNum },
+      required: ["volume_ul", "copies", "source_well_max_ul"],
+    },
     questions: {
       type: "array",
       maxItems: 5,
@@ -137,7 +144,7 @@ const ASSESSMENT_SCHEMA = {
       },
     },
   },
-  required: ["in_scope", "understood", "ready", "questions"],
+  required: ["in_scope", "understood", "ready", "supply", "questions"],
 };
 
 const PLAN_SCHEMA = {
@@ -209,8 +216,11 @@ Tasks:
 1. in_scope: false if the request is not a lab liquid-handling or plate-handling workflow. Then leave questions empty.
 2. understood: restate the workflow in 1-3 plain sentences.
 3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
-4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions.
-5. ready: true when no questions remain.`;
+4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions, with your best guess first.
+5. supply: read these from the request and answers, null when not stated. volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
+6. ready: true when no questions remain.
+
+${TRANSFER_RULES}`;
 
 const PLAN_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer. Turn the workflow request into a structured method plan for ${PLATFORMS[platform]}. A separate tool will later write the actual method from your plan, so be precise and complete.
 Platform notes: ${PLATFORM_NOTES[platform]}
@@ -231,22 +241,26 @@ Rules:
 // Pipeline
 // ---------------------------------------------------------------------------
 
-export function assessWorkflow(
+export async function assessWorkflow(
   env: Env,
   platform: Platform,
   instrument: Instrument,
   prompt: string,
   clarifications: Clarification[],
 ) {
-  return chatJson<Assessment>(
+  const assessment = await chatJson<Assessment>(
     env,
     [
       { role: "system", content: ASSESS_SYSTEM(platform) },
       { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) },
     ],
     ASSESSMENT_SCHEMA,
-    { maxTokens: 1000 },
+    { maxTokens: 1200 },
   );
+  // Settled first: every later answer depends on the volumes being possible.
+  const supply = assessment.in_scope ? supplyQuestion(assessment.supply, clarifications) : null;
+  if (!supply) return assessment;
+  return { ...assessment, ready: false, questions: [supply, ...assessment.questions] };
 }
 
 export async function planWorkflow(
