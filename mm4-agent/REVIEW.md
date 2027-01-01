@@ -609,10 +609,24 @@ are creating a method, we should be safe to save and close it before
 generating the next one"* -- you were describing this, and I had read
 it as tidiness.
 
-Until a tab can be closed without the GUI it is a fresh name per run,
-or you close the tab. If you would rather keep one name, say so and I
-will make the runner refuse to start when the stamp does not match
-rather than report it afterwards.
+**Done: the runner now refuses rather than reports.** It reads the
+stamp before starting, watches the log from the moment the method
+begins, and stops it the first time it sees a build that is not the
+one on disk -- three seconds in, before the deck is touched. Proved by
+running a name MM4 held a tab for.
+
+That turned up one more thing: **a run stopped part-way leaves tips on
+the head**, and MM4 remembers across runs, so the next one dies at its
+first `Load Tips` with *"can not have an existing tip type"* -- an
+error naming nothing to do with what caused it. `examples/tidy.py`
+builds `AGENT Tidy.met` and the abort message names it. Your rule that
+every method ends initialised has a corollary I had missed: a method
+that is *stopped* has no end, so the tidy has to be a method of its
+own.
+
+You may still prefer one name per method with the tab closed by hand;
+the guard works either way, and with a fresh name per run nothing
+needs the GUI at all.
 
 ### Two more worth knowing
 

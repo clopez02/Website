@@ -128,11 +128,94 @@ foreach ($pair in $SetVariable) {
   "SetVariable('$n'): $($x.Result)  [$($v.Length) chars]"
 }
 
+$wantName = [IO.Path]::GetFileNameWithoutExtension($Method)
+$stampWanted = ""
+$stampPath = [IO.Path]::ChangeExtension((Join-Path $methodDir $wantName), ".stamp")
+if (Test-Path $stampPath) { $stampWanted = (Get-Content -Raw $stampPath).Trim() }
+
 $x = Call "StartMethod" @($Method)
 "StartMethod('$Method'): $($x.Result)"
 
+# Abort the moment the wrong method is seen running, rather than at the
+# end of it. MM4 runs the copy in its open editor tab and running a
+# method is itself enough to open that tab, so the second run of a name
+# runs the first run's copy -- with nobody touching the GUI. The method
+# logs its own build stamp as its first step, so the mistake is visible
+# within a second or two; everything after that is a method doing real
+# work on the deck under a name that no longer describes it.
+#
+# Checked again at the end, because a method can log nothing at all and
+# that needs its own message. This is the early exit, not the only one.
+$stampChecked = ($stampWanted -eq "")
+
+function Read-NewLog {
+  $text = ""
+  foreach ($f in Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime) {
+    if ($f.FullName -eq $logNameBefore) { $at = $logLengthBefore }
+    elseif ($f.LastWriteTime -ge $startedAt) { $at = 0 }
+    else { continue }
+    if ($f.Length -le $at) { continue }
+    $fs = [IO.File]::Open($f.FullName, "Open", "Read", "ReadWrite")
+    $null = $fs.Seek($at, "Begin")
+    $text += (New-Object IO.StreamReader($fs)).ReadToEnd()
+    $fs.Close()
+  }
+  return $text
+}
+
 foreach ($i in 1..([Math]::Max(1, [int][Math]::Ceiling($WaitSeconds / 3.0)))) {
   Start-Sleep -Seconds 3
+
+  if (-not $stampChecked) {
+    $hits = [Regex]::Matches((Read-NewLog), "build ([0-9a-f]{8})")
+    if ($hits.Count -gt 0) {
+      $stampChecked = $true
+      $ranStamp = $hits[$hits.Count - 1].Groups[1].Value
+      if ($ranStamp -ne $stampWanted) {
+        ""
+        "STALE TAB - STOPPING. The method on disk is build $stampWanted;"
+        "the method that started is build $ranStamp. MM4 is running the"
+        "copy in its open editor tab, not the file just written."
+        "Close the '$wantName' tab in MM4, or build under a new name,"
+        "and run again. Nothing further has been allowed to run."
+        # Stopping matters more than reporting here: the wrong method
+        # is on the deck. StopMethod answers ApplicationError when the
+        # method is between steps or already finished, which is not a
+        # failure to stop -- so the state, not the return value, is
+        # what gets reported.
+        $x = Call "StopMethod" @()
+        "StopMethod: $($x.Result)"
+        foreach ($try in 1..3) {
+          Start-Sleep -Seconds 2
+          $pf = Call "GetProcessPausedFormActive" @($null, $null, $null)
+          if ($pf.Args[0]) {
+            $x = Call "CloseActiveProcessPausedForm" @($false, $false)
+            "CloseActiveProcessPausedForm: $($x.Result)"
+            continue
+          }
+          $st = Call "GetMethodState" @($null, $null)
+          if ("$($st.Args[1])" -eq "NoActiveMethod") { break }
+          $x = Call "StopMethod" @()
+        }
+        $st = Call "GetMethodState" @($null, $null)
+        "state now: $($st.Args[1])"
+        if ("$($st.Args[1])" -ne "NoActiveMethod") {
+          "COULD NOT STOP IT. Something is still running in MM4 -- deal"
+          "with that before anything else."
+        }
+        # A method stopped part-way leaves the instrument as it was:
+        # tips on the head, a station open. MM4 remembers, so the NEXT
+        # run fails at its first Load Tips with "can not have an
+        # existing tip type", which says nothing about what caused it.
+        "Run 'AGENT Tidy.met' before the next run: stopping part-way"
+        "leaves tips on the head. (python examples/tidy.py builds it.)"
+        $c.Disconnect()
+        exit 1
+      }
+      "build $ranStamp matches the method on disk."
+    }
+  }
+
   $s = Call "GetMethodState" @($null, $null)
   $p = Call "GetProcessPausedFormActive" @($null, $null, $null)
   "  t+$($i*3)s  state=$($s.Args[1])  active='$($s.Args[0])'  pausedForm=$($p.Args[0]) continue=$($p.Args[1]) retry=$($p.Args[2])"
@@ -225,7 +308,7 @@ if (Test-Path $stampFile) {
     $c.Disconnect()
     exit 1
   }
-  "build $ran matches the method on disk."
+  if (-not $stampChecked) { "build $ran matches the method on disk." }
 }
 if (-not $started) {
   ""

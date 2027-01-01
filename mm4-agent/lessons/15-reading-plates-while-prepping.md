@@ -208,6 +208,31 @@ name per run, or close the tab. This is also, at last, what Cyrus meant
 on 2026-12-30 by *"after we are creating a method, we should be safe to
 save and close it before generating the next one"*.
 
+**The runner now refuses instead of reporting.** It reads the `.stamp`
+before starting, watches the log from the moment the method begins,
+and stops the method the first time it sees a build that is not the
+one on disk -- three seconds in, before the deck is touched:
+
+    STALE TAB - STOPPING. The method on disk is build d727d3f5;
+    the method that started is build 9e06d96c.
+    StopMethod: ApplicationError
+    CloseActiveProcessPausedForm: OK
+    state now: NoActiveMethod
+
+`StopMethod` answering `ApplicationError` is not a failure to stop --
+it says that when the method is between steps -- so the abort reports
+the *state*, retries, and says plainly if something is still running.
+
+And stopping has a cost of its own, which the first attempt found the
+hard way: **a run stopped part-way leaves tips on the head**, MM4
+remembers across runs, and the next run dies at its first `Load Tips`
+with *"can not have an existing tip type"* -- an error that names
+nothing to do with the run that caused it. `examples/tidy.py` builds
+`AGENT Tidy.met`, which ejects and turns the pump off, and the abort
+message names it. Cyrus's rule that every method ends initialised has
+a corollary: a method that is *stopped* has no end, so the tidy is a
+method of its own.
+
 ### One error message, two causes
 
 `The source plate 'Loc_38' can not be located on the Worktable 'Left'`

@@ -1275,13 +1275,32 @@ keep four times over. Two halves, and the second is the one that bites:
   GUI.
 
 Until a tab can be closed without the GUI, it is a fresh name per run,
-or close the tab. The stamp turns the failure from a clean-looking run
-of the wrong method into a line in the runner's output -- which only
-helps if that output is read.
+or close the tab.
 
-**Read the whole of a runner's output.** `| tail -3` hid the warning
-four lines up through four failed runs and an hour of bisecting. A
-guard that reports into a stream nobody reads is not a guard.
+**The runner now refuses rather than reports.** The method logs its
+stamp as its first step, so the mismatch is visible within a second or
+two; `mm4_remote_run.ps1` watches the log from the moment it starts
+the method and, on a mismatch, stops it there. Reporting afterwards
+was not enough -- the wrong method had already done ninety seconds of
+work on the deck, and the warning sat four lines above a `| tail -3`
+through four failed runs and an hour of bisecting.
+
+Two things that makes clear:
+
+- **Read the whole of a runner's output.** A guard that reports into a
+  stream nobody reads is not a guard.
+- **A guard that can act should act.** The difference between
+  "reported at the end" and "stopped at the start" is the difference
+  between a note and a guard.
+
+**A run stopped part-way leaves the instrument as it was**, and MM4
+remembers across runs: the next one fails at its first `Load Tips`
+with *"can not have an existing tip type"*, which says nothing about
+what caused it. Any deliberate stop needs a tidy after it --
+`examples/tidy.py` builds one that ejects and turns the pump off, and
+is safe to run when there is nothing to tidy. Cyrus's rule that every
+method ends initialised has a corollary: a method that is *stopped*
+has no end, so the tidy has to be a method of its own.
 
 ## A submethod has no variables of its own
 
