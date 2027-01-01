@@ -328,7 +328,7 @@ From Cyrus, 2026-12-31. The same answers are needed whoever starts the script.
 
 Cyrus, 2026-12-31: move a plate to the reader, prepare the next one while it is read, bring
 it back, repeat. A read takes 1 to 5 minutes, by format and number of flashes. There is no
-reader here, so the read is mimicked with values from 0.1 to 2.5.
+reader here, so the read itself is mimicked with values from 0.1 to 2.5.
 
 - **How the script does it.** A step in EVOware Standard waits for the one before it, so the
   read is a timer that is started and not waited for. After the last step into a read plate
@@ -339,20 +339,35 @@ reader here, so the read is mimicked with values from 0.1 to 2.5.
 - **The readings are made up** by `mock_read.vbs`: one `SIMULATED Read Plate 96 *.csv` for
   each plate in EVOware's output folder, with the column `simulated_abs`. Replicates agree
   within 2%. Never give these to anyone as data.
-- **The reader is a stand-in carrier at grid 64.** EVOware's own Sunrise cannot be used on
-  this PC as it is. Its driver is not switched on, so `FACTS("Sunrise",...)` is refused, and
-  its RoMa path is not taught: 'Vector "Sunrise_Narrow_1" is empty!'. *Tried.* Magellan, or
-  RdrOLE and XFluor4 for the Sunrise's own steps, were not found on this PC. The Sunrise
-  reads 96 well plates only. *Read, help 16.31.*
+- **The plate goes to EVOware's own Sunrise**, with its own Open and Close steps around each
+  move: `FACTS("Sunrise","Sunrise_Open","","0","");`. *Ran.* It reads 96 well plates
+  only. *Read, help 16.31.*
+  Two things had to be set up on this PC, and a script with a reader is refused without them:
+  - *Its driver, switched on:* Configure, Devices, Device Information, Start. The `agent`
+    user can open Configure and save. EVOware has to be restarted. Leave Magellan off: it
+    stopped runs from starting.
+  - *A RoMa path to it.* It had none ('Vector "Sunrise_Narrow_1" is empty!'). Put the
+    Sunrise on a worktable, right-click it, Edit Carrier, robot vectors Move Narrow, Edit,
+    then click the Sunrise on the worktable to enable the fields. **The path is made up, for
+    EVOsim only:** absolute, X 17623, Y 435, R 900, Z 1760 and 2546, where the arm already
+    reaches a carrier at grid 64. Never use it on an instrument. It is saved in
+    `Carrier.cfg`, and the file from before is in `.local-helper/backup`.
+- **EVOware calls the Sunrise's place grid 1, site 1**, the same numbers as the carrier at
+  grid 1. Tell them apart by the carrier's name in the step and in the log.
+- **Measure is left out.** Without the reader's software the step passes the API's check and
+  ends at once, with no results file. But when the script is open in the editor, the driver
+  shows "Cannot bind to OLE Server", the line turns red, and that box keeps EVOware from
+  closing until it is answered. Measure also needs a plate drawn in the Sunrise. *Ran.*
 - **A plate has to be drawn at the reader's place on the worktable**, or the check refuses
-  the move back: "Labware not found on grid 46, site 2". Nobody puts a real plate there.
-  EVOware's help asks for the same with Magellan. *Ran.*
+  the move back: "Labware not found". Nobody puts a real plate there. In the script file,
+  the devices at the end of the worktable are `998;2;`, `998;4;0;System;`,
+  `998;0;0;Sunrise;`, `998;1;`, `998;80;96 Well Microplate;`, `998;1;`. *Ran.*
 - **Export a plate's report before it goes to the reader.** EVOware deletes a plate's record
   when Transfer Labware moves it, and the reports came out empty. An early export must have
   "Do not export already exported data" off (third number 0): it deletes the record of every
   plate, not only the exported one, and the next plates lost their buffer. *Ran.*
-- **On a real instrument**, teach the RoMa path to the reader, switch its driver on, and
-  replace the timer and `mock_read.vbs`. *Untested:* whether the Measure step lets the script
-  carry on during the read. If it does not, the overlap needs EVOware Plus, which is made to
+- **On a real instrument**, teach the real RoMa path, install the reader's software, and
+  replace the timer and `mock_read.vbs` with Measure and a step that reads its results.
+  *Untested:* whether the Measure step lets the script carry on during the read. If it does not, the overlap needs EVOware Plus, which is made to
   run steps at the same time, or a program of our own that starts the read.
 - Only the MCA96 method, with nested tips, does this so far.

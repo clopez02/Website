@@ -7,10 +7,11 @@ Two small scripts, called after each read plate is ready:
 
 The wait counts from the start of the read, so the time spent pipetting comes off it.
 
-The reader is a stand-in. EVOware's Sunrise and Magellan drivers are not switched on here,
-their measuring software is not on this PC, and the RoMa has no taught path to the Sunrise.
-So the plate goes to a carrier at the end of the deck, a timer is the read, and
-mock_read.vbs makes the values up. The Sunrise reads 96 well plates only.
+The plate goes to EVOware's own Sunrise, whose Open and Close steps are used. The read
+itself is mimicked: the reader's software is not on this PC, so a timer is the read and
+mock_read.vbs makes the values up. The RoMa path to the Sunrise is made up too, for EVOsim
+only. Without the Sunrise switched on in Configure and a taught path, EVOware refuses the
+script. The Sunrise reads 96 well plates only.
 """
 from __future__ import annotations
 
@@ -25,9 +26,12 @@ from .worktable import EvoError
 
 MOCK_VBS = Path(__file__).with_name("mock_read.vbs")
 FILES = ("MCA-reader-in.esc", "MCA-reader-out.esc")
-GRID, SITE, CARRIER, PLATE = 64, 0, "MP 3Pos Flat", "96 Well Microplate"
-#: EVOware refuses a move from a site it does not know a plate on, so the stand-in has one drawn on it
-LAYOUT = {GRID: (96, [(PLATE, "Reader leave empty"), ("", ""), ("", "")])}
+#: The Sunrise is beside the deck. EVOware calls its place grid 1, site 1, which is a carrier's place as well.
+GRID, SITE, CARRIER, PLATE = 1, 0, "Sunrise", "96 Well Microplate"
+#: The devices at the end of a worktable, and the same with the Sunrise. EVOware refuses a move
+#: from a place it does not know a plate on, so the Sunrise has one drawn in it.
+NO_DEVICE = ["998;1;", "998;4;0;System;", "998;0;"]
+DEVICE = ["998;2;", "998;4;0;System;", "998;0;0;Sunrise;", "998;1;", f"998;80;{PLATE};", "998;1;"]
 LOW, DEFAULT, HIGH = 60, 120, 300        # seconds. Cyrus: 1 to 5 minutes, by format and flashes
 ABS = (0.1, 2.5)
 
@@ -50,23 +54,34 @@ def seconds(spec: dict) -> float:
     return t
 
 
-def _carry(source: str, source_site: str, dest: str, dest_site: str) -> str:
-    return (f'Transfer_Rack("{source}","{dest}",1,0,0,0,0,"","{PLATE}","Narrow","","","{CARRIER}","","{CARRIER}",'
-            f'"{source_site}","(Not defined)","{dest_site}");')
+def door(way: str) -> str:
+    return f'FACTS("Sunrise","Sunrise_{way}","","0","");'
+
+
+def _carry(to_reader: bool) -> list[str]:
+    ends = [("inGrid", "MP 3Pos Flat", "inSite"), (str(GRID), CARRIER, str(SITE + 1))]
+    (a, kind_a, site_a), (b, kind_b, site_b) = ends if to_reader else ends[::-1]
+    return [door("Open"), f'Transfer_Rack("{a}","{b}",1,0,0,0,0,"","{PLATE}","Narrow","","","{kind_a}","","{kind_b}",'
+                          f'"{site_a}","(Not defined)","{site_b}");', door("Close")]
+
+
+def is_move(a: list[str]) -> bool:
+    """Whether this Transfer Labware step goes to or from the reader."""
+    return CARRIER in (a[12], a[14])
 
 
 def in_steps() -> list[str]:
     return ['Comment("Take read plate nextPlate to the reader, and start its read");',
             'IfThen("nextPlate",2,"3");', set_var("inGrid", 46), set_var("inSite", "nextPlate-3"), "Else();",
             set_var("inGrid", 40), set_var("inSite", "nextPlate"), "EndIf();",
-            _carry("inGrid", "inSite", str(GRID), str(SITE + 1)),
-            'Comment("MOCK READ. A timer stands in for the reader. With a real one, its Measure step goes here");', 'StartTimer("1");',
+            *_carry(True),
+            'Comment("MOCK READ. A timer stands in for the read. With the reader software, the Sunrise Measure step goes here");', 'StartTimer("1");',
             set_var("inPlate", "nextPlate"), set_var("inSample", "nextSample")]
 
 
 def out_steps(folder: Path) -> list[str]:
     return ['Comment("If a plate is being read, wait for it and bring it back to its own place");', 'IfThen("inPlate",2,"0");',
-            'WaitTimer("1","readSec");', _carry(str(GRID), str(SITE + 1), "inGrid", "inSite"),
+            'WaitTimer("1","readSec");', *_carry(False),
             f'Execute_VBscript("{folder / MOCK_VBS.name}",0);',
             'IfThen("readOk",0,"1");', "Else();", 'Comment("The simulated readings were not saved");', "EndIf();",
             set_var("inPlate", 0), "Else();", "EndIf();"]
@@ -93,25 +108,30 @@ def subs(folder: Path) -> dict[str, list[str]]:
 
 
 # ------------------------------------------------------------------ checking
-_CARRY = re.compile(r"Transfer Labware '[^']+' from Grid (\d+), Site (\d+) \([^)]*\) to Grid (\d+), Site (\d+)")
+_CARRY = re.compile(r"Transfer Labware '[^']+' from Grid (\d+), Site (\d+) \(([^)]*)\) to Grid (\d+), Site (\d+) \(([^)]*)\)")
 
 
 def visits(path: Path) -> list[dict]:
-    """Every stay in the reader, from EVOware's log: when the read began, when the plate left, and the head's steps in between."""
-    out, now, clock = [], None, None
+    """Every stay in the reader, from EVOware's log: how long it was read, the head's steps in between,
+    and whether the door was open for the plate and closed for the read."""
+    out, now, clock, is_open = [], None, None, False
     for line in path.read_text(encoding="cp1252", errors="replace").splitlines():
         if m := re.match(r". (\d\d:\d\d:\d\d) ", line):
             clock = datetime.strptime(m[1], "%H:%M:%S")
-        if m := _CARRY.search(line):
-            a, b, c, d = map(int, m.groups())
-            if c == GRID:
-                now = {"from": (a, b), "began": None, "head": 0}
-            elif a == GRID and now:
+        if m := re.search(r"Executionstring: Sunrise_(Open|Close)\(", line):
+            is_open = m[1] == "Open"
+        elif m := _CARRY.search(line):
+            a, b, c, d = (int(m[k]) for k in (1, 2, 4, 5))
+            if m[6] == CARRIER:
+                now = {"from": (a, b), "began": None, "head": 0, "door": is_open}
+            elif m[3] == CARRIER and now:
+                now["door"] &= is_open
                 now.update(to=(c, d), seconds=((clock - now.pop("began")).total_seconds() % 86400) if now["began"] else None)
                 out.append(now)
                 now = None
         elif now and re.search(r"Timer 1 started", line):
             now["began"] = clock
+            now["door"] &= not is_open
         elif now and now["began"] and re.search(r"MCA96: (Aspirate|Dispense|Mix) [\d.]", line):
             now["head"] += 1
     if now:
@@ -127,6 +147,8 @@ def check_visits(found: list[dict], homes: list[tuple[int, int]], read_sec: floa
             out.append(f"read {n}: the plate from {v['from']} came back to {v.get('to')}")
         elif v["seconds"] is None or v["seconds"] < read_sec - 1:        # the log's clock shows whole seconds
             out.append(f"read {n}: {v['seconds']} s, not {read_sec:g}")
+        if not v["door"]:
+            out.append(f"read {n}: the reader's door was closed for the plate, or open during the read")
         if n < len(found) and not v["head"]:
             out.append(f"read {n}: nothing was pipetted while it was read")
     return out

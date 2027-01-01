@@ -367,7 +367,7 @@ def replay(steps: list[str], plan: Plan, vbs: dict, subs: dict[str, list[str]], 
                 raw[2:10] = [f'"{round(number(v), 3):.8g}"' if t in on else "0" for t, v in enumerate(a[2:10])]
                 raw[17] = f'"{selection(kind, wells)}"'
                 out.append(f"{name}({','.join(raw[:18] + (raw[18:19] if name == 'Mix' else []))},0,0);")
-            elif name == "StartTimer":
+            elif name in ("StartTimer", "FACTS"):
                 out.append(block[i])
             elif name.startswith("MCA") or name in ("Transfer_Rack", "WaitTimer"):   # the 96-channel head and the RoMa: see mca.py
                 at = {"MCAGetDitis": [1], "MCADropDitis": [], "Transfer_Rack": [0, 1, 15, 17]}.get(name, [1])

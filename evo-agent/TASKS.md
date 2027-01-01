@@ -35,7 +35,8 @@ After Cyrus's answers of 2026-12-31 (start-up values, read plates, worklist file
 | Worklist from `evo-moves.csv` | Match, 8 transfers | `EVO_20261231_142454` |
 | MCA96, 384, two plates in duplicate, 1 in 100, API | Match, 51 head moves, log and reports | `EVO_20261231_142526` |
 | MCA96, 96, two plates in duplicate, 1 in 200, start-up menu, tips loaded again half way | All 51 head moves match in the log, and all four reports match. The log has no "end of script" answer, because our starter stopped asking when the "load new tips" box came up. The reports come from the script's last step, so it did get there | `EVO_20261231_142653` |
-| Task 13: two plates in duplicate, 1 in 200, 2 minute reads, start-up menu | Match: 59 head and RoMa moves, four reads of 120 s, 11 or 22 head steps during each of the first three, 768 dispenses in the reports, four files of made-up readings. The reader is a stand-in | `EVO_20261231_154803` |
+| Task 13: two plates in duplicate, 1 in 200, 2 minute reads, start-up menu | Match: 59 head and RoMa moves, four reads of 120 s, 11 or 22 head steps during each of the first three, 768 dispenses in the reports, four files of made-up readings. The plates go to EVOware's Sunrise, over a made-up RoMa path | `EVO_20261231_163522` |
+| Task 13: the same through the API, 1 minute reads | Match, with the Sunrise's door open for every move and closed for every read | `EVO_20261231_162517` |
 | Task 13, the same with 1 minute reads, API | The log matches. The reports missed the buffer on three plates, fixed in the run above | `EVO_20261231_152439` |
 
 Rule 5 (save in the editor, run again) was done on the task 6 script, and the run

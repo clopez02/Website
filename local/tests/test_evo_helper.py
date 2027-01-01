@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from dataclasses import replace
 import urllib.error
 import urllib.request
@@ -770,6 +771,29 @@ E 17:19:23  0 Line    4 : Dispense
         self.assertFalse(got["finished"])
 
 
+class ReaderDeck(Offline):
+    def test_a_deck_that_was_not_saved_is_not_used(self):
+        folder = Path(self.config.scripts) / "EvoAgent"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "MCA-nested-sunrise-deck.esc").write_bytes(b"")
+        templates = Path(self.config.database) / "wt_templates"
+        templates.mkdir(exist_ok=True)
+        ids = ";".join(["14", *["-1"] * 70]) + ";"
+        lines = ["00000000", "--{ CFG }--", "999;214;32;", ids, *["998;0;"] * 70, *reader.NO_DEVICE, "998;1;", "--{ RPG }--", "--{ LAB }--", ""]
+        (templates / "Empty.ewt").write_bytes("\r\n".join(lines).encode())
+        sent = []
+
+        def refuse(config, source, steps, target):
+            sent.append((Path(config.scripts) / source).read_bytes().decode().split("\r\n"))
+            (Path(config.scripts) / target).write_bytes(b"")
+            raise EvoError("no")
+        with mock.patch.object(mca, "save_script", refuse), self.assertRaises(EvoError):
+            mca.make_deck(self.config, mca.tips_for({"roma": True}), True)
+        at = sent[0].index("998;4;0;System;")
+        self.assertEqual(sent[0][at - 1:at + 6], [*reader.DEVICE, "998;1;"])
+        self.assertEqual(sorted(x.name for x in folder.iterdir()), [])
+
+
 class Reader(unittest.TestCase):
     folder = Path("C:/scripts")
     moved = Mca96.moved
@@ -791,6 +815,11 @@ class Reader(unittest.TestCase):
         self.assertEqual((len(starts), len(waits)), (4, 4))
         for begin, end in zip(starts[:-1], waits):
             self.assertTrue(any(x.startswith("MCADispense") for x in flat[begin:end]))
+        doors = [n for n, x in enumerate(flat) if x.startswith("FACTS")]
+        self.assertEqual(len(doors), 16)                                     # open and close, in and out, four plates
+        for n in (doors[0], doors[1], doors[-1]):
+            with self.assertRaises(EvoError):
+                mca.follow(flat[:n] + flat[n + 1:], MCA_KINDS, mca.tips_for(spec))
 
     def test_it_is_refused_when_it_cannot_be_done(self):
         for bad in ({"format": 384}, {"roma": False}, {"read_seconds": 10}, {"read_seconds": 900}, {"read_seconds": "soon"}, {"read_seconds": float("nan")}):
@@ -809,19 +838,24 @@ class Reader(unittest.TestCase):
         self.assertTrue(mca.differences(want, got))
 
     def test_stays_in_the_log(self):
-        text = """E 23:59:00  0 Line    4 : Transfer Labware
-              Transfer Labware '96 Well Microplate' from Grid 40, Site 1 (MP 3Pos Flat) to Grid 64, Site 1 (MP 3Pos Flat)
+        text = """@ 23:58:59  0 RPG_FACTS::execute -> Executionstring: Sunrise_Open()#64535
+E 23:59:00  0 Line    4 : Transfer Labware
+              Transfer Labware '96 Well Microplate' from Grid 40, Site 1 (MP 3Pos Flat) to Grid 1, Site 1 (Sunrise)
+@ 23:59:09  0 RPG_FACTS::execute -> Executionstring: Sunrise_Close()#64535
 E 23:59:10  0 Line    5 : Start Timer
               Timer 1 started
               MCA96: Dispense 82.90\xb5l  1, 2 96 Well Microplate [40,2]
+@ 00:01:12  0 RPG_FACTS::execute -> Executionstring: Sunrise_Open()#64535
 E 00:01:12  0 Line    7 : Transfer Labware
-              Transfer Labware '96 Well Microplate' from Grid 64, Site 1 (MP 3Pos Flat) to Grid 40, Site 1 (MP 3Pos Flat)
+              Transfer Labware '96 Well Microplate' from Grid 1, Site 1 (Sunrise) to Grid 40, Site 1 (MP 3Pos Flat)
 """
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.log"
             path.write_text(text, encoding="cp1252")
             found = reader.visits(path)
-        self.assertEqual(found, [{"from": (40, 1), "to": (40, 1), "seconds": 122.0, "head": 1}])
+            path.write_text(text.replace("Sunrise_Close", "Sunrise_Status"), encoding="cp1252")
+            self.assertTrue(reader.check_visits(reader.visits(path), [(40, 1)], 120))
+        self.assertEqual(found, [{"from": (40, 1), "to": (40, 1), "seconds": 122.0, "head": 1, "door": True}])
         self.assertEqual(reader.check_visits(found, [(40, 1)], 120), [])
         for homes, wait in (([(40, 2)], 120), ([(40, 1), (40, 2)], 120), ([(40, 1)], 180)):
             self.assertTrue(reader.check_visits(found, homes, wait))

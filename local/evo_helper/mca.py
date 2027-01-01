@@ -28,7 +28,7 @@ from .plan import Transfer
 from .report import in_words
 from .runlog import _finished
 from .script import read_selection, selection
-from .worktable import EvoError, LabwareType, Placed, read_labware, well_name
+from .worktable import EvoError, LabwareType, Placed, checksum_ok, read_labware, well_name
 
 TIP_MAX = 200                                # The liquid class stops here. Cyrus: these tips are fine from 2 uL.
 BUFFER_CLASS, SAMPLE_CLASS = "Water free dispense", "Water wet contact"     # 2 uL does not fall off a tip by itself
@@ -121,12 +121,12 @@ def tips_for(spec: dict) -> Tips:
 
 def make_deck(config: Config, tips: Tips, reads: bool = False) -> Path:
     """The deck as an empty script. EVOware's API checks and signs it."""
-    folder, deck, layout = config.scripts / SCRIPT_SUBFOLDER, tips.files[0], {**PLATES_AT, **tips.layout, **(reader.LAYOUT if reads else {})}
+    folder, deck, layout = config.scripts / SCRIPT_SUBFOLDER, tips.files[0], {**PLATES_AT, **tips.layout}
     if reads:
-        deck = deck.replace("-deck", "-reader-deck")
+        deck = deck.replace("-deck", "-sunrise-deck")
     folder.mkdir(exist_ok=True)
-    if (folder / deck).is_file():
-        return folder / deck
+    if (folder / deck).is_file() and checksum_ok((folder / deck).read_bytes()):
+        return folder / deck                    # a save that failed leaves an empty file behind
     lines = (config.database / "wt_templates" / "Empty.ewt").read_bytes().decode("latin-1").split("\r\n")
     at = lines.index("--{ CFG }--") + 2
     grids = len(lines[at].rstrip(";").split(";")) - 1
@@ -143,9 +143,18 @@ def make_deck(config: Config, tips: Tips, reads: bool = False) -> Path:
         body += [f"998;{len(labs)};" + "".join(f"{kind};" for kind, _ in labs), "998;" + "".join(f"{x};" for _, x in labs)]
     source = folder / "MCA-deck-unsigned.esc"
     last = next(i for i, x in enumerate(lines) if x == "--{ RPG }--") + 1
-    source.write_bytes("\r\n".join([*lines[:at], "14;" + ";".join(ids) + ";", *body, *lines[end:last], ""]).encode("latin-1"))
+    after = lines[end:last]
+    if reads:
+        k = next((n for n in range(len(after)) if after[n:n + 3] == reader.NO_DEVICE), None)
+        if k is None:
+            raise EvoError("EVOware's empty worktable does not look as expected, so the reader was not added.")
+        after[k:k + 3] = reader.DEVICE
+    source.write_bytes("\r\n".join([*lines[:at], "14;" + ";".join(ids) + ";", *body, *after, ""]).encode("latin-1"))
     try:
         seen = set(save_script(config, f"{SCRIPT_SUBFOLDER}\\{source.name}", [], f"{SCRIPT_SUBFOLDER}\\{deck}"))
+    except EvoError:
+        (folder / deck).unlink(missing_ok=True)
+        raise
     finally:
         source.unlink()
     if not {(p.grid, p.site, p.type, p.label) for p in _placed(layout).values()} <= seen:
@@ -325,9 +334,11 @@ def contents(steps: list[str], kinds: dict[str, LabwareType]) -> list[str]:
             step = "Drop the 96 tips in MCA tip waste"
         elif name == "Transfer_Rack":
             step = "RoMa: take the empty wafer at tipSite to Wafer waste" if a[0] == str(NEST) else \
-                "RoMa: take the read plate to the reader" if a[1] == str(reader.GRID) else "RoMa: bring the read plate back to its own place"
+                "RoMa: take the read plate to the reader" if a[14] == reader.CARRIER else "RoMa: bring the read plate back to its own place"
         elif name == "StartTimer":
-            step = "Start the read (a timer stands in for the reader)"
+            step = "Start the read (a timer stands in for it)"
+        elif name == "FACTS":
+            step = f"Reader: {a[1].split('_')[-1].lower()} the door"
         elif name == "WaitTimer":
             step = f"Wait until {a[1]} seconds after the read began"
         elif name == "UserPrompt":
@@ -354,7 +365,7 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
     held, on, gone, used, transfers, mixes = None, None, set(), [], [], []
     spent: set[tuple] = set()             # since the last reload
     before: set[tuple] = set()            # layers the operator says were used up earlier
-    away, read, timer = None, set(), ""   # the place of the plate in the reader, those that have been there, and its timer
+    away, read, timer, is_open = None, set(), "", False   # the place of the plate in the reader, those that have been there, and its timer
     for line in flat:
         name, rest = re.fullmatch(r"(\w+)\((.*)\);", line, re.S).groups()
         a = [x.strip('"') for x in re.findall(r'"[^"]*"|[^,]+', rest)]
@@ -377,14 +388,18 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
             if on is None or (int(a[0]), int(a[1])) != TIP_WASTE:
                 raise EvoError("Tips are dropped but none are on, or not into the waste.")
             on = None
+        elif name == "FACTS":
+            if line not in (reader.door("Open"), reader.door("Close")) or is_open == (line == reader.door("Open")):
+                raise EvoError("The reader's door is opened or closed twice, or it is another step.")
+            is_open = not is_open
         elif name in ("StartTimer", "WaitTimer"):
-            if away is None or timer != ("" if name == "StartTimer" else "on"):
+            if is_open or away is None or timer != ("" if name == "StartTimer" else "on"):
                 raise EvoError("The read is started or waited for at the wrong moment.")
             timer = "on" if name == "StartTimer" else "done"
-        elif name == "Transfer_Rack" and reader.GRID in (int(a[0]), int(a[1])):
+        elif name == "Transfer_Rack" and reader.is_move(a):
             a_, b_ = (int(a[0]), int(a[15]) - 1), (int(a[1]), int(a[17]) - 1)
-            if on is not None:
-                raise EvoError("A plate goes to or from the reader with tips on.")
+            if on is not None or not is_open:
+                raise EvoError("A plate goes to or from the reader with tips on, or with its door closed.")
             if b_ == (reader.GRID, reader.SITE):
                 if away or a_ in read or not at.get(a_, "").startswith("Read Plate 96"):
                     raise EvoError("The reader is not empty, or gets a plate twice, or the wrong one.")
@@ -420,8 +435,8 @@ def follow(flat: list[str], kinds: dict[str, LabwareType], supply: Tips) -> dict
                 held = (held[0], held[1], held[2] - volume)
     if on is not None or (nested and gone != spent):
         raise EvoError("The script leaves tips on, or an empty wafer on the stack.")
-    if away:
-        raise EvoError("The script leaves a plate in the reader.")
+    if away or is_open:
+        raise EvoError("The script leaves a plate in the reader, or its door open.")
     return {"transfers": transfers, "mixes": mixes, "tips": used, "read": [at[x] for x in at if x in read]}
 
 
@@ -466,7 +481,7 @@ def expected_log(flat: list[str], kinds: dict[str, LabwareType]) -> list[tuple]:
             out.append((name[3:].removesuffix("Ditis"), int(a[0]), int(a[1]) - (name == "MCAGetDitis")))
         elif name == "Transfer_Rack":
             out.append(("Wafer", int(a[0]), int(a[15]) - 1, int(a[1]), int(a[17]) - 1, "RoMa"))
-        elif name in ("StartTimer", "WaitTimer"):
+        elif name in ("StartTimer", "WaitTimer", "FACTS"):
             continue
         else:
             place = at[int(a[2]), int(a[3])]
