@@ -164,6 +164,25 @@ probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
   to 8 channels in each pass.
 - A split hides a volume that is simply wrong, so the request has to say what the well holds (`well_max_ul`). Ask for it.
 
+## Pooling: several wells into one
+
+`create_pool_script` writes it, from `picks`, `dest`, `dest_well` and `well_max_ul`. *Untested in EVOware: the steps are
+written, saved by the API and played through by our own reader only.*
+
+- **A new tip for each source well.** Up to 8 picks are drawn in one trip, each on its own channel.
+- **The channels take turns at the pool**, because one tip fits in a deep well (`Carrier.cfg`: 1). *Read.*
+- **The tips must not touch the pool**, or a tip that goes back for a second pass carries the pool into its source. So
+  only a free dispense liquid class is accepted, with 5 mm of air between the full pool and the tip (5 mm is our choice).
+  In `96 Well DeepWell square`, 1200 uL stands 18.8 mm high and the tips dispense at 37.0 mm. *Worked out from the
+  labware list, not measured. That the liquid class uses this height is inferred.* So about 2000 uL is the most here,
+  although the well holds 2200.
+- **The pool is added up before a tip is picked up**, by the helper and again by the script, which stops itself if a
+  changed setting makes the pool too large, a pick too large for its tip, or the mix no smaller than the pool.
+- A pick over the tip size is split in equal passes with the same tip. With 1000 uL tips, picks up to 944.59 uL need none.
+- **The mix** uses a new tip, 5 times, at half the pool or the most the tip takes. That is 600 of 1200 uL with 1000 uL
+  tips, but only 192 uL with 200 uL tips, which may mix poorly. A worklist has no mix step, so `mix` must be false there.
+- Refused: a pool over its well, a source well given twice, a pick above `source_ul` less `dead_ul`, the pool as a source.
+
 ## Liquid classes and tips
 
 - A liquid class covers certain tip types and volume ranges. `Water free

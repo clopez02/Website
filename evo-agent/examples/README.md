@@ -17,6 +17,9 @@ The runs behind these are in [TASKS.md](../TASKS.md). The requests are in
 | `evo-split-volumes.json` | 3 to 2000 uL from `evo-split-volumes-96.csv`, over one transfer, native, same tips for every pass. A2 is a dropout | Ran, match |
 | `evo-split-volumes-12.json` | The same for 12 samples, plate to plate, at most 600 uL a pass | Ran, match |
 | `evo-split-worklist.json` | The same as a worklist | Ran, match |
+| `evo-pool.json` | Six wells into one, 1200 uL, with 1000 uL tips and a final mix | Tested, not run |
+| `evo-pool-split.json` | The same with 200 uL tips, so four picks take two passes | Tested, not run |
+| `evo-pool-worklist.json` | The same as a worklist, without the mix | Tested, not run |
 | `evo-tubes-one-to-one.json` | 20 tubes into a plate, tube 1 to A1, tube 2 to B1 | Ran, match |
 | `evo-tubes-from-file.json` | Tubes into the wells and volumes in `evo-tubes.csv` | Ran, match |
 | `evo-mca-384-dilution.json` | MCA96: four 96 well plates into one 384, 1 in 100, 100 uL total | Ran, 1536 of 1536 dispenses match |

@@ -24,7 +24,7 @@ from threading import Thread
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evo_helper import actions, bridge, intake, mca, reader                                    # noqa: E402
+from evo_helper import actions, bridge, intake, mca, pool, reader                                    # noqa: E402
 from evo_helper.actions import ACTIONS, ActionError, Helper                   # noqa: E402
 from evo_helper.checks import run_checks                                      # noqa: E402
 from evo_helper.csvscript import CSCRIPT, play, read_csv, run_vbs, write_csv_steps    # noqa: E402
@@ -769,6 +769,86 @@ E 17:19:23  0 Line    4 : Dispense
         self.assertEqual(got["moves"], [("Get", 8, 0), ("Dispense", 44, 0, (1, 2), 50.0, 1, "Water free dispense"),
                                         ("Mix", 44, 0, (2, 1), 50.0, 3, "Water free dispense"), ("Drop", 8, 16), ("Wafer", 52, 0, 58, 10, "RoMa")])
         self.assertFalse(got["finished"])
+
+
+class Pooling(unittest.TestCase):
+    """Six source wells into one. Reads this PC's EVOware, saves and runs nothing."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.helper = Helper()
+        if not (cls.helper.config.scripts / "NewScript1.esc").is_file():
+            raise unittest.SkipTest("This PC does not have the worktable.")
+        cls.folder = Path(__file__).parents[1] / "examples"
+
+    def spec(self, **changes):
+        return {**load(self.folder / "evo-pool.json"), **changes}
+
+    def flat(self, spec):
+        steps, plan, done = self.helper.pool_plan(spec)
+        got, stopped = replay(steps, plan, {}, {})
+        return got, plan, done, stopped
+
+    def refused(self, why, **changes):
+        with self.assertRaisesRegex(EvoError, why):
+            self.helper.pool_plan(self.spec(**changes))
+
+    def test_every_pick_is_drawn_once_with_its_own_tip(self):
+        flat, plan, done, stopped = self.flat(self.spec())
+        moved, tips = read_steps_back(flat, plan)
+        self.assertEqual((stopped, tips, len(moved), sum(t.volume_ul for t in moved)), (False, 7, 6, 1200))
+        self.assertEqual({(t.source_pos, t.volume_ul) for t in moved}, {(1, 200), (49, 200), (34, 300), (43, 300), (16, 100), (32, 100)})
+        self.assertEqual({(t.dest, t.dest_pos) for t in moved}, {("Mother Plate 2", 1)})
+        self.assertEqual(pool.one_source_each(pool.step_moves(flat, plan)), [])
+        self.assertEqual(pool.mixes(plan, done), [("Mother Plate 2", 1, 600, 5)])
+
+    def test_one_channel_at_a_time_in_the_pool(self):
+        flat, *_ = self.flat(self.spec())
+        masks = [int(re.match(r"\w+\((\d+)", x)[1]) for x in flat if x.startswith("Dispense(")]
+        self.assertEqual(masks, [1, 2, 4, 8, 16, 32])
+
+    def test_a_pick_over_the_tip_goes_back_with_the_same_tip(self):
+        flat, plan, done, _ = self.flat(load(self.folder / "evo-pool-split.json"))
+        moved, tips = read_steps_back(flat, plan)
+        self.assertEqual((done["passes"], tips, len(moved), sum(t.volume_ul for t in moved)), ([2, 2, 2, 2, 1, 1], 7, 10, 1200))
+        self.assertEqual(run_checks(plan, moved, tips)["problems"], 0)
+        self.assertEqual(pool.one_source_each(pool.step_moves(flat, plan)), [])
+
+    def test_more_picks_than_channels(self):
+        picks = [{"source_well": f"{r}{c}", "volume_ul": 50} for c in (1, 2) for r in "ABCDEFGH"][:11]
+        flat, plan, *_ = self.flat(self.spec(picks=picks))
+        self.assertEqual((len(read_steps_back(flat, plan)[0]), read_steps_back(flat, plan)[1]), (11, 12))
+
+    def test_refused_before_anything_is_written(self):
+        picks = self.spec()["picks"]
+        self.refused("1200 uL, and its well holds 1000", well_max_ul=1000)
+        self.refused("A1 is picked twice", picks=picks + [{"source_well": "A1", "volume_ul": 50}])
+        self.refused("more than the 250 uL", source_ul=300)
+        self.refused("the pool itself", picks=picks + [{"source": "Mother Plate 2", "source_well": "A1", "volume_ul": 50}])
+        self.refused("less than 3 uL", picks=[{"source_well": "A1", "volume_ul": 2}])
+        self.refused("less than the pool", picks=[{"source_well": "A1", "volume_ul": 100}], mix_ul=100)
+        self.refused("free dispense", liquid_class="Water wet contact")
+        self.refused("well_max_ul", well_max_ul=None)
+
+    def test_a_pool_too_close_to_the_tips_is_refused(self):
+        self.refused("mm of air", picks=[{"source_well": w, "volume_ul": 700} for w in ("A1", "B1", "C1")], well_max_ul=2200)
+
+    def test_the_script_stops_itself_when_a_setting_makes_the_pool_too_big(self):
+        steps, plan, _ = self.helper.pool_plan(self.spec())
+        for old, new in (('volPick3,"300"', 'volPick3,"1400"'), ('volWellMax,"2200"', 'volWellMax,"1100"'), ('volMix,"600"', 'volMix,"1200"')):
+            changed = [x.replace(old, new) for x in steps]
+            self.assertNotEqual(changed, steps)
+            flat, stopped = replay(changed, plan, {}, {})
+            self.assertEqual((flat, stopped), ([], True))
+
+    def test_a_tip_in_two_sources_is_found(self):
+        moves = [("get", 1, "", 0), ("aspirate", 1, "P", 1), ("aspirate", 1, "P", 1)]
+        self.assertEqual(pool.one_source_each(moves), [])
+        self.assertEqual(len(pool.one_source_each(moves + [("aspirate", 1, "P", 2)])), 1)
+
+    def test_a_worklist_has_to_say_that_it_does_not_mix(self):
+        with self.assertRaisesRegex(ActionError, "does not mix"):
+            self.helper.create_pool_worklist(self.spec())
 
 
 class ReaderDeck(Offline):

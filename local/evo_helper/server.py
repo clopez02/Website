@@ -7,6 +7,8 @@
                   /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
     POST /actions/create_tube_worklist   {"spec": {..., "racks", "dest", "tubes_csv" or "samples" and "volume_ul"}}
+    POST /actions/create_pool_script     {"spec": {"source", "picks", "dest", "dest_well", "well_max_ul"}}
+    POST /actions/create_pool_worklist   {"spec"}
     POST /actions/create_mca_dilution    {"spec": {"format", "factor", "plates", "roma", "first_tips"}}
     POST /actions/create_method_script  /simulate_method       {"spec": {..., "parts"}}
     POST /actions/recommend_output                                 {"facts": {...}}
@@ -127,7 +129,7 @@ class HelperHandler(BaseHTTPRequestHandler):
         elif verb == "POST" and path.startswith("/actions/"):
             name = path.split("/", 2)[2]
             key = {"check_spec": "spec", "create_worklist": "spec", "create_worklist_script": "spec",
-                   "create_method_script": "spec", "create_tube_worklist": "spec", "create_mca_dilution": "spec", "simulate_method": "spec",
+                   "create_method_script": "spec", "create_tube_worklist": "spec", "create_mca_dilution": "spec", "create_pool_script": "spec", "create_pool_worklist": "spec", "simulate_method": "spec",
                    "create_script": "spec",
                    "create_csv_script": "spec", "recommend_output": "facts", "screen_dilution": "answers"}.get(name)
             if not key:

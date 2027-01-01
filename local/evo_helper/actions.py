@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import intake, mca, reader
+from . import intake, mca, pool, reader
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
@@ -43,6 +43,8 @@ ACTIONS = {
     "create_method_script": "write a native script from parts (normalize from a CSV, volumes over one transfer from a CSV, serial dilution, "
                             "dilute samples by a factor, stamp), with every question in one menu at the start",
     "create_tube_worklist": "write a worklist that moves tubes to a plate, from a file or one to one",
+    "create_pool_script": "write a native script that combines picks from several wells in one well, and mixes it",
+    "create_pool_worklist": "write the same picks as a worklist, without the mix, and a script that runs it",
     "create_mca_dilution": "write a script that dilutes whole plates with the MCA96, into 96 or 384 well plates, "
                            "with the two nested tip scripts it calls",
     "simulate_method": "write a method script, run it on EVOsim, and return the script, a print of it and the results",
@@ -256,6 +258,55 @@ class Helper:
         probe = make_plan({**spec, "transfers": [{"source": x, "source_well": 1, "dest": x, "dest_well": 1, "volume_ul": 1}
                                                 for x in labels]}, self.config)
         return {**spec, "transfers": tube_transfers(spec, probe)}
+
+    def pool_plan(self, spec: dict):
+        """The steps that fill a pool, and the plan of every transfer they make."""
+        plan = make_plan(pool.plan_spec(spec), self.config)
+        steps, done = pool.steps(spec, plan)
+        to = plan.transfers[0]
+        top, tip = pool.height(self.config.database, plan.kind(to.dest).name, done["pool"])
+        if tip - top < pool.CLEARANCE_MM:
+            raise EvoError(f"The pool would stand {top:.1f} mm high, and the tips dispense at {tip:.1f} mm. "
+                           f"They need {pool.CLEARANCE_MM:g} mm of air between them to stay clean.")
+        done["checks"] = [
+            {"name": "pool_volume", "status": "ok", "detail": f"The pool is {done['pool']:g} uL, and its well holds {done['well_max']:g} uL."},
+            {"name": "above_liquid", "status": "ok", "detail": f"The full pool stands {top:.1f} mm high and the tips dispense at {tip:.1f} mm, "
+                                                               "from the heights in EVOware's labware list. Worked out, not measured."},
+            {"name": "source_volumes", "status": "ok" if spec.get("source_ul") is not None else "gap",
+             "detail": f"Every pick is within the {spec['source_ul']} uL in its source well." if spec.get("source_ul") is not None
+             else "Not checked: what the source wells hold was not given."}]
+        return steps, replace(plan, transfers=pool.parts(plan, done)), done
+
+    def _pool_report(self, report: dict, done: dict) -> dict:
+        report["checks"] = [c for c in report["checks"] if c["name"] != "well_volumes"] + done["checks"]
+        report["gaps"] = sum(c["status"] == "gap" for c in report["checks"])
+        return report
+
+    def create_pool_script(self, spec: dict) -> dict:
+        """`picks`, `dest`, `dest_well` and `well_max_ul` take the place of `transfers`."""
+        steps, plan, done = self.pool_plan(spec)
+        steps = [f'Comment("{re.sub(r"[^A-Za-z0-9 ._-]", " ", plan.name)[:60]}");', *steps]
+        steps += [export_step(steps, plan)]
+        flat, stopped = replay(steps, plan, {}, {})
+        report = self._pool_report(run_checks(plan, *read_steps_back(flat, plan)), done)
+        shared = pool.one_source_each(pool.step_moves(flat, plan))
+        report["checks"].append({"name": "one_source_per_tip", "status": "problem" if shared else "ok",
+                                 "detail": shared[0] if shared else "No tip goes into two wells."})
+        report["problems"] += bool(shared)
+        if report["problems"] or stopped:
+            raise ActionError("Not written: " + (" ".join(
+                c["detail"] for c in report["checks"] if c["status"] == "problem") or "the script stops itself."))
+        return self._save(plan, steps, report)
+
+    def create_pool_worklist(self, spec: dict) -> dict:
+        """A worklist cannot hold a Mix step, so the request has to say that the pool is not mixed."""
+        if spec.get("mix", True) is not False:
+            raise ActionError("A worklist does not mix the pool. Ask for the native script, or set mix to false.")
+        _, plan, done = self.pool_plan(spec)
+        rows = [{"source": t.source, "source_well": t.source_pos, "dest": t.dest, "dest_well": t.dest_pos, "volume_ul": t.volume_ul}
+                for t in plan.transfers]
+        out = self.create_worklist_script({k: v for k, v in spec.items() if k not in ("picks", "well_max_ul")} | {"transfers": rows})
+        return self._pool_report(out, done)
 
     def create_mca_dilution(self, spec: dict) -> dict:
         """`roma` (yes or no, from the user), `factor`, `plates`, `format` (96 or 384) and `first_tips`. The deck is this helper's own."""

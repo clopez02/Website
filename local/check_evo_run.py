@@ -30,8 +30,17 @@ if "format" in spec:                  # the MCA96
     print(f"{log.name}: {moves} moves, {'MATCH' if not problems else f'{len(problems)} differences'}", *problems[:10], sep="\n")
     raise SystemExit(bool(problems))
 spec = helper.tube_spec(spec) if "racks" in spec else spec
-mixes = []
-if "parts" in spec:
+mixes, extra = [], []
+if "picks" in spec:
+    from evo_helper import pool
+    _, plan, done = helper.pool_plan(spec)
+    mixes = pool.mixes(plan, done)
+    tips = len(spec["picks"]) + len(mixes)
+    extra = pool.one_source_each(pool.log_moves(log.read_text(encoding="cp1252"), plan))
+    if len(sys.argv) > 3:             # the folder with EVOware's reports of that run
+        from evo_helper.report import compare_exports, read_export
+        extra += compare_exports(plan, [read_export(Path(sys.argv[3]) / f"{x}.CSV") for x in sorted({t.dest for t in plan.transfers})])
+elif "parts" in spec:
     parts, plan = helper.method_plan(spec)
     tips, mixes = sum(p.tips for p in parts), [m for p in parts for m in p.mixes]
 elif "csv" in spec:
@@ -41,7 +50,7 @@ else:
     plan = helper.worklist_plan(helper.expand(spec)[0])
     tips = len(groups(plan.transfers))
 run = read_run(log, plan)
-problems = compare(plan, run, tips, mixes) + ([] if run["finished"] else ["the log has no end of script"])
+problems = compare(plan, run, tips, mixes) + extra + ([] if run["finished"] else ["the log has no end of script"])
 print(f"{run['script']}: {len(run['transfers'])} transfers, {len(run['tips'])} tips, "
       f"{'MATCH' if not problems else f'{len(problems)} differences'}", *problems[:10], sep="\n")
 raise SystemExit(bool(problems))
