@@ -41,3 +41,17 @@ Sent to the EVO, VENUS and MM4 agents for questions before any build.
 Cyrus confirmed: 30 uL per well, 10 copies, one source plate, 2.2 mL deep-well, native.
 Still guesses: all 96 wells, A1 to A1, destinations empty, aqueous, mix first, tip reuse,
 400 uL loaded.
+
+## What the platform agents said (2026-12-31, nothing built)
+
+| | EVO | VENUS | MM4 |
+| --- | --- | --- | --- |
+| Head | MCA96 | 8 x 1000 uL channels; no verified 96 head | VVP96 |
+| Draws per source well | 2 of 160 uL, 5 dispenses each, 10 uL returned | 1, then 10 dispenses | 1, then 10 dispenses |
+| Source mix | 3 x 150 uL | 3 x 500 uL | 3 x 200 uL |
+| Tips | One set of 96 | One pickup of 8 for the run | One set of 96 |
+| Deck | All 11 on deck | All 11 if the carriers reach | All 11 on deck |
+| Blocker | None; deep-well with MCA96 untested | None; reach to confirm | No measured deep-well definition for a real run |
+
+Problems found in VENUS's answer: 500 uL is more than the 400 uL in the well, and 8 tips for
+12 columns carries sample between columns. It needs 96 tips, one fresh set of 8 per column.

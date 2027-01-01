@@ -27,5 +27,18 @@
    guesses until they confirm them. Replays show the same pair. *Cyrus for the pair; the
    marking is proposed.*
 
+## Before the handoff
+
+From the first review by the three platform agents. All *proposed*, until Cyrus reviews them.
+
+10. Many copies from one source: ask whether one aspirate may serve many dispenses, or each
+    copy needs its own. All three agents asked.
+11. Ask for the plate's make and part number. Agents need measured heights before a real run.
+12. Ask whether every plate fits on the deck at once, and whether any are sealed or lidded.
+13. Say "each source well keeps its own tip". "Reuse the same tips" was read by one agent as
+    one set of 8 tips across all 12 columns, which would mix samples.
+14. Check what comes back against the volumes: a mix volume must be less than the well holds.
+15. Leave liquid class, tip size, liquid-level detection and blowout to the platform agents.
+
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.
