@@ -157,6 +157,8 @@ probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
   and before Drop DiTis. Set it to -1 right before each End Loop. The loops then end on their own numbers. *Ran.*
 - EVOware's expressions have no ceiling, so a VBScript gives the number of passes and the last column's tips.
 - **Split in equal parts**, not full loads and a rest: 1500 uL is 2 x 750. A rest can be too small to pipette.
+- **One aspirate for each dispense.** Dispense one fill into several wells or plates only when the user asks for it,
+  because it is less precise (Cyrus, passed on by the coordinator, 2027-01-01).
 - **Reuse tips where the source and destination wells are the same**, such as the passes of one split volume. *Ran, native
   and worklist.* In a worklist, leave out the `W;` until the well is full: EVOware then keeps the tips, and still groups up
   to 8 channels in each pass.
