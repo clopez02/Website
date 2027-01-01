@@ -23,9 +23,9 @@
    30 uL in a large vessel is not unusual. *Cyrus.*
 8. When an answer changes, redo the math, ask again only about what it affects, and show the
    user what moved. *Cyrus, 2026-12-31.*
-9. Show the user the initial prompt next to the final one, updated as they answer. Mark
-   guesses until they confirm them. Replays show the same pair. *Cyrus for the pair; the
-   marking is proposed.*
+9. Once answers are submitted, show a **new prompt** next to the initial one. Write it with the
+   answers folded in, never repeating the old wording or values. List the key features with
+   bold names, and mark guesses until they are confirmed. Replays show the same pair. *Cyrus.*
 
 ## Before the handoff
 
@@ -49,6 +49,9 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 17. **Use the 96 head when the instrument has one and the choice is ours**, because it is
     faster. *Cyrus.* This is for whole-plate work; partial plates and picks need channels or
     per-channel volumes. *The limit is proposed.*
+
+18. **When no questions are left, draw the workflow.** Use a template from `src/diagrams.ts` and
+    the platform's own wording, because platforms do the same step differently. *Cyrus.*
 
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.

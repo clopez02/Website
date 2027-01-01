@@ -123,8 +123,6 @@ $("skip-questions").addEventListener("click", () => {
   run({ skipQuestions: true });
 });
 
-questionsForm.addEventListener("input", showPromptPair);
-
 /** Settled points, then this round's answers. An empty field counts as our best guess. */
 function draftPoints() {
   const points = new Map(current.points.map((p) => [p.topic, p]));
@@ -136,8 +134,9 @@ function draftPoints() {
   return [...points.values()];
 }
 
-function showPromptPair() {
-  PromptPair.render($("prompt-pair"), current.prompt, { summary: current.summary, points: draftPoints() });
+/** Only shown once answers are in: before that there is no new prompt yet. */
+function showNewPrompt(summary) {
+  if (current.points.length) PromptPair.render($("prompt-pair"), current.prompt, { summary, points: current.points });
 }
 
 $("start-over").addEventListener("click", () => {
@@ -171,7 +170,8 @@ async function run({ skipQuestions = false }) {
   setBusy(true);
   questionsForm.hidden = true;
   result.hidden = true;
-  $("prompt-pair").hidden = !current.summary;
+  $("prompt-pair").hidden = true;
+  showNewPrompt("");
   showStatus(
     skipQuestions || current.clarifications.length
       ? "Drafting the workflow. The local model can take a minute or two…"
@@ -188,7 +188,7 @@ async function run({ skipQuestions = false }) {
         heads: current.heads,
         method: current.method,
         clarifications: current.clarifications,
-        final_prompt: current.summary ? { summary: current.summary, points: current.points } : undefined,
+        final_prompt: current.points.length ? { summary: current.summary, points: current.points } : undefined,
         skipQuestions,
       }),
     });
@@ -201,15 +201,18 @@ async function run({ skipQuestions = false }) {
       showStatus(`This doesn't look like a liquid-handling workflow. ${body.understood}`, true);
     } else throw new Error("Unexpected response from the assistant.");
   } catch (err) {
+    $("prompt-pair").hidden = true;
     showStatus(`Could not generate the workflow: ${err.message}`, true);
   } finally {
     setBusy(false);
   }
 }
 
-function showQuestions({ understood, questions }) {
+function showQuestions({ understood, questions, final_prompt: refined }) {
   statusEl.hidden = true;
   current.summary = understood;
+  if (refined) current.points = refined.points;
+  showNewPrompt(understood);
   const list = $("questions");
   list.replaceChildren();
 
@@ -232,7 +235,6 @@ function showQuestions({ understood, questions }) {
         chip.type = "button";
         chip.addEventListener("click", () => {
           input.value = s;
-          showPromptPair();
         });
         chips.append(chip);
       }
@@ -242,7 +244,6 @@ function showQuestions({ understood, questions }) {
   });
 
   questionsForm.hidden = false;
-  showPromptPair();
   questionsForm.querySelector("input")?.focus();
 }
 

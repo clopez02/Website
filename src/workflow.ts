@@ -1,5 +1,6 @@
 import { chatJson, modelName } from "./llm";
-import { TRANSFER_RULES, supplyQuestion, type Supply } from "./logistics";
+import { stampDiagram } from "./diagrams";
+import { TRANSFER_RULES, supplyQuestion, type Transfer } from "./logistics";
 import { workflowToMermaid } from "./mermaid";
 import {
   PLATFORMS,
@@ -29,7 +30,8 @@ export type Assessment = {
   in_scope: boolean;
   understood: string;
   ready: boolean;
-  supply?: Supply;
+  transfer?: Transfer;
+  key_points?: { topic: string; text: string }[];
   questions: Question[];
 };
 
@@ -130,10 +132,22 @@ const ASSESSMENT_SCHEMA = {
     in_scope: { type: "boolean" },
     understood: str,
     ready: { type: "boolean" },
-    supply: {
+    transfer: {
       type: "object",
-      properties: { volume_ul: nullableNum, copies: nullableNum, source_well_max_ul: nullableNum },
-      required: ["volume_ul", "copies", "source_well_max_ul"],
+      properties: {
+        workflow: { type: "string", enum: ["stamp", "other"] },
+        volume_ul: nullableNum,
+        copies: nullableNum,
+        source_well_max_ul: nullableNum,
+        mix_source: { type: ["boolean", "null"] },
+        multi_dispense: { type: ["boolean", "null"] },
+      },
+      required: ["workflow", "volume_ul", "copies", "source_well_max_ul", "mix_source", "multi_dispense"],
+    },
+    key_points: {
+      type: "array",
+      maxItems: 20,
+      items: { type: "object", properties: { topic: text(30), text: text(120) }, required: ["topic", "text"] },
     },
     questions: {
       type: "array",
@@ -151,7 +165,7 @@ const ASSESSMENT_SCHEMA = {
       },
     },
   },
-  required: ["in_scope", "understood", "ready", "supply", "questions"],
+  required: ["in_scope", "understood", "ready", "transfer", "key_points", "questions"],
 };
 
 const PLAN_SCHEMA = {
@@ -216,16 +230,23 @@ function requestBlock(platform: Platform, instrument: Instrument, prompt: string
   return `Target platform: ${PLATFORMS[platform]}\n${describeInstrument(platform, instrument)}\n\nWorkflow request:\n${prompt}${qa}`;
 }
 
+/** Points to reword, including the guesses the requester let stand. */
+function pointsBlock(finalPrompt?: FinalPrompt): string {
+  if (!finalPrompt?.points.length) return "";
+  return `\n\nPoints:\n${finalPrompt.points.map((p) => `- ${p.topic}: ${p.text}${p.guess ? " (assumed)" : ""}`).join("\n")}`;
+}
+
 const ASSESS_SYSTEM = (platform: Platform) => `You are a senior lab automation engineer reviewing a workflow request before anyone writes a liquid-handler method.
 Platform notes: ${PLATFORM_NOTES[platform]}
 
 Tasks:
 1. in_scope: false if the request is not a lab liquid-handling or plate-handling workflow. Then leave questions empty.
-2. understood: restate the workflow in 1-3 plain sentences.
+2. understood: the request rewritten in 1-3 plain sentences, as the requester would have written it with every answer already included. Use corrected values only. Never mention the original wording, a correction, or an old value.
 3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
 4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give a topic of one to three words (e.g. "Liquid", "Destination plates"), why it matters (one short sentence) and 2-4 likely answers as suggestions, with your best guess first.
-5. supply: read these from the request and answers, null when not stated. volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
-6. ready: true when no questions remain.
+5. transfer: read these from the request and answers, null when not stated. workflow is "stamp" only for whole plates copied straight across (A1 to A1), otherwise "other". volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
+6. key_points: when points are listed with the request, return each one with the same topic and its text rewritten as a short fact that fits the rewritten request (e.g. "whoops, I meant 30" becomes "30 µL per well"). Otherwise an empty list.
+7. ready: true when no questions remain.
 
 ${TRANSFER_RULES}`;
 
@@ -244,6 +265,15 @@ Rules:
 - Keep descriptions short (under 15 words) and notes to one or two sentences.
 - Never write one step per well, column or sample: use one loop_start/loop_end block with repeat instead. At most 30 steps.`;
 
+/** The new prompt: the model's rewrite, with our own record of what is still a guess. */
+export function refinePrompt(finalPrompt: FinalPrompt, { understood, key_points }: Assessment): FinalPrompt {
+  const reworded = new Map((key_points ?? []).map((p) => [p.topic.trim().toLowerCase(), p.text.trim()]));
+  return {
+    summary: understood || finalPrompt.summary,
+    points: finalPrompt.points.map((p) => ({ ...p, text: reworded.get(p.topic.trim().toLowerCase()) || p.text })),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Pipeline
 // ---------------------------------------------------------------------------
@@ -254,18 +284,19 @@ export async function assessWorkflow(
   instrument: Instrument,
   prompt: string,
   clarifications: Clarification[],
+  finalPrompt?: FinalPrompt,
 ) {
   const assessment = await chatJson<Assessment>(
     env,
     [
       { role: "system", content: ASSESS_SYSTEM(platform) },
-      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) },
+      { role: "user", content: requestBlock(platform, instrument, prompt, clarifications) + pointsBlock(finalPrompt) },
     ],
     ASSESSMENT_SCHEMA,
-    { maxTokens: 1200 },
+    { maxTokens: 1800 },
   );
   // Settled first: every later answer depends on the volumes being possible.
-  const supply = assessment.in_scope ? supplyQuestion(assessment.supply, clarifications) : null;
+  const supply = assessment.in_scope ? supplyQuestion(assessment.transfer, clarifications) : null;
   if (!supply) return assessment;
   return { ...assessment, ready: false, questions: [supply, ...assessment.questions] };
 }
@@ -277,6 +308,7 @@ export async function planWorkflow(
   prompt: string,
   clarifications: Clarification[],
   finalPrompt?: FinalPrompt,
+  transfer?: Transfer,
 ): Promise<WorkflowSpec> {
   const plan = await chatJson<WorkflowPlan>(
     env,
@@ -297,7 +329,7 @@ export async function planWorkflow(
     request: { prompt, ...(finalPrompt ? { final_prompt: finalPrompt } : {}), clarifications },
     generated_by: { model: modelName(env) },
     ...plan,
-    // Built from the steps rather than written by the model, so it always parses.
-    diagram: { format: "mermaid", source: workflowToMermaid(plan.steps) },
+    // A template when one fits, otherwise drawn from the steps. Never written by the model, so it always parses.
+    diagram: { format: "mermaid", source: stampDiagram(platform, instrument, transfer) ?? workflowToMermaid(plan.steps) },
   };
 }

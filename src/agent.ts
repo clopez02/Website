@@ -1,8 +1,9 @@
 import { Agent } from "agents";
 import { buildHandoffPrompt } from "./handoff";
 import { LlmError } from "./llm";
+import type { Transfer } from "./logistics";
 import { PLATFORMS, isPlatform, parseInstrument } from "./platforms";
-import { assessWorkflow, planWorkflow, type Clarification, type FinalPrompt, type WorkflowSpec } from "./workflow";
+import { assessWorkflow, planWorkflow, refinePrompt, type Clarification, type FinalPrompt, type WorkflowSpec } from "./workflow";
 
 export { PLATFORMS, type Platform } from "./platforms";
 
@@ -55,27 +56,30 @@ export class MethodAgent extends Agent<Env, State> {
     const instrument = parseInstrument(platform, body.heads, body.method);
     if (typeof instrument === "string") return Response.json({ error: instrument }, { status: 400 });
     const clarifications = parseClarifications(body.clarifications);
-    const finalPrompt = parseFinalPrompt(body.final_prompt);
+    let finalPrompt = parseFinalPrompt(body.final_prompt);
 
     try {
       const skip = body.skipQuestions === true || clarifications.length >= MAX_CLARIFICATIONS;
-      if (!skip) {
-        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications);
+      let transfer: Transfer | undefined;
+      // After a skip this still runs when there are guesses, to fold them into the new prompt.
+      if (!skip || finalPrompt) {
+        const assessment = await assessWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt);
         if (!assessment.in_scope) {
           return Response.json({ status: "out_of_scope", understood: assessment.understood });
         }
-        if (!assessment.ready && assessment.questions.length > 0) {
+        if (finalPrompt) finalPrompt = refinePrompt(finalPrompt, assessment);
+        transfer = assessment.transfer;
+        if (!skip && !assessment.ready && assessment.questions.length > 0) {
           return Response.json({
             status: "questions",
             understood: assessment.understood,
             questions: assessment.questions,
+            final_prompt: finalPrompt,
           });
         }
-        // The page's summary predates the last answers, which may have changed it.
-        if (finalPrompt && assessment.understood) finalPrompt.summary = assessment.understood;
       }
 
-      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt);
+      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt, transfer);
       this.setState({ specs: [spec, ...this.savedSpecs()].slice(0, 20) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {
