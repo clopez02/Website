@@ -1336,3 +1336,29 @@ deletes. Run it at the end of a task, not at the end of a week.
 The deeper fix is to stop making them: a new name per run is only
 needed while a tab is open on the old one, so closing the tab is what
 keeps one method to one name.
+
+
+## Closing a tab needs the screen; nothing else does
+
+`Ctrl+F4` closes MM4's active method tab, and pressing it repeatedly
+empties the strip. There is no background route for it: MM4's tab
+strip is custom-drawn, so it is not in the accessibility tree, a
+background click there is refused because it would pull MM4 to the
+front, and `ctrl+F4` has no background key route either. MM4 has a
+ribbon rather than a menu bar, so there is no menu command to call.
+
+So it is the one step that costs a person's screen, and it has to be
+asked for. That settles the workflow:
+
+- **During a task**, a fresh name per run. Tabs pile up; that is fine.
+- **At the end of a task**, `tools/tidy_workspace.py --move` sweeps
+  the copies into `Checkpoints/`, and one sweep of `Ctrl+F4` with the
+  screen borrowed empties the tab strip.
+- **Then the canonical name runs from disk again** -- confirmed
+  2026-12-31: with every tab closed, `AGENT Task11 Driver.met` built
+  as `d8f8c949`, ran, reported the matching stamp, `result=Success`,
+  and `task13_check.py` returned `ok`.
+
+Worth knowing: running a method opens its tab, so even that
+confirming run leaves one behind. The tab strip is empty only until
+the next run.
