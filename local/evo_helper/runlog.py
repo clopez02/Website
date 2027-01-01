@@ -33,7 +33,7 @@ def read_run(path: Path, plan: Plan) -> dict:
     moved: list[Transfer] = []
     racks: dict[int, str] = {}
     wrong_tips = 0
-    tips, mixes = [], []
+    tips, mixes, channels = [], [], []
     names = [m[1] for line in lines if (m := START.search(line))]
     if len(names) != 1:
         raise EvoError(f"{path.name} holds {len(names)} runs, not one.")
@@ -63,8 +63,9 @@ def read_run(path: Path, plan: Plan) -> dict:
         else:
             source, source_well, left = held[tip]
             moved.append(Transfer(source, source_well, label, well, volume, amount[2]))
+            channels.append(tip)
             held[tip] = (source, source_well, left - volume)
-    return {"script": names[0], "transfers": moved, "tips": tips, "mixes": mixes, "wrong_tips": wrong_tips,
+    return {"script": names[0], "transfers": moved, "channels": channels, "tips": tips, "mixes": mixes, "wrong_tips": wrong_tips,
             "finished": _finished(lines)}
 
 

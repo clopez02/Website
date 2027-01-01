@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import intake, mca, pool, reader
+from . import intake, mca, pool, reader, runner
 from .bridge import save_script
 from .checks import run_checks
 from .config import SCRIPT_SUBFOLDER, Config
@@ -30,7 +30,7 @@ from .split import SPLIT_VBS, split_plan
 from .script import loader_steps, read_steps_back, write_steps
 from .tubes import transfers as tube_transfers
 from .worklist import read_gwl, write_gwl
-from .worktable import EvoError, checksum_ok, read_labware, read_steps, read_worktable
+from .worktable import EvoError, checksum_ok, read_labware, read_steps, read_worktable, well_name
 
 ACTIONS = {
     "health": "whether EVOware is on this PC, and which scripts have a worktable to use",
@@ -48,11 +48,16 @@ ACTIONS = {
     "create_mca_dilution": "write a script that dilutes whole plates with the MCA96, into 96 or 384 well plates, "
                            "with the two nested tip scripts it calls",
     "simulate_method": "write a method script, run it on EVOsim, and return the script, a print of it and the results",
+    "simulate": "write one of the scripts that asks nothing, run it on EVOsim through the runner, and compare EVOware's log with the request",
+    "runner_status": "whether the EVOsim runner is ready, busy, or waiting for a person",
     "create_script": "write and check a native EVOware script (.esc) on a copy of a worktable",
     "create_csv_script": "write and check a native script that reads its volumes from a CSV when it runs",
     "get_output": "one output this helper wrote",
     "list_outputs": "everything this helper has written",
 }
+
+#: What `simulate` can write and run. Each asks nothing when it runs.
+SIMULATED = ("create_script", "create_worklist_script", "create_tube_worklist", "create_pool_script", "create_pool_worklist")
 
 #: Starts a script through EVOware's API, and refuses unless EVOware is connected to EVOsim.
 STARTER = Path(__file__).resolve().parents[1] / "start_evo_script.ps1"
@@ -352,6 +357,49 @@ class Helper:
         return self._record(output_id, name, "script", path, report, steps,
                             f"Open {SCRIPT_SUBFOLDER}\\{path.name} in the EVOware Script Editor.")
 
+    def runner_status(self, _: dict | None = None) -> dict:
+        return runner.status(self.config)
+
+    def expected(self, spec: dict) -> tuple:
+        """What a run of this request should do: the plan, its tips, its mixes, and a further check of the log."""
+        more = lambda log: []
+        if "picks" in spec:
+            _, plan, done = self.pool_plan(spec)
+            mixes = pool.mixes(plan, done)
+            more = lambda log: pool.one_source_each(pool.log_moves(log.read_text(encoding="cp1252"), plan))
+            return plan, len(spec["picks"]) + len(mixes), mixes, more
+        plan = self.worklist_plan(self.expand(self.tube_spec(spec) if "racks" in spec else spec)[0])
+        return plan, len(groups(plan.transfers)), [], more
+
+    def simulate(self, request: dict) -> dict:
+        """`action` is one that writes a script, and `spec` is what it takes."""
+        action, spec = request.get("action"), request.get("spec")
+        if action not in SIMULATED or not isinstance(spec, dict):
+            raise ActionError(f"Send an action ({', '.join(SIMULATED)}) and its spec.")
+        state = runner.status(self.config)
+        if state["state"] not in ("ready", "busy"):         # before anything is written
+            raise ActionError(f"The EVOsim runner is not ready ({state['state']}). {state['note'] or 'Start local/evo_runner.ps1 on the PC.'}", 503)
+        script = getattr(self, action)(spec)
+        if script["problems"]:
+            raise ActionError("Not run: the script has problems.")
+        plan, tips, mixes, more = self.expected(spec)
+        twin, began = runner.make_twin(self.config, Path(script["path"]), plan), datetime.now().timestamp()
+        runner.run(self.config, twin)
+        log = self._log(twin.stem, began)
+        got = read_run(log, plan)
+        differences = compare(plan, got, tips, mixes) + more(log) + ([] if got["finished"] else ["the log has no end of script"])
+        reports, seen = [], any(x.startswith("Export(") for x in script["lines"])
+        if seen:
+            reports = [read_export(f) for x in sorted({t.dest for t in plan.transfers}) for f in [self.config.output / f"{x}.CSV"]
+                       if f.is_file() and f.stat().st_mtime >= began]
+        rows = [{"tip": channel, "source": t.source, "source_well": well_name(t.source_pos, plan.kind(t.source)) if t.source_pos else "",
+                 "dest": t.dest, "dest_well": well_name(t.dest_pos, plan.kind(t.dest)), "volume_ul": t.volume_ul} for t, channel in zip(got["transfers"], got["channels"])]
+        script.update(simulated=True, simulated_script=str(twin), run={
+            "log": str(log), "transfers": rows, "tips": len(got["tips"]), "mixes": len(got["mixes"]), "differences": differences,
+            "reports_checked": bool(reports), "report_differences": compare_exports(plan, reports) if reports else []})
+        self._keep()
+        return script
+
     def simulate_method(self, spec: dict) -> dict:
         """The script for the lab, and the results of a twin with the same values that asks nothing."""
         script = self.create_method_script(spec)
@@ -382,12 +430,16 @@ class Helper:
         path = STARTER.parent / "examples" / "evo-dilution-factor.json"
         return {**json.loads(path.read_text(encoding="utf-8")), "total_ul": TOTAL_UL[96], "base_df": BASE_DF}
 
-    def _results(self, parts, plan, script_name: str, began: float) -> dict:
+    def _log(self, script_name: str, began: float) -> Path:
         logs = self.config.database.parent / "AuditTrail" / "log"
         fresh = [p for p in logs.glob("EVO_*.LOG") if p.stat().st_mtime >= began]
         log = next((p for p in fresh if script_name in " ".join(START.findall(p.read_text(encoding="cp1252")))), None)
         if not log:
             raise ActionError("EVOware wrote no log for this run.", 502)
+        return log
+
+    def _results(self, parts, plan, script_name: str, began: float) -> dict:
+        log = self._log(script_name, began)
         got = read_run(log, plan)
         problems = compare(plan, got, sum(p.tips for p in parts), [m for p in parts for m in p.mixes])
         problems += [] if got["finished"] else ["the log has no end of script"]

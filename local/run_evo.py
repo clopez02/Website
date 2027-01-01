@@ -5,6 +5,8 @@
     python run_evo.py script   examples\\evo-stamp-plate.json
     python run_evo.py method   examples\\evo-workcell.json
     python run_evo.py csv      examples\\evo-normalize-csv.json
+    python run_evo.py pool     examples\\evo-pool.json --simulate      (and run it, while evo_runner.ps1 is open)
+    python run_evo.py runner-setup NewScript1.esc                    (once, before evo_runner.ps1)
 """
 from __future__ import annotations
 
@@ -13,6 +15,8 @@ import json
 from pathlib import Path
 
 from evo_helper.actions import ActionError, Helper
+from evo_helper.plan import worktable_path
+from evo_helper.runner import make_warm_up
 from evo_helper.worktable import EvoError
 
 
@@ -41,10 +45,29 @@ def load(path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method", "tubes", "mca", "pool", "pool-worklist", "simulate"])
+    parser.add_argument("kind", choices=["worklist", "run-worklist", "script", "csv", "method", "tubes", "mca", "pool", "pool-worklist", "simulate", "runner-setup"])
     parser.add_argument("spec", type=Path)
+    parser.add_argument("--simulate", action="store_true")
     args = parser.parse_args()
+    if args.kind == "runner-setup":
+        helper = Helper()
+        print(make_warm_up(helper.config, worktable_path(str(args.spec), helper.config)))
+        return 0
     helper, spec = Helper(), load(args.spec)
+    if args.simulate:
+        actions = {"script": "create_script", "run-worklist": "create_worklist_script", "tubes": "create_tube_worklist",
+                   "pool": "create_pool_script", "pool-worklist": "create_pool_worklist"}
+        try:
+            done = helper.simulate({"action": actions.get(args.kind, args.kind), "spec": spec})
+        except (ActionError, EvoError) as exc:
+            print(f"error: {exc}")
+            return 1
+        for t in done["run"]["transfers"]:
+            print(f"tip {t['tip']}: {t['source']} {t['source_well']} to {t['dest']} {t['dest_well']}, {t['volume_ul']:g} uL")
+        wrong = done["run"]["differences"] + done["run"]["report_differences"]
+        print(done["simulated_script"], done["run"]["log"], f"{done['run']['tips']} tips, {done['run']['mixes']} mixes, "
+              f"reports {'checked' if done['run']['reports_checked'] else 'not exported'}", "MATCH" if not wrong else "DIFFERENT", *wrong, sep="\n")
+        return 1 if wrong else 0
     for q in helper.check_spec(spec)["missing"] if "transfers" in spec else []:
         print(f"need {q['field']}: {q['question']} {', '.join(q['suggestions'])}")
     try:

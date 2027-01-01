@@ -1,8 +1,8 @@
 # EVO helper
 
 Writes EVOware worklists and native scripts on this PC, and checks them. It
-**never signs in to EVOware and never runs a script**; there is no simulate
-action yet. What it knows about EVOware, and how, is in
+**runs scripts on EVOsim only**, and never signs in by itself: a person starts
+`evo_runner.ps1` and presses the arrow in EVOware's sign-in box. What it knows about EVOware, and how, is in
 [evo-agent/PLAYBOOK.md](../../evo-agent/PLAYBOOK.md).
 
 ```powershell
@@ -36,6 +36,8 @@ The script keeps the CSV's full path, in its `csvPath` step.
 | `create_csv_script` | The same, but the script reads its volumes from a CSV when it runs, through `csv_volumes.vbs`, and asks for the number of samples |
 | `create_worklist_script` | Writes a worklist and the script that loads and runs it |
 | `create_method_script` | Builds a method from parts (normalize from a CSV, serial dilution, stamp), with every question at the start. Several parts become subroutines of one parent script |
+| `simulate` | Writes a script, runs a copy on EVOsim through the runner, and compares EVOware's log with the request |
+| `runner_status` (`GET /runner`) | Whether the runner is ready, busy, stuck, closed, or waiting for a person |
 | `list_outputs`, `get_output` | What this helper wrote |
 
 - It binds to `127.0.0.1` and refuses web origins other than the local site.

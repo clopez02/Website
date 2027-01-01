@@ -2,7 +2,7 @@
 
     python -m evo_helper.server             # http://127.0.0.1:8767
 
-    GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>   /templates/dilution
+    GET  /health   /actions   /worktables/<script.esc>   /outputs   /outputs/<id>   /templates/dilution   /runner
     POST /actions/check_spec  /create_worklist  /create_script
                   /create_worklist_script          {"spec": {...}}
     POST /actions/create_csv_script            {"spec": {..., "csv", "source", "dest"}}
@@ -11,6 +11,7 @@
     POST /actions/create_pool_worklist   {"spec"}
     POST /actions/create_mca_dilution    {"spec": {"format", "factor", "plates", "roma", "first_tips"}}
     POST /actions/create_method_script  /simulate_method       {"spec": {..., "parts"}}
+    POST /actions/simulate                                         {"request": {"action": "create_...", "spec": {...}}}
     POST /actions/recommend_output                                 {"facts": {...}}
     POST /actions/screen_dilution      {"answers": {"head", "roma", "plates", "samples", "reads", "dilution_factor", "start"}}
 
@@ -100,7 +101,7 @@ class HelperHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/") or "/"
         try:
             # A simulation takes minutes. It has its own lock, so /health still answers meanwhile.
-            with self.sim_lock if path == "/actions/simulate_method" else self.lock:
+            with self.sim_lock if path in ("/actions/simulate_method", "/actions/simulate") else self.lock:
                 payload = self._dispatch(verb, path)
             self._send(200, payload)
         except ActionError as exc:
@@ -118,6 +119,8 @@ class HelperHandler(BaseHTTPRequestHandler):
                 return h.health()
             if path == "/actions":
                 return {"actions": ACTIONS}
+            if path == "/runner":
+                return h.runner_status()
             if path == "/outputs":
                 return h.list_outputs()
             if path.startswith("/outputs/"):
@@ -130,7 +133,7 @@ class HelperHandler(BaseHTTPRequestHandler):
             name = path.split("/", 2)[2]
             key = {"check_spec": "spec", "create_worklist": "spec", "create_worklist_script": "spec",
                    "create_method_script": "spec", "create_tube_worklist": "spec", "create_mca_dilution": "spec", "create_pool_script": "spec", "create_pool_worklist": "spec", "simulate_method": "spec",
-                   "create_script": "spec",
+                   "create_script": "spec", "simulate": "request",
                    "create_csv_script": "spec", "recommend_output": "facts", "screen_dilution": "answers"}.get(name)
             if not key:
                 raise ActionError(f"No such action. This helper does: {', '.join(ACTIONS)}.", 404)

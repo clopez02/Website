@@ -223,10 +223,21 @@ dispense height: 37.0 mm above the bottom in `96 Well DeepWell square`, but only
   - The sign-in box, once for each time EVOware starts.
   - "System initialization required", at the first run after that. Later runs did not ask.
   - "Labware information overwritten ... Grid: 1 ... Device: Sunrise", at the start of every run on `NewScript1.esc`. The
-    Sunrise reader is switched on and takes grid 1, where that worktable has its tips. A one-line script on a deck that
-    keeps grid 1 for the reader ran without a click, and the same line on `NewScript1.esc` opened the box. So a deck for
-    runs without a person must not use grid 1 for anything else.
-  - Not tested: how long EVOware stays signed in. It has locked itself before.
+    Sunrise reader is switched on and claims grid 1, where that worktable has its tips. Taking the reader out of the
+    worktable's device list does not help. An empty grid 1 does.
+  - "Change DiTi labware!", when the racks are used up. EVOware counts tips across runs, and
+    `Set_DITI_Counter2("<type>","<grid>","<site>","<position>",0);` sets the count, with the site from 1.
+- **The runner** (`local/evo_runner.ps1`) keeps EVOware open on EVOsim, so that runs need nobody. *Ran, 2026-12-31: five
+  runs in a row after one sign-in, `EVO_20261231_203603` to `_204328`. No button was pressed, and the four that were compared
+  match. The first run's caller had stopped waiting, so that one was not compared.* How long EVOware stays signed in is being tested.
+  - Once: `python run_evo.py runner-setup NewScript1.esc`. After each start of the PC: start the runner, press the arrow in
+    the sign-in box and OK on "System initialization required". It types no password and changes no setting.
+  - The `simulate` action writes a script, makes a copy for the simulator, runs it and compares EVOware's log with the
+    request. The copy has the same steps. Its first step sets the racks to full, and grid 1 is empty. Tips that stood on
+    grid 1 take the place of a carrier that the script does not use, so the tip positions in the log can differ from the lab script.
+  - Refused: a script that asks a question or has a User Prompt, one with subroutines (so not the MCA96 methods yet), one
+    that was changed after the helper checked it, and one that needs grid 1 when no other carrier is free.
+  - It stops when EVOsim or EVOware closes. It says "stuck" when EVOware logs nothing for 7 minutes, which means a message is open.
 - **Closing the start-up menu with its X does not cancel.** The script starts with the
   values shown. *Ran.*
 - **EVOware can hang while loading the next script.** Once, after a long run, it used a full core for 3.5 minutes and

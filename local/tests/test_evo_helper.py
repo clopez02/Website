@@ -1107,9 +1107,14 @@ class Http(Offline):
         self.assertEqual(self.call("/templates/other")[0], 404)
 
     def test_nothing_runs_a_script(self):
-        for name in ("run", "simulate", "start", "logon"):
+        for name in ("run", "start", "logon"):
             self.assertEqual(self.call(f"/actions/{name}", {})[0], 404)
-            self.assertFalse(any(name in a for a in ACTIONS if a != "simulate_method"))    # EVOsim only
+        self.assertEqual({a for a in ACTIONS if re.search("run|simulate|start|logon", a)}, {"simulate", "simulate_method", "runner_status"})
+        # Both ways to run look in EVOware's log for EVOsim before they start anything.
+        for file in ("evo_runner.ps1", "start_evo_script.ps1"):
+            text = (Path(bridge.__file__).parents[1] / file).read_text(encoding="utf-8-sig")
+            first = text.index("Invoke-Script $warmUp") if "runner" in file else text.index("$evo.StartScript(")
+            self.assertLess(text.index("dongle type3D SIM found"), first)
         code = [l for l in Path(bridge.__file__).with_name("script_api.ps1").read_text().splitlines()
                 if not l.startswith("#")]
         self.assertNotRegex("\n".join(code), r"(?i)logon|StartScript|PrepareScript|SystemClass|ExecuteScript")
