@@ -37,7 +37,7 @@ API, at `/agents/method-agent/<instance>`:
 
 | Request | Response |
 | --- | --- |
-| `POST {prompt, platform, heads, method?, clarifications?: [{question, answer}], skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
+| `POST {prompt, platform, heads, method?, clarifications?: [{question, answer}], final_prompt?: {summary, points: [{topic, text, guess}]}, skipQuestions?: bool}` | `{status: "questions", understood, questions}`, `{status: "spec", spec, handoffPrompt}`, or `{status: "out_of_scope", understood}` |
 | `GET` | Platforms and the instance's recent specs |
 | `GET ?spec=<id>` | The spec JSON |
 | `GET ?spec=<id>&format=prompt` | The Claude Code brief, as Markdown |

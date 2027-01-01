@@ -16,7 +16,13 @@ import {
 
 export type Clarification = { question: string; answer: string };
 
-export type Question = { id: string; question: string; why: string; suggestions: string[] };
+export type Question = { id: string; topic: string; question: string; why: string; suggestions: string[] };
+
+/**
+ * What we think the requester means, built up as they answer. `guess` marks a
+ * point they have not confirmed. Shown next to their own prompt, and in replays.
+ */
+export type FinalPrompt = { summary: string; points: { topic: string; text: string; guess: boolean }[] };
 
 /** Step 1 output: is the request in scope, and is it complete enough to plan? */
 export type Assessment = {
@@ -100,7 +106,7 @@ export type WorkflowSpec = {
   platform: { id: Platform; name: string };
   /** Missing on specs saved before the form asked for it. */
   instrument?: Instrument & { warnings: string[] };
-  request: { prompt: string; clarifications: Clarification[] };
+  request: { prompt: string; final_prompt?: FinalPrompt; clarifications: Clarification[] };
   generated_by: { model: string };
   diagram: { format: "mermaid"; source: string };
 } & WorkflowPlan;
@@ -136,11 +142,12 @@ const ASSESSMENT_SCHEMA = {
         type: "object",
         properties: {
           id: str,
+          topic: text(30),
           question: str,
           why: str,
           suggestions: { type: "array", items: str, maxItems: 4 },
         },
-        required: ["id", "question", "why", "suggestions"],
+        required: ["id", "topic", "question", "why", "suggestions"],
       },
     },
   },
@@ -216,7 +223,7 @@ Tasks:
 1. in_scope: false if the request is not a lab liquid-handling or plate-handling workflow. Then leave questions empty.
 2. understood: restate the workflow in 1-3 plain sentences.
 3. Check the request for what a method author needs: labware for every source and destination (plate format, tubes, troughs), volumes, liquids and their type (aqueous, viscous, volatile, cells), sample count and well pattern, tip type and when tips change, mixing, incubation or timing, and any other devices (reader, shaker, heater, centrifuge).
-4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give why it matters (one short sentence) and 2-4 likely answers as suggestions, with your best guess first.
+4. questions: ask at most 5 short, specific questions, only about gaps that would change the method. Do not ask about things a reasonable default covers; those become assumptions later. Do not repeat a question that already has an answer, and do not ask which heads, gripper or method type to use: they are given. For each, give a topic of one to three words (e.g. "Liquid", "Destination plates"), why it matters (one short sentence) and 2-4 likely answers as suggestions, with your best guess first.
 5. supply: read these from the request and answers, null when not stated. volume_ul per well per copy, copies drawn from the same source wells (1 when several source plates share them), source_well_max_ul. Do not calculate anything, and do not ask whether the source holds enough: that is checked separately.
 6. ready: true when no questions remain.
 
@@ -269,6 +276,7 @@ export async function planWorkflow(
   instrument: Instrument,
   prompt: string,
   clarifications: Clarification[],
+  finalPrompt?: FinalPrompt,
 ): Promise<WorkflowSpec> {
   const plan = await chatJson<WorkflowPlan>(
     env,
@@ -286,7 +294,7 @@ export async function planWorkflow(
     created_at: new Date().toISOString(),
     platform: { id: platform, name: PLATFORMS[platform] },
     instrument: { ...instrument, warnings: instrumentWarnings(platform, instrument, plan.steps) },
-    request: { prompt, clarifications },
+    request: { prompt, ...(finalPrompt ? { final_prompt: finalPrompt } : {}), clarifications },
     generated_by: { model: modelName(env) },
     ...plan,
     // Built from the steps rather than written by the model, so it always parses.

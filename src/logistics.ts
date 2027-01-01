@@ -37,6 +37,7 @@ export function supplyQuestion(supply: Supply | undefined, answered: Clarificati
   const plates = Math.ceil(copies / Math.max(1, Math.floor(max / volume)));
   return {
     id: "supply",
+    topic: "Volumes",
     question,
     why: stated ? `You said the source wells hold ${max} µL.` : `A typical 96 deep-well plate holds ${max} µL in each well.`,
     suggestions: [

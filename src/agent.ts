@@ -2,7 +2,7 @@ import { Agent } from "agents";
 import { buildHandoffPrompt } from "./handoff";
 import { LlmError } from "./llm";
 import { PLATFORMS, isPlatform, parseInstrument } from "./platforms";
-import { assessWorkflow, planWorkflow, type Clarification, type WorkflowSpec } from "./workflow";
+import { assessWorkflow, planWorkflow, type Clarification, type FinalPrompt, type WorkflowSpec } from "./workflow";
 
 export { PLATFORMS, type Platform } from "./platforms";
 
@@ -19,7 +19,7 @@ const MAX_CLARIFICATIONS = 10;
 /**
  * Turns a plain-language workflow into a reviewed, structured spec.
  *
- * POST { prompt, platform, heads, method?, clarifications?, skipQuestions? }
+ * POST { prompt, platform, heads, method?, clarifications?, final_prompt?, skipQuestions? }
  *   -> { status: "questions", understood, questions }   more information needed
  *   -> { status: "spec", spec, handoffPrompt }           plan ready for handoff
  *   -> { status: "out_of_scope", understood }            not a liquid-handling workflow
@@ -36,7 +36,7 @@ export class MethodAgent extends Agent<Env, State> {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
     }
 
-    let body: { prompt?: unknown; platform?: unknown; heads?: unknown; method?: unknown; clarifications?: unknown; skipQuestions?: unknown };
+    let body: { prompt?: unknown; platform?: unknown; heads?: unknown; method?: unknown; clarifications?: unknown; final_prompt?: unknown; skipQuestions?: unknown };
     try {
       body = await request.json();
     } catch {
@@ -55,6 +55,7 @@ export class MethodAgent extends Agent<Env, State> {
     const instrument = parseInstrument(platform, body.heads, body.method);
     if (typeof instrument === "string") return Response.json({ error: instrument }, { status: 400 });
     const clarifications = parseClarifications(body.clarifications);
+    const finalPrompt = parseFinalPrompt(body.final_prompt);
 
     try {
       const skip = body.skipQuestions === true || clarifications.length >= MAX_CLARIFICATIONS;
@@ -70,9 +71,11 @@ export class MethodAgent extends Agent<Env, State> {
             questions: assessment.questions,
           });
         }
+        // The page's summary predates the last answers, which may have changed it.
+        if (finalPrompt && assessment.understood) finalPrompt.summary = assessment.understood;
       }
 
-      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications);
+      const spec = await planWorkflow(this.env, platform, instrument, prompt, clarifications, finalPrompt);
       this.setState({ specs: [spec, ...this.savedSpecs()].slice(0, 20) });
       return Response.json({ status: "spec", spec, handoffPrompt: buildHandoffPrompt(spec) });
     } catch (err) {
@@ -122,4 +125,16 @@ function parseClarifications(value: unknown): Clarification[] {
     )
     .slice(0, MAX_CLARIFICATIONS)
     .map((c) => ({ question: c.question.slice(0, MAX_ANSWER), answer: c.answer.trim().slice(0, MAX_ANSWER) }));
+}
+
+function parseFinalPrompt(value: unknown): FinalPrompt | undefined {
+  const { summary, points } = (value ?? {}) as { summary?: unknown; points?: unknown };
+  if (typeof summary !== "string" || !summary.trim() || !Array.isArray(points)) return undefined;
+  return {
+    summary: summary.trim().slice(0, MAX_PROMPT),
+    points: points
+      .filter((p) => typeof p?.topic === "string" && typeof p?.text === "string" && p.text.trim() !== "")
+      .slice(0, 2 * MAX_CLARIFICATIONS)
+      .map((p) => ({ topic: p.topic.slice(0, MAX_ANSWER), text: p.text.trim().slice(0, MAX_ANSWER), guess: p.guess === true })),
+  };
 }

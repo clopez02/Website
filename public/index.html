@@ -6,6 +6,7 @@
   <title>Lab Automation Methods</title>
   <meta name="description" content="Lab automation consulting and an AI assistant that turns workflow descriptions into liquid-handler methods.">
   <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/prompts.js" defer></script>
   <script src="/js/runs.js" defer></script>
   <script src="/js/evo.js" defer></script>
   <script src="/js/main.js" defer></script>
@@ -75,9 +76,10 @@
 
       <p id="agent-status" class="agent-status" aria-live="polite" hidden></p>
 
+      <div id="prompt-pair" class="prompt-pair" hidden></div>
+
       <form id="questions-form" class="agent-panel" hidden>
         <h3>A few questions first</h3>
-        <p id="understood" class="muted"></p>
         <div id="questions"></div>
         <div class="actions">
           <button class="button" type="submit">Submit answers</button>
@@ -141,6 +143,7 @@
 
         <h4>What was asked for</h4>
         <blockquote id="run-prompt" class="prompt-quote"></blockquote>
+        <div id="run-prompt-pair" class="prompt-pair" hidden></div>
         <ul id="run-clarifications" class="clarifications"></ul>
 
         <details id="run-spec-box" class="spec-box">

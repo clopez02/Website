@@ -12,6 +12,13 @@ const TARGET_OUTPUT: Record<Platform, string> = {
   "dd-method-manager": "a Method Manager method for the Lynx, with its deck layout and liquid handling parameters",
 };
 
+/** The refined prompt, with the points the requester never confirmed marked. */
+function finalPromptText({ request: { final_prompt: final } }: WorkflowSpec): string {
+  if (!final) return "";
+  const points = final.points.map((p) => `- ${p.topic}: ${p.text}${p.guess ? " (our guess, not confirmed)" : ""}`);
+  return `\nWhat we understood: ${final.summary}\n${points.join("\n")}\n`;
+}
+
 /** Markdown brief for Claude Code. The spec JSON is the source of truth; this frames it. */
 export function buildHandoffPrompt(spec: WorkflowSpec): string {
   const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "- None");
@@ -24,6 +31,8 @@ The attached \`workflow-spec.json\` (schema \`${spec.schema}\`) is the source of
 ## Workflow
 **${spec.title}**: ${spec.summary}
 
+What the requester typed: ${spec.request.prompt}
+${finalPromptText(spec)}
 ## Instrument and method type
 ${spec.instrument ? describeInstrument(spec.platform.id, spec.instrument) : "Not given. Ask which heads the instrument has."}
 

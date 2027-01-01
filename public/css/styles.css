@@ -145,3 +145,14 @@ a { color: var(--accent); }
 .notice h4 { margin: 0 0 0.3rem; }
 .notice ul { margin: 0; padding-left: 1.2rem; }
 .chip-tag { margin-right: 0.4rem; font-weight: 600; color: var(--accent); }
+
+/* The first prompt next to the one we think they mean. */
+.prompt-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.prompt-pair[hidden] { display: none; }
+.prompt-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+.prompt-card.final { border-color: var(--accent); }
+.prompt-card h4 { margin: 0 0 0.4rem; }
+.prompt-card p { margin: 0 0 0.5rem; }
+.prompt-points { margin: 0; padding-left: 1.1rem; }
+.prompt-points .guess { color: var(--muted); }
+.guess-tag { margin-left: 0.5rem; font-size: 0.75rem; border: 1px dashed var(--border); border-radius: 999px; padding: 0.05rem 0.5rem; white-space: nowrap; }

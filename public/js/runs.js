@@ -210,6 +210,10 @@ const MethodRuns = (() => {
       quote.textContent = prompt || "This run was not recorded with the prompt it came from.";
       quote.classList.toggle("muted", !prompt);
     }
+    const final = request.final_prompt;
+    $("run-prompt-pair").hidden = !final;
+    if (quote) quote.hidden = Boolean(final);
+    if (final) PromptPair.render($("run-prompt-pair"), (request.prompt || "").trim(), final);
     const list = $("run-clarifications");
     if (!list) return;
     const answered = (request.clarifications || []).filter((c) => c && (c.question || c.answer));

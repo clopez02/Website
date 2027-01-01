@@ -103,12 +103,14 @@ form.addEventListener("submit", (event) => {
     heads: checkedValues("heads"),
     method: data.method,
     clarifications: [],
+    points: [],
   };
   run({});
 });
 
 questionsForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  current.points = draftPoints();
   for (const field of questionsForm.querySelectorAll("input[data-question]")) {
     const answer = field.value.trim();
     if (answer) current.clarifications.push({ question: field.dataset.question, answer });
@@ -116,13 +118,34 @@ questionsForm.addEventListener("submit", (event) => {
   run({});
 });
 
-$("skip-questions").addEventListener("click", () => run({ skipQuestions: true }));
+$("skip-questions").addEventListener("click", () => {
+  current.points = draftPoints();
+  run({ skipQuestions: true });
+});
+
+questionsForm.addEventListener("input", showPromptPair);
+
+/** Settled points, then this round's answers. An empty field counts as our best guess. */
+function draftPoints() {
+  const points = new Map(current.points.map((p) => [p.topic, p]));
+  for (const field of questionsForm.querySelectorAll("input[data-question]")) {
+    const answer = field.value.trim();
+    const text = answer || field.dataset.guess;
+    if (text) points.set(field.dataset.topic, { topic: field.dataset.topic, text, guess: !answer });
+  }
+  return [...points.values()];
+}
+
+function showPromptPair() {
+  PromptPair.render($("prompt-pair"), current.prompt, { summary: current.summary, points: draftPoints() });
+}
 
 $("start-over").addEventListener("click", () => {
   current = null;
   $("run-live").hidden = true;
   result.hidden = true;
   questionsForm.hidden = true;
+  $("prompt-pair").hidden = true;
   statusEl.hidden = true;
   $("prompt").focus();
 });
@@ -148,6 +171,7 @@ async function run({ skipQuestions = false }) {
   setBusy(true);
   questionsForm.hidden = true;
   result.hidden = true;
+  $("prompt-pair").hidden = !current.summary;
   showStatus(
     skipQuestions || current.clarifications.length
       ? "Drafting the workflow. The local model can take a minute or two…"
@@ -158,7 +182,15 @@ async function run({ skipQuestions = false }) {
     const res = await fetch(AGENT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...current, skipQuestions }),
+      body: JSON.stringify({
+        prompt: current.prompt,
+        platform: current.platform,
+        heads: current.heads,
+        method: current.method,
+        clarifications: current.clarifications,
+        final_prompt: current.summary ? { summary: current.summary, points: current.points } : undefined,
+        skipQuestions,
+      }),
     });
     const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (!res.ok || body.error) throw new Error(body.error || `HTTP ${res.status}`);
@@ -177,7 +209,7 @@ async function run({ skipQuestions = false }) {
 
 function showQuestions({ understood, questions }) {
   statusEl.hidden = true;
-  $("understood").textContent = understood ? `Here's what I understood: ${understood}` : "";
+  current.summary = understood;
   const list = $("questions");
   list.replaceChildren();
 
@@ -188,6 +220,8 @@ function showQuestions({ understood, questions }) {
     label.htmlFor = inputId;
     const input = Object.assign(document.createElement("input"), { type: "text", id: inputId });
     input.dataset.question = q.question;
+    input.dataset.topic = q.topic || q.question;
+    input.dataset.guess = q.suggestions?.[0] ?? "";
     wrap.append(label, el("p", "why", q.why), input);
 
     if (q.suggestions?.length) {
@@ -196,7 +230,10 @@ function showQuestions({ understood, questions }) {
         const chip = el("button", "chip", s);
         if (n === 0) chip.prepend(el("span", "chip-tag", "Best guess"));
         chip.type = "button";
-        chip.addEventListener("click", () => (input.value = s));
+        chip.addEventListener("click", () => {
+          input.value = s;
+          showPromptPair();
+        });
         chips.append(chip);
       }
       wrap.append(chips);
@@ -205,6 +242,7 @@ function showQuestions({ understood, questions }) {
   });
 
   questionsForm.hidden = false;
+  showPromptPair();
   questionsForm.querySelector("input")?.focus();
 }
 
@@ -213,6 +251,8 @@ async function showSpec({ spec, handoffPrompt }) {
   lastHandoff = handoffPrompt;
   statusEl.hidden = true;
 
+  const final = spec.request.final_prompt;
+  if (final) PromptPair.render($("prompt-pair"), spec.request.prompt, final);
   $("result-title").textContent = spec.title;
   $("result-summary").textContent = spec.summary;
   fillList($("result-assumptions"), spec.assumptions);
