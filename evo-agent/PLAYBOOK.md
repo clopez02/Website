@@ -229,7 +229,10 @@ dispense height: 37.0 mm above the bottom in `96 Well DeepWell square`, but only
     `Set_DITI_Counter2("<type>","<grid>","<site>","<position>",0);` sets the count, with the site from 1.
 - **The runner** (`local/evo_runner.ps1`) keeps EVOware open on EVOsim, so that runs need nobody. *Ran, 2026-12-31: five
   runs in a row after one sign-in, `EVO_20261231_203603` to `_204328`. No button was pressed, and the four that were compared
-  match. The first run's caller had stopped waiting, so that one was not compared.* How long EVOware stays signed in is being tested.
+  match. The first run's caller had stopped waiting, so that one was not compared.* **Open question: the idle lock.**
+  After the last run EVOware sat idle from 20:45, and at 21:21 its log has another sign-in by `agent`, so it had most likely locked itself.
+  The runner was still answering. EVOsim was closed at 21:24, before the next job, so it is not known whether a run starts while
+  EVOware is locked. Do not keep it awake with dummy runs: the lock is a security setting, so changing it is Cyrus's choice.
   - Once: `python run_evo.py runner-setup NewScript1.esc`. After each start of the PC: start the runner, press the arrow in
     the sign-in box and OK on "System initialization required". It types no password and changes no setting.
   - The `simulate` action writes a script, makes a copy for the simulator, runs it and compares EVOware's log with the
