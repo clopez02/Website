@@ -166,15 +166,15 @@ probe scripts (`EvoAgent\cnt-A` to `cnt-G`, `cnt-W1`) and task 12.
 
 ## Pooling: several wells into one
 
-`create_pool_script` writes it, from `picks`, `dest`, `dest_well` and `well_max_ul`. *Untested in EVOware: the steps are
-written, saved by the API and played through by our own reader only.*
+`create_pool_script` writes it, from `picks`, `dest`, `dest_well` and `well_max_ul`. *Ran on EVOsim three ways
+on 2026-12-31, and every log matches: 1000 uL tips, 200 uL tips with splits, and a worklist.*
 
 - **A new tip for each source well.** Up to 8 picks are drawn in one trip, each on its own channel.
 - **The channels take turns at the pool**, because one tip fits in a deep well (`Carrier.cfg`: 1). *Read.*
 - **The tips must not touch the pool**, or a tip that goes back for a second pass carries the pool into its source. So
   only a free dispense liquid class is accepted, with 5 mm of air between the full pool and the tip (5 mm is our choice).
-  In `96 Well DeepWell square`, 1200 uL stands 18.8 mm high and the tips dispense at 37.0 mm. *Worked out from the
-  labware list, not measured. That the liquid class uses this height is inferred.* So about 2000 uL is the most here,
+  In `96 Well DeepWell square`, 1200 uL stands 18.8 mm high and the tips dispense at 37.0 mm. *The
+  tip height is confirmed by the arm commands in the log. The liquid height is worked out from the well's area.* So about 2000 uL is the most here,
   although the well holds 2200.
 - **The pool is added up before a tip is picked up**, by the helper and again by the script, which stops itself if a
   changed setting makes the pool too large, a pick too large for its tip, or the mix no smaller than the pool.
@@ -182,6 +182,18 @@ written, saved by the API and played through by our own reader only.*
 - **The mix** uses a new tip, 5 times, at half the pool or the most the tip takes. That is 600 of 1200 uL with 1000 uL
   tips, but only 192 uL with 200 uL tips, which may mix poorly. A worklist has no mix step, so `mix` must be false there.
 - Refused: a pool over its well, a source well given twice, a pick above `source_ul` less `dead_ul`, the pool as a source.
+
+## Cherry picks
+
+`local/cherry_pick.py` builds one from a workflow spec, and reads it back from the log. Scattered wells are drawn one
+channel at a time. If the destination wells follow each other down a column, all tips dispense in one step, also with
+different volumes. *Ran: 6 aspirates, 1 dispense, `EVO_20261231_202547`.* EVOsim has no liquid, so the log shows that level
+detection was used (`C5,MDT`, once for each aspirate), not that it finds liquid.
+
+**Heights in `Carrier.cfg`** (sixth field of a `15;` line, 0.1 mm, larger is lower): bottom / start / dispense / travel.
+*Confirmed against the arm commands in two logs, with the height of the carrier taken off.* A free dispense is at the
+dispense height: 37.0 mm above the bottom in `96 Well DeepWell square`, but only 7.6 mm in `96 Well Microplate`, where
+300 uL stands about 9.0 mm high. So the last of 300 uL goes in below the surface there.
 
 ## Liquid classes and tips
 
@@ -207,6 +219,14 @@ written, saved by the API and played through by our own reader only.*
 
 - **Scripts with start-up questions can be run through the API too.** `StartScript` opens the question window, a person or
   the agent presses OK, and the run goes on. The four dilution scripts handed over ran this way, and all match. *Ran.*
+- **What still needs a person, and what does not.** *Ran, 2026-12-31: six scripts from one sign-in.*
+  - The sign-in box, once for each time EVOware starts.
+  - "System initialization required", at the first run after that. Later runs did not ask.
+  - "Labware information overwritten ... Grid: 1 ... Device: Sunrise", at the start of every run on `NewScript1.esc`. The
+    Sunrise reader is switched on and takes grid 1, where that worktable has its tips. A one-line script on a deck that
+    keeps grid 1 for the reader ran without a click, and the same line on `NewScript1.esc` opened the box. So a deck for
+    runs without a person must not use grid 1 for anything else.
+  - Not tested: how long EVOware stays signed in. It has locked itself before.
 - **Closing the start-up menu with its X does not cancel.** The script starts with the
   values shown. *Ran.*
 - **EVOware can hang while loading the next script.** Once, after a long run, it used a full core for 3.5 minutes and
