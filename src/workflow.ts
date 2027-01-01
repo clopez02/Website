@@ -226,7 +226,7 @@ const PLAN_SYSTEM = (platform: Platform) => `You are a senior lab automation eng
 Platform notes: ${PLATFORM_NOTES[platform]}
 
 Rules:
-- Use only the heads and gripper the instrument has.
+- Use only the heads and gripper the instrument has. For whole-plate transfers, use the 96-channel head (96 head, MCA96 or VVP) when it has one, unless the user chose another.
 - Use the answers given. Where information is still missing, choose a conservative, common default and record it in assumptions.
 - labware: every plate, tube rack, trough and tip box, with short ids (e.g. src_plate, dst_plate, tips_200). deck_position only if known.
 - liquids: what is in each labware and roughly how much (µL), with a liquid class name when known.

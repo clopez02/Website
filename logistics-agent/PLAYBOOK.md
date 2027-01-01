@@ -46,5 +46,9 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
 16. Leave liquid class, tip size, liquid-level detection and blowout to the platform agents.
     *Proposed.*
 
+17. **Use the 96 head when the instrument has one and the choice is ours**, because it is
+    faster. *Cyrus.* This is for whole-plate work; partial plates and picks need channels or
+    per-channel volumes. *The limit is proposed.*
+
 Arithmetic is done in code, never by the model.
 Platform, heads and method type come from the form, so they are not asked again.

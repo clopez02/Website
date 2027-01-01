@@ -71,3 +71,6 @@ Problems found in VENUS's answer: 500 uL is more than the 400 uL in the well, an
 >
 > Put all 11 plates on the deck if they fit. Use the 2.2 mL deep-well definition you have,
 > and say which. Method type: native.
+
+Head, added by Cyrus: if the instrument has a 96 head and the agent chooses, use it, because it
+is faster. For this prompt: MCA96, the VENUS 96 head, and VVP.
