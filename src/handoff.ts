@@ -34,7 +34,7 @@ function transfersText({ platform, transfers: file }: WorkflowSpec): string {
 ## Transfer list
 ${file.summary}
 
-Every transfer is in \`transfers.csv\` in the spec, with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them. They are in portrait order (A1, B1 ... H1, A2): tip 1 takes the first row, tip 2 the next. Let the tips work together: aspirate each sample with its own tip, then dispense every tip that lines up in one step.${WELL_ORDER[platform.id] ?? ""}${buffer}
+Every transfer is CSV text in the spec's \`transfers.csv\` field (not a separate file), with the columns \`source,source_well,dest,dest_well,volume_ul\`. Use those rows exactly, and do not retype them. They are in portrait order by destination (A1, B1 ... H1, A2), and the sources can be scattered: tip 1 takes the first row, tip 2 the next. Let the tips work together: aspirate each sample with its own tip, then dispense every tip that lines up in one step.${WELL_ORDER[platform.id] ?? ""}${buffer}
 ${left}`;
 }
 
@@ -74,6 +74,8 @@ ${list(spec.constraints)}
 - Assume each source holds enough, unless the spec says otherwise. Do not ask about source or dead volume.
 - Aspirate with liquid level detection (cLLD on the 8-span, the VVP's own LLD). The one exception is a full transfer or reformat that empties the well: then aspirate the largest volume from 0.1 mm above the well bottom (z-max), with LLD off and no dead volume.
 - Send questions to the Logistics agent, which speaks with the requester. Do not ask the requester directly.
+- For cells, aspirate and dispense gently, and say which speeds you used.
+- Dispense above the final liquid level, worked out from the volume in the well.
 - Pick liquid classes and tip types that suit each liquid, and say which ones you picked.
 - After a simulation, prove the wells: for each transfer, list the source well, tip, destination well and volume from the software's own log or report, and compare them with the spec. Do not use your own script as the proof.
 - Note any step that needs a simulation run or a wet test before production use.

@@ -87,6 +87,12 @@ From the first review by the three platform agents, and Cyrus's answers on 2026-
     reformat: aspirate from 0.1 mm above z-max and take everything, with no dead volume. Only the
     largest volume is needed, and the user gives it. *Cyrus.*
 
+## From the cherry-pick handoff
+
+36. Cells need gentle speeds: say so in the handoff. *Found by the EVO agent.*
+37. Check that the final liquid level stays below the dispense height. 300 uL in a 350 uL well stands
+    about 9 mm high, above EVO's usual 7.6 mm. *Found by the EVO agent, calculated.*
+
 ## Point of contact
 
 35. **The Logistics agent is the point of contact.** It hands over the work, answers the platform
