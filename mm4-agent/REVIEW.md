@@ -531,10 +531,11 @@ default.
 
 ## Task 13, and two checks that no longer need MM4 -- 2026-12-31
 
-The plate reading task is **built and not yet run**: MM4 was closed when
-it was finished and opening it needs you. Everything that can be checked
-without MM4 has been -- structure check, 555 tests, and the two new ones
-below. [`lessons/15`](lessons/15-reading-plates-while-prepping.md).
+The plate reading task **passes**, build `9e06d96c`: Success, both
+plates read in order, the 96 absorbances equal to Python's prediction,
+one plate in the reader at a time, the deck balanced by gripper
+coordinates, and the prep of plate 2 measured inside the read of plate
+1 (+60.5s against a read running +58.9s to +80.4s). [`lessons/15`](lessons/15-reading-plates-while-prepping.md).
 
 **There is a native plate reader in your MM4 install.**
 `Libraries/Devices/MMPlateReader.dll`, a generic reader device with a
@@ -573,3 +574,58 @@ part I would most like your opinion on.
 
 A reflection probe rather than a second testable copy of the arithmetic,
 deliberately: a second copy is the thing that drifts.
+
+
+### The falsification worth looking at
+
+Built with `--serial`, the same method **reports `result=Success`** and
+passes every check except one. It reads both plates, puts the deck
+back, and is a perfectly valid method -- it just preps each plate after
+the read instead of during it. Only the timestamps catch it:
+
+    prep 1 did not happen during read 1: 16:26:35.2 is outside
+    16:26:13.7-16:26:34.7
+
+Half a second late. That is the whole task, and no ordering check in
+this repository would have noticed.
+
+### The one that cost an hour, and is your 2026-12-30 note
+
+**MM4 runs the copy in its open editor tab, and running a method is
+itself enough to open that tab.** So the second run of a name runs the
+first run's copy, with nobody touching the GUI. Four runs failed at the
+same gripper step with the same message while every ingredient passed
+in isolation.
+
+The build stamp caught it immediately and printed
+
+    STALE TAB. The method on disk is build 6cb7bc1e; the run was
+    build 9d041def.
+
+and I spent four runs anyway, because I was tailing three lines of the
+runner's output and that sat four lines up. My mistake, not the
+guard's. It is also, belatedly, exactly what you meant by *"after we
+are creating a method, we should be safe to save and close it before
+generating the next one"* -- you were describing this, and I had read
+it as tidiness.
+
+Until a tab can be closed without the GUI it is a fresh name per run,
+or you close the tab. If you would rather keep one name, say so and I
+will make the runner refuse to start when the stamp does not match
+rather than report it afterwards.
+
+### Two more worth knowing
+
+**One error message, two causes.** `The source plate 'Loc_38' can not
+be located on the Worktable 'Left'` is what MM4 says both when
+`_sourceByLocation` is missing -- a location looked up as a plate --
+and when the tab predates the fix. The flag really is needed; the
+workspace's own example omits it because that example names its source
+by plate.
+
+**A submethod has no variables of its own.** The read sub set
+`Cur_ReadSlot` on entry, waited 20 s, and reported the value the driver
+had written meanwhile, so both reads claimed the same plate. The
+checker caught it on the first clean run. Fixed twice over: the sub
+writes the variable immediately before the step that reads it, and the
+driver now uses a name of its own.

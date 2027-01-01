@@ -28,7 +28,16 @@ param(
   # A run that ends in ErrorPaused leaves MM4 sitting on a Method Error
   # dialog, which blocks the next run and anything a person tries to do
   # in the GUI, so clearing it is a step of its own.
-  [switch]$StopOnly
+  [switch]$StopOnly,
+  # Read these workspace variables and print them, then exit. Starts
+  # nothing and stops nothing, so it can be used while a method is
+  # paused on an error -- which is the only moment the values that
+  # caused the error are still there to look at.
+  [string[]]$GetVariable = @(),
+  # Ask MM4 what plate it believes is at each of these locations. Reads
+  # only. The worktable is state that survives a run, so "the plate is
+  # on the deck" is a thing to ask rather than assume.
+  [string[]]$WhatIsAt = @()
 )
 
 $dll = "C:\Program Files (x86)\Dynamic Devices\MethodManager4\MethodMgr4Client.dll"
@@ -52,6 +61,31 @@ $x = Call "GetApplicationState" @($null, $null, $null)
 $state = "$($x.Args[0])"
 "GetApplicationState: $($x.Result)  state=$state"
 if ($state -notmatch "SimulationMode") { "NOT in simulation - refusing to start."; $c.Disconnect(); exit 1 }
+
+# -GetVariable reads values and changes nothing, so it comes before both
+# the stop path and the start path. Its reason to exist is the moment a
+# method is paused on an error: that is the only time the values that
+# caused the error are still in the workspace, and a Comment cannot
+# report them because MM4 does not interpolate comments.
+if ($WhatIsAt.Count -gt 0) {
+  foreach ($loc in $WhatIsAt) {
+    $v = Call "QueryWorktablePlate" @($loc, $null, $null)
+    "$loc holds '$($v.Args[1])' / '$($v.Args[2])'  [$($v.Result)]"
+  }
+  $c.Disconnect()
+  "Disconnected."
+  exit 0
+}
+
+if ($GetVariable.Count -gt 0) {
+  foreach ($name in $GetVariable) {
+    $v = Call "GetVariable" @($name, $null)
+    "$name = '$($v.Args[1])'  [$($v.Result)]"
+  }
+  $c.Disconnect()
+  "Disconnected."
+  exit 0
+}
 
 # -StopOnly clears a run that ended ErrorPaused and does nothing else. It has
 # to short-circuit HERE, before the start path: left further down it fell

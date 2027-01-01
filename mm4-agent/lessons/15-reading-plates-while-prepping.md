@@ -5,10 +5,11 @@ from the dilution setups, move each plate to a reader, prep the next
 plate while it reads, return it to the deck, repeat. No reader exists,
 so the read is a timer of 1 to 5 minutes and values from 0.1 to 2.5 abs.
 
-**Status: built, checked structurally, and not yet run.** MM4 was closed
-when the build finished and opening it needs somebody at the screen. The
-run and the log checks are outstanding; everything written below that
-describes a *run* is a prediction, and is marked as one.
+**PASSED on 2026-12-31**, build `9e06d96c`: `result=Success`, 11 of 11
+methods completed, both plates read in slot order, the 96 absorbances
+equal to what Python predicted from the same seed, one plate in the
+reader at a time, the deck balanced by gripper coordinates, and the
+prep of plate 2 measured *inside* the read of plate 1.
 
 ## The reader MM4 already has
 
@@ -147,9 +148,95 @@ alternative is a second copy of the arithmetic written to be testable,
 and a second copy is the thing that drifts. Until now the only proof the
 two languages agreed was a run.
 
+## The run
+
+    +58.9s  plate 1 into the reader
+    +60.5s  prep of plate 2 starts      <- inside
+    +62.9s  the prep's tips come off    <- inside
+    +80.4s  read 1 reports              (19.4s, the predicted duration)
+    +81.9s  plate 2 into the reader
+    +109.2s read 2 reports
+
+`task13_check.py` returns `ok`.
+
+## Every check falsified
+
+A check nobody has seen fail is not a check.
+
+| broken how | what it said |
+| --- | --- |
+| one well's expected value moved by 0.001 | `slot 0 well 8: read 0.822, expected 0.823` |
+| one move to the reader deleted from the log | `the deck did not end as it started: 2 location(s) left empty` |
+| checked against the wrong deck | `read slots [0, 1], expected [0, 1, 2, 3]` |
+| **built with `--serial`** | `prep 1 did not happen during read 1` |
+
+The last one is the one that matters. The serial build **reports
+`result=Success`** -- it is a perfectly valid method that reads both
+plates and puts the deck back -- and every other check passes on it.
+Only the timestamps tell a pipeline from a queue.
+
 ## What is left
 
-1. Run it. MM4 has to be open and nobody was there to open it.
-2. Then the six log checks above, and a falsification of each.
-3. Then check 5, MM4's own save, which still needs one trip to the GUI
-   per method shape -- [`lessons/14`](14-what-runs-without-a-person.md).
+Check 5, MM4's own save of this method shape, which still needs one
+trip to the GUI -- [`lessons/14`](14-what-runs-without-a-person.md).
+
+
+## Three things the run taught that the build could not
+
+### MM4 runs the tab, and running a method opens a tab
+
+The first four runs failed at the same step with the same message while
+every ingredient passed in isolation. The cause was not in the method:
+**MM4 runs the copy in its open editor tab, not the file on disk**, and
+*running* a method is itself enough to open that tab. So the second run
+of a name runs the first run's copy, and a fix written to disk between
+them never executes.
+
+The build stamp caught it and printed the diagnosis in the runner's
+output --
+
+    STALE TAB. The method on disk is build 6cb7bc1e; the run was
+    build 9d041def.
+
+-- and four runs were spent anyway, because the output was tailed three
+lines at a time and the stamp line sat four lines up. **Read the whole
+of a runner's output.** A guard that reports into a stream nobody reads
+is not a guard.
+
+The practical rule until a tab can be closed without the GUI: a fresh
+name per run, or close the tab. This is also, at last, what Cyrus meant
+on 2026-12-30 by *"after we are creating a method, we should be safe to
+save and close it before generating the next one"*.
+
+### One error message, two causes
+
+`The source plate 'Loc_38' can not be located on the Worktable 'Left'`
+is what MM4 says both when `_sourceByLocation` is missing -- so a
+location name is looked up as a plate -- and when the tab it is running
+predates the fix. The first was real and was fixed; the stale tab then
+produced the identical message, which read as the fix not working.
+
+`_sourceByLocation` really is required, confirmed afterwards by a probe
+that removes only that flag and fails in exactly the same words. The
+workspace's own `Move Plate` example omits it, because that example
+names its source by *plate*. **The parameters a working example leaves
+out are as much a part of what it does as the ones it sets.**
+
+### A concurrent submethod shares the caller's variables
+
+The first clean run passed every check but one: both reads reported
+slot 1. The read sub set `Cur_ReadSlot` on entry and then waited ~20 s,
+during which the driver -- still running, which is the point -- parsed
+the next queue entry into the same variable. The sub then reported the
+driver's value, not its own.
+
+Two fixes, both applied: the sub writes the variable **immediately
+before** the step that reads it, and the driver uses a name of its own
+(`Cur_ReadQueueSlot`) so there is nothing shared to race over. The
+second is the one that lasts; the first is what makes the ordering
+obvious to whoever reads the sub next.
+
+Worth saying plainly because it will happen again: **in MM4 a
+submethod has no variables of its own.** Concurrency does not give it a
+scope. Any variable a concurrent sub writes can be overwritten by its
+caller between the write and the read.

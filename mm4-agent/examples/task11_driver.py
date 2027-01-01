@@ -147,12 +147,14 @@ def build_read_submethod(slot: int, template: Method,
         C.comment(f"AGENT {name}: {P.read_seconds(slot)}s on the instrument, "
                   f"{seconds}s simulated; values are GENERATED"),
         C.assign(ACTIVE, READ_STATUS),
-        # Which plate's values to produce. Set here rather than by the
-        # driver because the sub runs concurrently with the driver, and
-        # the driver has already moved on to the next queue position by
-        # the time this runs.
-        C.assign(str(slot), "Cur_ReadSlot"),
         C.wait(seconds),
+        # Which plate's values to produce -- set AFTER the wait, not at
+        # entry. A concurrent sub shares the workspace's variables with
+        # the driver that started it, and the driver runs on while this
+        # one waits. Set at entry, this was overwritten before the wait
+        # ended and both reads reported slot 1. The only safe moment to
+        # write a shared variable is immediately before reading it.
+        C.assign(str(slot), "Cur_ReadSlot"),
         C.assign("read", "Cur_ProtocolMode"),
         C.run_script(SCRIPT),
         # Idle last and always reached, or the driver waits forever on a
@@ -171,7 +173,7 @@ def _destack(slot_var: str, park_var: str, what: str) -> list:
             C.move_plate(slot_var, park_var)]
 
 
-def read_phase(tag: str) -> list:
+def read_phase(tag: str, concurrent: bool = True) -> list:
     """Move each plate to the reader, read it, bring it back.
 
     The pipeline, which is the whole point of the task::
@@ -213,10 +215,14 @@ def read_phase(tag: str) -> list:
     steps.append(C.begin_loop("r"))
     steps.append(C.list_parser("Read_Locs", "r", "Cur_ReadLoc"))
     steps.append(C.list_parser("Read_Parks", "r", "Cur_ReadPark"))
-    steps.append(C.list_parser("Read_Slots", "r", "Cur_ReadSlot"))
+    # Deliberately NOT Cur_ReadSlot: that one belongs to the read sub,
+    # which is concurrent. Two writers on one variable is the bug above
+    # waiting to come back the next time a step is reordered.
+    steps.append(C.list_parser("Read_Slots", "r", "Cur_ReadQueueSlot"))
     steps.append(C.list_parser("Read_Preps", "r", "Cur_PrepPlate"))
-    steps.append(C.assign(f"{SUBMETHODS}\\AGENT Read#Cur_ReadSlot#{tag}.met",
-                          "Cur_ReadSubPath"))
+    steps.append(C.assign(
+        f"{SUBMETHODS}\\AGENT Read#Cur_ReadQueueSlot#{tag}.met",
+        "Cur_ReadSubPath"))
 
     # One reader, one plate. Waiting here rather than after starting the
     # read is what makes the queue a queue.
@@ -246,7 +252,12 @@ def read_phase(tag: str) -> list:
     # under a read that has not started. Setting it on this side closes
     # that window; the sub setting it again costs nothing.
     steps.append(C.assign(ACTIVE, READ_STATUS))
-    steps.append(C.run_sub(filename_variable="Cur_ReadSubPath", wait=False))
+    # wait=True makes this a queue rather than a pipeline: the prep
+    # then happens after the read instead of during it. That is what
+    # --serial builds, and it is how the overlap check is falsified --
+    # a run that is wrong in exactly the way the task is about.
+    steps.append(C.run_sub(filename_variable="Cur_ReadSubPath",
+                           wait=not concurrent))
 
     # ... and this is the overlap. Everything from here to the Loop Until
     # runs while the plate above is being read.
@@ -254,7 +265,7 @@ def read_phase(tag: str) -> list:
     steps.append(C.comment("AGENT nothing left to prep"))
     steps.append(C.else_())
     steps.append(C.comment("AGENT prep #Cur_PrepPlate# while slot "
-                           "#Cur_ReadSlot# reads"))
+                           "#Cur_ReadQueueSlot# reads"))
     steps.append(C.expression("#r#+1", "Cur_NextR"))
     steps.append(C.list_parser("Read_Locs", "Cur_NextR", "Cur_NextLoc"))
     steps.append(C.list_parser("Read_Parks", "Cur_NextR", "Cur_NextPark"))
@@ -518,7 +529,7 @@ def build_driver(batch: list[P.Protocol | None], template: Method,
     # which is why this comes after the eject rather than before it --
     # carrying a plate with tips on is how a tip meets a plate lip.
     if read:
-        steps.extend(read_phase(tag))
+        steps.extend(read_phase(tag, concurrent))
 
     m.steps = steps
     for s in m.steps:
@@ -606,6 +617,18 @@ def generate(deck_file: str = "deck.txt", tag: str = "",
     # workspace can see it, not only in the repository.
     deployed = Path(SCRIPTS_DIR) / deck_here.name
     deployed.write_bytes(deck_here.read_bytes())
+
+    # And so does the script itself. It used to be copied by hand, and
+    # on 2026-12-31 that cost a run: the repository's script emitted
+    # Read_Parks, the workspace's older copy did not, and the method
+    # failed 90 seconds in with "Variable 'Read_Parks' does not exist".
+    # The method, the deck and the script are one artefact and have to
+    # be deployed together or the stamp guards nothing -- the stamp is
+    # over the METHOD's steps, and a stale script leaves it matching.
+    repo_script = here.parent / "scripts" / SCRIPT
+    if script.read_bytes() != repo_script.read_bytes():
+        print("  deploying", SCRIPT, "(the workspace copy was out of date)")
+    script.write_bytes(repo_script.read_bytes())
 
     # The worktable has to be the real one: Buffer_01..12, RPC_01..04,
     # TipsBuff_01..12. Nothing else on this deck has the plates a

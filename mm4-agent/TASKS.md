@@ -109,7 +109,7 @@ same problem, the agent stops and reports.
 | 10 | **The Protocol architecture.** Cyrus's own design: a step list of `<Reagent>, <Volume>, <Cycles>, <Sub>, <priority>`, four plates at a time from per-plate files, `s1+s2+s3+s4`, priority descending | Native and script | Deferred, deliberately. See below |
 | 11 | **Slot-based parallelisation.** Four plates, each running its own protocol, walked step by step, with a vacuum per slot that must not hold up the others | Native and script | **Done, 2026-12-30.** 48/48 transfers in order, 19 tip loads, pump off with every slot Idle. [`lessons/12`](lessons/12-slots-that-do-not-overlap.md) |
 | 12 | **Volumes that exceed one transfer.** A transfer larger than the tip can hold, split into passes, reusing tips where the source and destination are the same sample | Native and script | Cyrus, 2026-12-29. A task for every agent, not just this one. **Done, 2026-12-30**, build `9f071c68`: Success, 15/15 transfers in order, the even-split volumes exact, 4 tip loads against 15 transfers, and check 5 passed on MM4's own saved copy. [`lessons/13`](lessons/13-volumes-that-exceed-one-tip.md) |
-| 13 | **Reading plates, overlapped with prep.** Move each slot's plate to a reader, read it, bring it back, and prep the next plate while the reader is busy | Native and script | Cyrus, 2026-12-31, relayed. A task for every agent; the EVO agent has it as its 13. **Built, not yet run** -- 140 steps, structure check passes, 555 tests. Waiting on MM4 being open. [`lessons/15`](lessons/15-reading-plates-while-prepping.md) |
+| 13 | **Reading plates, overlapped with prep.** Move each slot's plate to a reader, read it, bring it back, and prep the next plate while the reader is busy | Native and script | Cyrus, 2026-12-31, relayed. A task for every agent; the EVO agent has it as its 13. **Done, 2026-12-31**, build `9e06d96c`: Success, both plates read in order, the 96 absorbances equal to Python's prediction, one plate in the reader at a time, the deck balanced by gripper coordinates, and the prep measured inside the read. Every check falsified, the overlap one by a `--serial` build that reports Success and fails only that check. [`lessons/15`](lessons/15-reading-plates-while-prepping.md) |
 
 ## Why task 0 is not a formality
 
@@ -281,21 +281,23 @@ that carries them.
 
 ### Task 13 -- where it stands
 
-**Built and checked as far as it can be without MM4.** `methodcheck.py`
-passes, the script compiles, the C# and the Python generators were run
-against each other and agree, and 555 tests pass. The run itself has not
-happened: MM4 was closed when the build finished and opening it needs
-somebody at the screen.
+**Passed.** The one thing outstanding is **check 5**, MM4's own save of
+this method shape, which needs a trip to the GUI.
 
-Outstanding, in order:
+Three things the run taught, all in [`lessons/15`](lessons/15-reading-plates-while-prepping.md):
 
-1. **Run it.** `AGENT Task11 Driver.met`, build `9d041def`, deck
-   `deck-big.txt`.
-2. **The log checks**, `examples/task13_check.py`, and a falsification
-   of each.
-3. **Check 5**, MM4's own save of the new method shape.
+- **MM4 runs its open editor tab, and running a method opens one.** So
+  the second run of a name runs the first run's copy. The build stamp
+  caught it; four runs were wasted because the runner's output was
+  tailed three lines at a time and the warning sat four lines up.
+- **One error message, two causes.** `The source plate 'Loc_38' can not
+  be located` is what MM4 says both for a missing `_sourceByLocation`
+  and for a stale tab.
+- **A concurrent submethod has no variables of its own.** The read sub
+  set `Cur_ReadSlot` on entry, waited, and reported the value the
+  driver had written meanwhile.
 
-Two findings worth keeping whatever the run says:
+Two findings from the build:
 
 - MM4 ships a **generic plate reader device**, `MMPlateReader.dll`,
   with a Tecan back end whose commands are OpenDoor, CloseDoor,

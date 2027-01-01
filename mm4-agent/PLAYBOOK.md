@@ -1232,3 +1232,65 @@ started". A fully serialised run satisfies every ordering assertion.
 `runlog.timeline(run, pattern)` returns `(time, line)` pairs so the
 claim can be put the way it is meant: B's timestamp falls between A's
 start and A's finish.
+
+## A Comment never interpolates
+
+`#Cur_Pass#` inside a Comment reaches the log as the literal text
+`#Cur_Pass#`. Every run in this repository has done that since task 11;
+it was simply not noticed, because the checks read the script's own
+`OutputMsg` lines and MM4's per-channel volumes rather than comment
+text.
+
+So a Comment is a **landmark**, not a report. Write the static part so
+it can be found (`AGENT prep `, `-> reader `) and put anything with a
+value in it through the script's `OutputMsg`, which does interpolate
+because the script builds the string itself.
+
+## Move Plate needs BOTH ends named the same way
+
+`_destinationByLocation` has a twin, `_sourceByLocation`, and the
+example in this workspace sets only the destination one. Copying the
+example faithfully therefore produces a step that reads
+`_sourceVariable` as a **plate** name and fails with
+
+    The source plate 'Loc_38' can not be located on the Worktable
+
+which reads as though the location is missing, when in fact the
+location was being asked for as a plate. Set both.
+
+A lesson about copying examples, not about grippers: the parameters a
+working step *omits* are as much a part of what it does as the ones it
+sets, and an omitted boolean is a default that may not be the one the
+new use needs.
+
+## MM4 runs the tab, not the file -- and running a method opens a tab
+
+The stamp in lesson 09 exists for this, and on 2026-12-31 it earned its
+keep four times over. Two halves, and the second is the one that bites:
+
+- MM4 executes the copy in its open editor tab, so a method edited on
+  disk while a tab is open runs as the tab.
+- **Running a method opens that tab.** So the *second* run of a name
+  runs the first run's copy, with no editing and nobody touching the
+  GUI.
+
+Until a tab can be closed without the GUI, it is a fresh name per run,
+or close the tab. The stamp turns the failure from a clean-looking run
+of the wrong method into a line in the runner's output -- which only
+helps if that output is read.
+
+**Read the whole of a runner's output.** `| tail -3` hid the warning
+four lines up through four failed runs and an hour of bisecting. A
+guard that reports into a stream nobody reads is not a guard.
+
+## A submethod has no variables of its own
+
+MM4 variables are the workspace's. A concurrent submethod shares every
+one of them with the method that started it, and the caller keeps
+running -- that is the point of starting it concurrently.
+
+So a sub that writes a variable at entry and reads it after a wait is
+reading whatever the caller wrote in between. Both read subs reported
+the same plate this way. Write a shared variable **immediately before**
+the step that reads it, and give each writer a name of its own so there
+is nothing to race over.

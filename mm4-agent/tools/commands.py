@@ -456,6 +456,16 @@ def move_plate(source_variable: str, destination_variable: str,
                 command_id=_IDS["Move Plate(Gripper)"], device_id=VVP96,
                 parameters=dict(
                     _GRIP,
+                    # BOTH ends. The example copied from
+                    # NGS Multiple Column Types_GN.met sets only
+                    # _destinationByLocation, and leaving the source one
+                    # out is not "the same as the example" -- MM4 then
+                    # reads _sourceVariable as a PLATE name and fails
+                    # with "The source plate 'Loc_38' can not be located
+                    # on the Worktable", which reads like the location is
+                    # missing when in fact it is being asked for as a
+                    # plate. 2026-12-31, one run.
+                    _sourceByLocation=(BOOL, "True"),
                     _destinationByLocation=(BOOL, "True"),
                     _sourceVariable=(STR, source_variable),
                     _destinationVariable=(STR, destination_variable),

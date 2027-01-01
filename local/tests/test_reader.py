@@ -262,3 +262,70 @@ class OneReadSubPerLiveSlot(unittest.TestCase):
         template.worktable_maps = []
         _, sub = D.build_read_submethod(0, template, "")
         self.assertIn("GENERATED", sub.steps[0].param("Comment", ""))
+
+
+class TheScriptIsDeployedWithTheMethod(unittest.TestCase):
+    """The method, the deck and the script are one artefact.
+
+    On 2026-12-31 they were not, and it cost a run: the repository's
+    script emitted `Read_Parks`, the workspace's older copy did not, and
+    the method failed 90 seconds in with "Variable 'Read_Parks' does not
+    exist". The build stamp did not catch it and could not have -- it is
+    a hash of the METHOD's steps, and the method was current.
+    """
+
+    def test_generate_writes_the_script_to_the_workspace(self):
+        source = (ROOT / "examples" / "task11_driver.py").read_text(
+            encoding="utf-8")
+        # The deploy has to be unconditional. An `if` on the comparison
+        # would be the same bug with a longer fuse.
+        self.assertIn("script.write_bytes(repo_script.read_bytes())", source)
+
+    def test_it_happens_before_the_driver_is_built(self):
+        source = (ROOT / "examples" / "task11_driver.py").read_text(
+            encoding="utf-8")
+        self.assertLess(source.index("script.write_bytes("),
+                        source.index("driver = build_driver("))
+
+
+class AConcurrentSubSharesTheCallersVariables(unittest.TestCase):
+    """The bug the first clean run found, kept from coming back.
+
+    MM4 variables belong to the workspace, not to a method. A read sub
+    that set `Cur_ReadSlot` on entry and then waited ~20 s reported
+    whatever the driver had written into it meanwhile, so both reads
+    claimed the same plate.
+    """
+
+    def _sub(self, slot=0):
+        from met import Method
+        template = Method()
+        template.properties, template.only_properties = {}, []
+        template.worktable_maps = []
+        return D.build_read_submethod(slot, template, "")[1]
+
+    def test_the_sub_sets_the_slot_after_its_wait(self):
+        sub = self._sub(1)
+        names = [s.command_name for s in sub.steps]
+        writes = [i for i, s in enumerate(sub.steps)
+                  if s.command_name == "String Builder"
+                  and s.param("AssignToVariable") == "Cur_ReadSlot"]
+        self.assertEqual(len(writes), 1)
+        self.assertGreater(writes[0], names.index("Wait"))
+        self.assertLess(writes[0], names.index("Run Script"))
+
+    def test_the_driver_does_not_write_the_subs_variable(self):
+        steps = D.read_phase(tag="")
+        written = {s.param("OutputVariable") for s in steps
+                   if s.command_name == "ListParser"}
+        written |= {s.param("AssignToVariable") for s in steps
+                    if s.command_name == "String Builder"}
+        self.assertNotIn("Cur_ReadSlot", written)
+        self.assertIn("Cur_ReadQueueSlot", written)
+
+    def test_serial_reads_make_it_a_queue_not_a_pipeline(self):
+        # The falsification build. It is a valid method that reports
+        # Success, which is exactly why the overlap check exists.
+        steps = D.read_phase(tag="", concurrent=False)
+        run_sub = next(s for s in steps if s.command_name == "Run Sub")
+        self.assertEqual(run_sub.param("WaitForExecution"), "True")
